@@ -139,12 +139,14 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
+          # deploy job 无 checkout，gh 需显式 --repo（否则会找本地 git 仓库）。
+          REPO="$GITHUB_REPOSITORY"
           CODE=$(python3 -c "import json;print(json.load(open('web/dist/metadata.json'))['versionCode'])")
           TAG="v$CODE"
-          if gh release view "$TAG" >/dev/null 2>&1; then
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
             echo "release $TAG 已存在，跳过"
           else
             gh release create "$TAG" web/dist/downloads/lattice-*.apk \
-              --title "Lattice v$CODE" --notes "自动构建 release APK（供 App 内更新下载）"
+              --repo "$REPO" --title "Lattice v$CODE" --notes "自动构建 release APK（供 App 内更新下载）"
             echo "已发布 release $TAG"
           fi
