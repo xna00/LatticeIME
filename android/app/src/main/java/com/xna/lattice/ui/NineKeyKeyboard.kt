@@ -10,6 +10,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -349,38 +351,34 @@ fun FuncCol(controller: NineKeyController, modifier: Modifier) {
     }
 }
 
-/** 拼音列：缓冲空→常用符号；有完整音节块→该块音节；否则→声母。 */
+/** 拼音列：缓冲空→常用符号；有完整音节块→该块音节；否则→声母。每项固定 1/4 高、顶对齐，超出可上下滚动（对齐 web）。 */
 @Composable
 fun PinyinCol(controller: NineKeyController, modifier: Modifier) {
     val rest = engineRest(controller.es)
-    Column(modifier.clip(shape).background(KbColors.Gray).padding(4.dp)) {
+    // (label, 动作) 列表：符号 / 音节 / 声母（空声母显示"零"）。
+    val items: List<Pair<String, () -> Unit>> =
         if (rest.isEmpty()) {
-            COMMON_SYMBOLS.forEach { ch ->
-                Box(
-                    Modifier.weight(1f).fillMaxWidth().clickable { controller.symbol(ch) },
-                    contentAlignment = Alignment.Center,
-                ) { Text(ch, fontSize = 14.625.sp, color = KbColors.CandText) }
-            }
+            COMMON_SYMBOLS.map { ch -> ch to { controller.symbol(ch) } }
         } else {
             val chunk = engineCurrentChunk(controller.es)
             val init = engineCurrentInit(controller.es)
             if (chunk != null) {
-                val syls = syllablesOf(controller.scheme, chunk, 8)
+                syllablesOf(controller.scheme, chunk, 8)
                     .filter { init == null || initialOf(controller.scheme, it) == init }
-                syls.forEach { syl ->
-                    Box(
-                        Modifier.weight(1f).fillMaxWidth().clickable { controller.pick(syl) },
-                        contentAlignment = Alignment.Center,
-                    ) { Text(syl, fontSize = 14.625.sp, color = KbColors.CandText) }
-                }
+                    .map { syl -> syl to { controller.pick(syl) } }
             } else {
-                initialsOf(controller.scheme, rest).forEach { ini ->
-                    Box(
-                        Modifier.weight(1f).fillMaxWidth().clickable { controller.pin(ini) },
-                        contentAlignment = Alignment.Center,
-                    ) { Text(if (ini == "") "零" else ini, fontSize = 14.625.sp, color = KbColors.CandText) }
-                }
+                initialsOf(controller.scheme, rest)
+                    .map { ini -> (if (ini == "") "零" else ini) to { controller.pin(ini) } }
             }
+        }
+    LazyColumn(
+        modifier.clip(shape).background(KbColors.Gray).padding(4.dp),
+    ) {
+        items(items) { (label, action) ->
+            Box(
+                Modifier.fillParentMaxHeight(0.25f).fillMaxWidth().clickable { action() },
+                contentAlignment = Alignment.Center,
+            ) { Text(label, fontSize = 14.625.sp, color = KbColors.CandText) }
         }
     }
 }
