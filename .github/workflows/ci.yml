@@ -30,6 +30,12 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
       - run: npm test
+      - name: Upload web dist
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: web/dist
+          if-no-files-found: error
 
   android:
     name: android（assembleDebug + 单测）
@@ -83,24 +89,23 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      # 不重复 checkout/build：web job 已产出 web-dist，android 已产出 apk，deploy 只做组装。
+      - name: Download web dist
+        uses: actions/download-artifact@v4
         with:
-          lfs: true # 拉 data/ 实体（词库/模型），build 的 copy-data 依赖
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - name: Build web
-        run: npm ci && npm run build
-        working-directory: web
+          name: web-dist
+          path: web/dist
       - name: Download APK + metadata
         uses: actions/download-artifact@v4
         with:
           name: apk
           path: web/dist/downloads # APK 随站点发布；metadata.json 移站点根供页面动态算下载 URL
-      - name: Layout（metadata.json 到站点根）
-        run: mv web/dist/downloads/metadata.json web/dist/metadata.json
+      - name: Layout（APK 平铺 + metadata.json 到站点根）
+        run: |
+          # upload-artifact 保留工作目录相对路径 → APK 可能嵌套在 downloads/ 下，find 兜底平铺到根。
+          find web/dist/downloads -type f -name 'lattice-*.apk' -exec mv {} web/dist/downloads/ \;
+          mv web/dist/downloads/metadata.json web/dist/metadata.json
+          ls -la web/dist/downloads/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

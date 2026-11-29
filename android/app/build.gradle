@@ -6,11 +6,14 @@ plugins {
 }
 
 static def versionCodeDate() {
-    return new Date().format("yyyyMMddHH", TimeZone.getTimeZone("GMT+8"))
+    // versionCode = epoch 秒（int 内、唯一且单调递增）：Android 安装判定要求每次发版递增，
+    //   小时粒度同小时多次发版会相同 → 用户已装旧版后新 APK 无法覆盖更新。
+    return System.currentTimeMillis().intdiv(1000).toInteger()
 }
 
 static def versionNameDate() {
-    return new Date().format("yyyyMMdd.HH", TimeZone.getTimeZone("GMT+8"))
+    // versionName = yyyyMMdd.HHmm（可读，分钟粒度）——同小时多次发版也能区分；versionCode 才是安装判定
+    return new Date().format("yyyyMMdd.HHmm", TimeZone.getTimeZone("GMT+8"))
 }
 
 android {
