@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -181,9 +182,13 @@ fun CollapsedCand(controller: NineKeyController, modifier: Modifier) {
 @Composable
 fun ExpandedPanel(controller: NineKeyController, modifier: Modifier) {
     Row(modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Column(Modifier.weight(0.15f).fillMaxHeight()) {
-            PinyinCol(controller, Modifier.weight(1f).fillMaxWidth())
-            KeySurface(Modifier.fillMaxWidth().height(30.dp), KbColors.Gray, onClick = { controller.tap(); controller.expandCandidates(false) }) {
+        Column(
+            Modifier.weight(0.15f).fillMaxHeight(),
+            verticalArrangement = Arrangement.spacedBy(GAP_DP.dp), // 返回与拼音列留键隙（对齐底行"符"的间距）
+        ) {
+            // 返回 = 拼音格的 1 格高（拼音列 4 格 + 返回 1 格 = 5 等分）。
+            PinyinCol(controller, Modifier.weight(4f).fillMaxWidth())
+            KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onClick = { controller.tap(); controller.expandCandidates(false) }) {
                 Text("返回", fontSize = 14.625.sp, color = KbColors.CandText)
             }
         }
@@ -378,7 +383,11 @@ fun PinyinCol(controller: NineKeyController, modifier: Modifier) {
             Box(
                 Modifier.fillParentMaxHeight(0.25f).fillMaxWidth().clickable { action() },
                 contentAlignment = Alignment.Center,
-            ) { Text(label, fontSize = 14.625.sp, color = KbColors.CandText) }
+            ) {
+                // 全角标点墨迹在 em 格左半（排版惯例），容器居中后视觉偏左 ~12px，右移补偿。
+                val shift = if (label in COMMON_SYMBOLS) Modifier.offset(x = 3.5.dp) else Modifier
+                Text(label, fontSize = 14.625.sp, color = KbColors.CandText, modifier = shift)
+            }
         }
     }
 }
