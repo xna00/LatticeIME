@@ -12,6 +12,9 @@ import path from 'node:path'
 const here = path.dirname(fileURLToPath(import.meta.url))
 
 export default defineConfig({
+  // 相对路径 base：产物 asset 引用为相对路径，部署到任意子路径（GitHub Pages /LatticeIME/、
+  // 本地 preview）都正确，不硬编码 repo 名。data/ 本就相对路径 fetch，天然一致。
+  base: './',
   plugins: [
     react(),
     tailwindcss(),

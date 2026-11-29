@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
 jobs:
   web:
     name: web（vite build + vitest）
@@ -49,3 +54,42 @@ jobs:
           "$SDK" "platforms;android-36" "build-tools;36.0.0"
       - uses: gradle/actions/setup-gradle@v4
       - run: ./gradlew :app:assembleDebug :app:testDebugUnitTest --console=plain
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+  deploy:
+    name: deploy（GitHub Pages）
+    runs-on: ubuntu-latest
+    needs: [web, android] # APK 随站点发布，android 全绿才部署
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true # 拉 data/ 实体（词库/模型），build 的 copy-data 依赖
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build web
+        run: npm ci && npm run build
+        working-directory: web
+      - name: Download APK
+        uses: actions/download-artifact@v4
+        with:
+          name: apk
+          path: web/dist/downloads # APK 随站点发布，页面链接 downloads/app-debug.apk
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/dist
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
