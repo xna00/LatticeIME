@@ -77,7 +77,6 @@ jobs:
           path: |
             android/app/build/outputs/apk/release/lattice-*.apk
             android/metadata.json
-          merge-multiple: true
           if-no-files-found: error
 
   deploy:
