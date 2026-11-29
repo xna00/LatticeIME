@@ -93,10 +93,16 @@ jobs:
           if-no-files-found: error
 
   deploy:
-    name: deploy（GitHub Pages）
+    name: deploy（GitHub Pages + Release）
     runs-on: ubuntu-latest
     needs: [web, android] # APK 随站点发布，android 全绿才部署
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # Pages 部署需要 pages/id-token；发布 Release 需要 contents 写。
+    # job 级 permissions 覆盖 workflow 级，三个都要列全。
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -125,3 +131,20 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v5
+      # 发布 GitHub Release（仅 APK，供 App 内更新走加速代理下载）。
+      #   tag = v<versionCode>（epoch 秒，单调递增）；同版本重复 push 幂等跳过。
+      #   asset URL: https://github.com/xna00/LatticeIME/releases/download/v<code>/lattice-<code>.apk
+      - name: Publish GitHub Release（仅 APK）
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          CODE=$(python3 -c "import json;print(json.load(open('web/dist/metadata.json'))['versionCode'])")
+          TAG="v$CODE"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "release $TAG 已存在，跳过"
+          else
+            gh release create "$TAG" web/dist/downloads/lattice-*.apk \
+              --title "Lattice v$CODE" --notes "自动构建 release APK（供 App 内更新下载）"
+            echo "已发布 release $TAG"
+          fi
