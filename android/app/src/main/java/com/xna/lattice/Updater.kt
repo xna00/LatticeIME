@@ -1,6 +1,7 @@
 // Updater.kt — 应用内自动更新（仅 release 构建生效）：联网查 GitHub Pages metadata.json，
-//   发现新 versionCode 则下载 APK（cacheDir/updates/）并调系统安装器（FileProvider 分享）。
-//   站点 = https://xna00.github.io/LatticeIME/（CI 构建时写 metadata.json + downloads/<fileName>）。
+//   发现新 versionCode 则从 GitHub Release 下载 APK（cacheDir/updates/）并调系统安装器（FileProvider 分享）。
+//   元数据站点 = https://xna00.github.io/LatticeIME/（CI 写 metadata.json）；
+//   APK 在 GitHub Release（tag = v<versionCode>），国内直连慢，下载走公共代理池，失败逐个回退。
 package com.xna.lattice
 
 import android.content.Context
@@ -26,7 +27,11 @@ data class UpdateMeta(
 object Updater {
     private const val BASE = "https://xna00.github.io/LatticeIME"
     private const val META_URL = "$BASE/metadata.json"
-    private const val DOWNLOAD_URL = "$BASE/downloads/"
+    private const val RELEASE = "https://github.com/xna00/LatticeIME/releases/download"
+
+    /** APK 下载前缀池：公共 gh 代理（整条 URL 拼在后面），最后回退直连。按序尝试。 */
+    private val PROXY_PREFIXES =
+        listOf("https://gh-proxy.com/", "https://ghfile.geekertao.top/", "")
     private val json = Json { ignoreUnknownKeys = true }
 
     /** 当前已装版本 code（longVersionCode，minSdk 29 ≥ API 28 可用）。 */
@@ -58,6 +63,7 @@ object Updater {
 
     /**
      * 下载 APK 到 cacheDir/updates/，然后用系统安装器安装（ACTION_VIEW + FileProvider）。
+     * 下载地址 = GitHub Release asset，按 PROXY_PREFIXES 顺序逐个尝试，全失败返回 false。
      * 返回 true 表示已拉起安装器；false 表示下载/启动失败。
      */
     suspend fun downloadAndInstall(context: Context, meta: UpdateMeta): Boolean {
@@ -65,14 +71,8 @@ object Updater {
             // 下载在 IO 线程；startActivity 切回主线程执行。
             val dir = File(context.cacheDir, "updates").apply { mkdirs() }
             val apk = File(dir, meta.fileName)
-            val conn = URL(DOWNLOAD_URL + meta.fileName).openConnection() as HttpURLConnection
-            conn.run {
-                connectTimeout = 15000
-                readTimeout = 15000
-            }
-            conn.inputStream.use { input ->
-                apk.outputStream().use { out -> input.copyTo(out) }
-            }
+            if (apk.length() == 0L) apk.delete() // 清掉上次失败的空文件
+            if (!apk.exists() && !downloadApk(meta, apk)) return false
             FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk)
         } catch (_: Exception) {
             return false
@@ -91,4 +91,28 @@ object Updater {
             false
         }
     }
+
+    /** 按代理池顺序下载 .br 并解压为 APK；任一源成功即返回 true，全失败删除残留并返回 false。 */
+    private suspend fun downloadApk(meta: UpdateMeta, apk: File): Boolean =
+        withContext(Dispatchers.IO) {
+            val asset = "$RELEASE/v${meta.versionCode}/${meta.fileName}.br"
+            for (prefix in PROXY_PREFIXES) {
+                try {
+                    val conn = URL(prefix + asset).openConnection() as HttpURLConnection
+                    conn.run {
+                        connectTimeout = 15000
+                        readTimeout = 15000
+                    }
+                    conn.inputStream.use { input ->
+                        apk.outputStream().use { out ->
+                            org.brotli.dec.BrotliInputStream(input).copyTo(out)
+                        }
+                    }
+                    return@withContext true
+                } catch (_: Exception) {
+                    apk.delete() // 清残留，换下一个源
+                }
+            }
+            false
+        }
 }

@@ -109,6 +109,8 @@ dependencies {
     implementation libs.androidx.compose.material3
     // AI 重排：onnxruntime-android 跑 lm_step.ort（arm64；模型在 assets/rerank，web/data/rerank 唯一源）
     implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.32.0'
+    // 应用内更新：Release asset 为 brotli 压缩的 .apk.br，下载后解压安装
+    implementation 'org.brotli:dec:0.1.2'
     testImplementation 'junit:junit:4.13.2'
     // JVM 单测直接加载 onnx 模型打真分（与 web reranker.test.ts 对应；linux x64 native）
     testImplementation 'com.microsoft.onnxruntime:onnxruntime:1.32.0'
