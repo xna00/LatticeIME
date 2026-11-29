@@ -27,6 +27,9 @@ CMakeFiles/
 *.apk
 *.log
 
+# ===== 签名（本地文件 / CI 从 Secrets 还原；不入库）=====
+keystore/
+
 # ===== 公开排除：逆向第三方商业软件分析（不推送）=====
 docs/reference/BAIDU_IME_ANALYSIS.md
 docs/reference/migala3-keymap.md

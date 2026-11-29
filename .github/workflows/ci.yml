@@ -59,6 +59,19 @@ jobs:
           yes | "$SDK" --licenses >/dev/null 2>&1 || true
           "$SDK" "platforms;android-36" "build-tools;36.0.0"
       - uses: gradle/actions/setup-gradle@v5
+      # 固定签名：从 Secrets 还原 keystore（base64），与本地同一把 key → 线上 APK 可覆盖升级。
+      #   secret 缺失时跳过（fork 无 secret 仍可构建，回退默认 debug key）。
+      - name: 还原签名 keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.LATTICE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            mkdir -p keystore
+            printf '%s' "$KEYSTORE_B64" | base64 -d > keystore/lattice.jks
+            echo "keystore 已还原（$(stat -c%s keystore/lattice.jks) bytes）"
+          else
+            echo "未配置 LATTICE_KEYSTORE_BASE64，回退默认 debug 签名"
+          fi
       - run: ./gradlew :app:assembleRelease :app:testReleaseUnitTest --console=plain
       - name: 命名 APK（带版本号）+ 写 metadata.json
         run: |

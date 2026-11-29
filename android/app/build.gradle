@@ -20,6 +20,23 @@ android {
     compileSdk = libs.versions.compileSdk.get().toInteger()
     namespace = 'com.xna.lattice'
 
+    // 固定签名（本地 keystore/ + CI 从 Secrets 还原到同一路径）：debug/release 共用，跨构建/跨机器
+    //   签名一致，可直接覆盖安装。keystore 不入库（见 android/.gitignore），缺失时回退默认 debug key
+    //   （fork/本地无 key 也能构建，只是签名不稳定）。
+    def latticeKeystore = rootProject.file("keystore/lattice.jks")
+    def hasLatticeKeystore = latticeKeystore.exists()
+
+    signingConfigs {
+        if (hasLatticeKeystore) {
+            create("lattice") {
+                storeFile = latticeKeystore
+                storePassword = System.getenv("LATTICE_STORE_PASSWORD") ?: "lattice"
+                keyAlias = System.getenv("LATTICE_KEY_ALIAS") ?: "lattice"
+                keyPassword = System.getenv("LATTICE_KEY_PASSWORD") ?: "lattice"
+            }
+        }
+    }
+
     defaultConfig {
         applicationId = "com.xna.lattice"
         minSdk = libs.versions.minSdk.get().toInteger()
@@ -34,14 +51,18 @@ android {
 
     buildTypes {
         release {
-            // 开源分发：release 用 debug keystore 签名（免密钥管理；assembleRelease 否则产出
-            // app-release-unsigned.apk 不可安装）。minify 关闭保持数据/代码原样。
+            // 开源分发：用固定 keystore 签名（见上），用户可覆盖升级；keystore 缺失时回退 debug key。
+            // minify 关闭保持数据/代码原样。
             minifyEnabled false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = hasLatticeKeystore
+                ? signingConfigs.getByName("lattice")
+                : signingConfigs.getByName("debug")
         }
         debug {
             applicationIdSuffix = ".debug"
             debuggable true
+            // debug 与 release 同 key：真机覆盖安装不再因签名不匹配失败。
+            if (hasLatticeKeystore) signingConfig = signingConfigs.getByName("lattice")
         }
     }
 
