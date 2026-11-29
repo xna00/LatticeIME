@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.inputmethod.InputMethodManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
@@ -71,7 +72,15 @@ fun AppScreen() {
         ) {
             Text("晶格输入法\n（九键双拼 · Compose 复刻）", fontSize = 18.sp)
             Button(
-                onClick = { context.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) },
+                onClick = {
+                    // 已启用 → 直接弹输入法切换器（同键盘切换按钮）；未启用 → 跳系统设置启用。
+                    val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                    if (imm.enabledInputMethodList.any { it.packageName == context.packageName }) {
+                        imm.showInputMethodPicker()
+                    } else {
+                        context.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+                    }
+                },
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("启用 / 切换输入法") }
             Button(
