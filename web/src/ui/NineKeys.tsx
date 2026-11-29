@@ -219,18 +219,20 @@ export function NineKeys({ toolButtons, editor, keyHints, aiRerank,
     maybeRerank(r);
   };
   const space = () => {
-    vibrate();
     if (bufferText(es).length > 0) {
       // 重排生效时首候选真实索引是 rerankedOrder[0]（显示首位），不能只 commit(0) 原序首位。
       if (es.cands.length > 0) {
         const idx = rerankedOrder !== null ? (rerankedOrder[0] ?? 0) : 0;
-        commitAt(idx);
+        commitAt(idx); // commitAt 内 vibrate——不预先 vibrate，避免双击候选时双振动
       } else if (bufferText(es).length > 0) {
+        vibrate();
         clearAll();
       } else {
+        vibrate();
         commit("\n");
       }
     } else {
+      vibrate();
       commit(" ");
     }
   };

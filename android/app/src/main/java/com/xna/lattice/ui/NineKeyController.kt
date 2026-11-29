@@ -188,11 +188,16 @@ class NineKeyController(
     }
 
     fun space() {
-        host.vibrate()
         if (buffer.isNotEmpty()) {
             // 重排生效时首候选真实索引是 rerankedOrder[0]（显示首位），不能只 commit(0) 原序首位。
-            if (es.cands.isNotEmpty()) commitAt(rerankedOrder?.get(0) ?: 0) else clearAll()
+            if (es.cands.isNotEmpty()) {
+                commitAt(rerankedOrder?.get(0) ?: 0) // commitAt 内 vibrate——不预先 vibrate，避免双击候选时双振动
+            } else {
+                host.vibrate()
+                clearAll()
+            }
         } else {
+            host.vibrate()
             commit(" ")
         }
     }
