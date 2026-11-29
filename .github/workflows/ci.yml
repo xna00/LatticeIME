@@ -18,10 +18,10 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           lfs: true # 拉 data/ 实体（词库/模型），build 的 copy-data 与 reranker 测试依赖
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: '22'
           cache: npm
@@ -31,7 +31,7 @@ jobs:
       - run: npm run build
       - run: npm test
       - name: Upload web dist
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: web-dist
           path: web/dist
@@ -44,7 +44,7 @@ jobs:
       run:
         working-directory: android
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           lfs: true # 拉 data/ 实体（sourceSet 打包进 APK + 单测经 lattice.assets 读）
       - uses: actions/setup-java@v5
@@ -58,7 +58,7 @@ jobs:
           SDK="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDK" --licenses >/dev/null 2>&1 || true
           "$SDK" "platforms;android-36" "build-tools;36.0.0"
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
       - run: ./gradlew :app:assembleRelease :app:testReleaseUnitTest --console=plain
       - name: 命名 APK（带版本号）+ 写 metadata.json
         run: |
@@ -71,7 +71,7 @@ jobs:
           echo "{\"versionCode\":$CODE,\"versionName\":\"$VER\",\"fileName\":\"$NAME\"}" > metadata.json
           echo "APK: $NAME (v$VER)"
       - name: Upload APK + metadata
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: apk
           path: |
@@ -90,12 +90,12 @@ jobs:
     steps:
       # 不重复 checkout/build：web job 已产出 web-dist，android 已产出 apk，deploy 只做组装。
       - name: Download web dist
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: web-dist
           path: web/dist
       - name: Download APK + metadata
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: apk
           path: web/dist/downloads # APK 随站点发布；metadata.json 移站点根供页面动态算下载 URL
@@ -105,10 +105,10 @@ jobs:
           find web/dist/downloads -type f -name 'lattice-*.apk' -exec mv {} web/dist/downloads/ \;
           mv web/dist/downloads/metadata.json web/dist/metadata.json
           ls -la web/dist/downloads/
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web/dist
       - name: Deploy
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
