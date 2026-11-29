@@ -92,7 +92,7 @@ fun QwertyKeyboard(
             QwertyRow(QWERTY_ROWS[1], QWERTY_SUP_ROW1, letter, pressKey, indent = true)
             // 行3：⇧ zxcvbnm ⌫
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(GAP_DP.dp)) {
-                ShiftKey(shift, cycleShift, Modifier.weight(1f).fillMaxHeight())
+                ShiftKey(shift, { host.vibrate(); cycleShift() }, Modifier.weight(1f).fillMaxHeight())
                 QWERTY_ROWS[2].forEach { ch ->
                     QwertyKey(ch, null, letter(ch), { pressKey(letter(ch)) }, Modifier.weight(1f).fillMaxHeight())
                 }
@@ -103,12 +103,12 @@ fun QwertyKeyboard(
         }
         // 底行：符 123 , 空格(麦) . 中/英 ⏎（蓝），按 reference/qwerty.svg
         Row(Modifier.fillMaxWidth().height(KEY_H_DP.dp), horizontalArrangement = Arrangement.spacedBy(GAP_DP.dp)) {
-            KeySurface(Modifier.weight(146f).fillMaxHeight(), KbColors.Gray, onClick = onSymbols) { Text("符", fontSize = 16.5.sp, color = KbColors.CandText) }
-            KeySurface(Modifier.weight(146f).fillMaxHeight(), KbColors.Gray, onClick = onNum) { Text("123", fontSize = 16.5.sp, color = KbColors.CandText) }
+            KeySurface(Modifier.weight(146f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); onSymbols() }) { Text("符", fontSize = 16.5.sp, color = KbColors.CandText) }
+            KeySurface(Modifier.weight(146f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); onNum() }) { Text("123", fontSize = 16.5.sp, color = KbColors.CandText) }
             KeySurface(Modifier.weight(93f).fillMaxHeight(), KbColors.Key, onClick = { pressKey(",") }) { Text(",", fontSize = 16.5.sp, color = KbColors.CandText) }
             KeySurface(Modifier.weight(265f).fillMaxHeight(), KbColors.Key, onClick = { pressKey(" ") }) { MicIcon() }
             KeySurface(Modifier.weight(93f).fillMaxHeight(), KbColors.Key, onClick = { pressKey(".") }) { Text(".", fontSize = 16.5.sp, color = KbColors.CandText) }
-            KeySurface(Modifier.weight(108f).fillMaxHeight(), KbColors.Gray, onClick = onToggleKb) { Text("中/英", fontSize = 15.sp, color = KbColors.CandText) }
+            KeySurface(Modifier.weight(108f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); onToggleKb() }) { Text("中/英", fontSize = 15.sp, color = KbColors.CandText) }
             KeySurface(Modifier.weight(147f).fillMaxHeight(), KbColors.Blue, onClick = { host.vibrate(); host.commitText("\n") }) {
                 Text("⏎", fontSize = 16.5.sp, color = Color.White, fontWeight = FontWeight.SemiBold)
             }
@@ -204,8 +204,8 @@ fun NumKeyboard(
         }
         // 底行：符 返回 0 空格 确认
         Row(Modifier.fillMaxWidth().height(KEY_H_DP.dp), horizontalArrangement = Arrangement.spacedBy(GAP_DP.dp)) {
-            KeySurface(Modifier.weight(160f).fillMaxHeight(), KbColors.Gray, onClick = onSymbols) { Text("符", fontSize = 16.5.sp, color = KbColors.CandText) }
-            KeySurface(Modifier.weight(160f).fillMaxHeight(), KbColors.Gray, onClick = onBack) { Text("返回", fontSize = 16.5.sp, color = KbColors.CandText) }
+            KeySurface(Modifier.weight(160f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); onSymbols() }) { Text("符", fontSize = 16.5.sp, color = KbColors.CandText) }
+            KeySurface(Modifier.weight(160f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); onBack() }) { Text("返回", fontSize = 16.5.sp, color = KbColors.CandText) }
             KeySurface(Modifier.weight(349f).fillMaxHeight(), KbColors.Key, onClick = { host.vibrate(); host.commitText("0") }) { Text("0", fontSize = 16.5.sp, color = KbColors.CandText) }
             KeySurface(Modifier.weight(160f).fillMaxHeight(), KbColors.Key, onClick = { host.vibrate(); host.commitText(" ") }) { Text("空格", fontSize = 16.5.sp, color = KbColors.CandText) }
             KeySurface(Modifier.weight(161f).fillMaxHeight(), KbColors.Blue, onClick = { host.vibrate(); host.commitText("\n") }) {
@@ -232,14 +232,14 @@ fun SymbolKeyboard(host: NineKeyHost, onClose: () -> Unit) {
                 ) {
                     SYMBOL_CATEGORIES.forEachIndexed { i, c ->
                         val sel = i == category
-                        KeySurface(Modifier.fillMaxWidth().height((KEY_H_DP * 0.55f).dp), if (sel) KbColors.Key else KbColors.Gray, onClick = { category = i }) {
+                        KeySurface(Modifier.fillMaxWidth().height((KEY_H_DP * 0.55f).dp), if (sel) KbColors.Key else KbColors.Gray, onClick = { host.vibrate(); category = i }) {
                             Text(c.label, fontSize = 16.5.sp,
                                 color = if (sel) KbColors.Blue else KbColors.CandText,
                                 fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal)
                         }
                     }
                 }
-                KeySurface(Modifier.fillMaxWidth().height((KEY_H_DP * 0.55f).dp), KbColors.Blue, onClick = onClose) {
+                KeySurface(Modifier.fillMaxWidth().height((KEY_H_DP * 0.55f).dp), KbColors.Blue, onClick = { host.vibrate(); onClose() }) {
                     Text("返回", fontSize = 14.625.sp, color = Color.White, fontWeight = FontWeight.SemiBold)
                 }
             }

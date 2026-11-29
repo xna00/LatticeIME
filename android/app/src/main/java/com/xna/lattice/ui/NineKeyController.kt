@@ -256,4 +256,7 @@ class NineKeyController(
     fun toggleHints() { keyHints = !keyHints }
     fun closeSuggestions() { suggestions = emptyList() }
     fun expandCandidates(v: Boolean) { candExpanded = v }
+
+    /** 纯 UI 动作（面板切换/候选展开等）的按键反馈：统一在这里震动。 */
+    fun tap() { host.vibrate() }
 }

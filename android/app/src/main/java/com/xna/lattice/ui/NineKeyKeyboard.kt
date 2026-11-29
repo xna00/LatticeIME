@@ -168,7 +168,7 @@ fun CollapsedCand(controller: NineKeyController, modifier: Modifier) {
             }
         }
         Box(
-            Modifier.width(30.dp).fillMaxHeight().clickable { controller.expandCandidates(true) },
+            Modifier.width(30.dp).fillMaxHeight().clickable { controller.tap(); controller.expandCandidates(true) },
             contentAlignment = Alignment.Center,
         ) { Text("⌄", fontSize = 14.sp, color = KbColors.Chevron) }
     }
@@ -181,7 +181,7 @@ fun ExpandedPanel(controller: NineKeyController, modifier: Modifier) {
     Row(modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(0.15f).fillMaxHeight()) {
             PinyinCol(controller, Modifier.weight(1f).fillMaxWidth())
-            KeySurface(Modifier.fillMaxWidth().height(30.dp), KbColors.Gray, onClick = { controller.expandCandidates(false) }) {
+            KeySurface(Modifier.fillMaxWidth().height(30.dp), KbColors.Gray, onClick = { controller.tap(); controller.expandCandidates(false) }) {
                 Text("返回", fontSize = 14.625.sp, color = KbColors.CandText)
             }
         }
@@ -221,7 +221,7 @@ fun AssocRow(controller: NineKeyController) {
                 Text(w, fontSize = 16.5.sp, color = KbColors.CandText, modifier = Modifier.clickable { controller.commitAssoc(w) })
             }
         }
-        Text("×", fontSize = 18.sp, color = Color(0xFF9E9EA6), modifier = Modifier.clickable { controller.closeSuggestions() })
+        Text("×", fontSize = 18.sp, color = Color(0xFF9E9EA6), modifier = Modifier.clickable { controller.tap(); controller.closeSuggestions() })
     }
 }
 
@@ -333,7 +333,7 @@ fun FuncCol(controller: NineKeyController, modifier: Modifier) {
         RepeatKeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onPress = { controller.backspace() }) {
             BackspaceIcon()
         }
-        KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onClick = { controller.clearAll() }) {
+        KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onClick = { controller.tap(); controller.clearAll() }) {
             Text("重输", fontSize = 16.125.sp, color = KbColors.CandText)
         }
         KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onClick = { controller.onKey("0") }) {
@@ -395,16 +395,16 @@ fun Bottom(
     modifier: Modifier,
 ) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(GAP_DP.dp)) {
-        KeySurface(Modifier.weight(1.6f).fillMaxHeight(), KbColors.Gray, onClick = { onSymbols() }) {
+        KeySurface(Modifier.weight(1.6f).fillMaxHeight(), KbColors.Gray, onClick = { controller.tap(); onSymbols() }) {
             Text("符", fontSize = 16.5.sp, color = KbColors.CandText)
         }
-        KeySurface(Modifier.weight(1.6f).fillMaxHeight(), KbColors.Gray, onClick = { onNum() }) {
+        KeySurface(Modifier.weight(1.6f).fillMaxHeight(), KbColors.Gray, onClick = { controller.tap(); onNum() }) {
             Text("123", fontSize = 16.5.sp, color = KbColors.CandText)
         }
         KeySurface(Modifier.weight(3.49f).fillMaxHeight(), KbColors.Key, onClick = { controller.space() }) {
             MicIcon()
         }
-        KeySurface(Modifier.weight(1.6f).fillMaxHeight(), KbColors.Gray, onClick = { onToggleKb() }) {
+        KeySurface(Modifier.weight(1.6f).fillMaxHeight(), KbColors.Gray, onClick = { controller.tap(); onToggleKb() }) {
             Text("中/英", fontSize = 16.5.sp, color = KbColors.CandText)
         }
         KeySurface(Modifier.weight(1.61f).fillMaxHeight(), KbColors.Blue, onClick = { controller.confirmPinyin() }) {
