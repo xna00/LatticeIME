@@ -106,7 +106,7 @@ jobs:
           mv web/dist/downloads/metadata.json web/dist/metadata.json
           ls -la web/dist/downloads/
       - uses: actions/configure-pages@v6
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: web/dist
       - name: Deploy
