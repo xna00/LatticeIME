@@ -52,12 +52,11 @@ fun navBarBottomDp(): Dp {
     }
 }
 
-/** 键盘根壳：nav-padding + 背景 + 固定 285dp（各面板共用；nav 区显示背景色，键区在顶部 285dp）。 */
+/** 键盘根壳：背景 + 固定 285dp（各面板共用；纯 285dp 内容，底部 nav 留白由 LatticeImeRoot 统一加）。 */
 @Composable
 fun PanelShell(content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier.fillMaxWidth().background(KbColors.Bg)
-            .padding(bottom = navBarBottomDp())
             .height(KB_TOTAL_H_DP.dp).padding(GAP_DP.dp),
         verticalArrangement = Arrangement.spacedBy(GAP_DP.dp),
         content = content,

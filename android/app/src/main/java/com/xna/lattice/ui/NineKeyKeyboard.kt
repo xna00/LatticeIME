@@ -60,7 +60,7 @@ import kotlinx.coroutines.isActive
 
 private val shape = RoundedCornerShape(KEY_RADIUS_DP.dp)
 
-/** 九键键盘根：候选区（可展开成面板）+ 键区 + 底行。 */
+/** 九键键盘根：候选区（可展开成面板）+ 键区 + 底行（纯 285dp 内容；底部 nav 留白由 LatticeImeRoot 统一加）。 */
 @Composable
 fun NineKeyKeyboard(
     controller: NineKeyController,
@@ -68,16 +68,8 @@ fun NineKeyKeyboard(
     onToggleKb: () -> Unit = {},
     onSymbols: () -> Unit = {},
 ) {
-    // 底部系统导航栏（手势 Taskbar）高度：IME 窗口不接收 bottom nav inset（fitSides 不含 BOTTOM、
-    // WindowInsets 上报 0），故用系统资源。navigation_bar_height_gesture 缺失时回退 navigation_bar_height。
-    val navBarBottomDp = navBarBottomDp()
     Column(
-        // 固定总高（wrap 内容高度），IME 视图贴合内容锚到底部；fillMaxSize 会让视图占满窗口、内容顶对齐。
-        // 手势导航栏（Taskbar ⌄/globe）会叠在键盘底行上；IME 窗口 fitSides 不含 BOTTOM、不接收 bottom nav
-        //   inset（WindowInsets 上报 0），故用系统 navigation_bar_height 资源手动加底部留白——内容抬到
-        //   导航栏之上，nav 区仍显示键盘背景色（总高 = 285dp + nav，键区在顶部 285dp）。
         Modifier.fillMaxWidth().background(KbColors.Bg)
-            .padding(bottom = navBarBottomDp)
             .height(KB_TOTAL_H_DP.dp).padding(GAP_DP.dp),
         verticalArrangement = Arrangement.spacedBy(GAP_DP.dp),
     ) {

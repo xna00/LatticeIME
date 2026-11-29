@@ -10,18 +10,23 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -53,6 +58,18 @@ fun AppScreen() {
                 onClick = { ImeStatusBus.resetUser.value++ },
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("清用户词") }
+            // 左下角「切换输入法」按钮开关（持久化，默认关；键盘 nav 空白区显示）。
+            // 进程内可观察状态：IME 窗口（LatticeImeRoot）同订阅，改动即时响应、无需重开键盘。
+            LatticeImeService.showImeSwitch(context)  // 幂等初始化（首读 prefs）
+            val showImeSwitch by LatticeImeService.showImeSwitchState
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("显示键盘切换按钮", fontSize = 14.sp)
+                Spacer(Modifier.width(8.dp))
+                Switch(
+                    checked = showImeSwitch,
+                    onCheckedChange = { LatticeImeService.setShowImeSwitch(context, it) },
+                )
+            }
             Text("启用后，在任意输入框长按选择「晶格输入法」。\n下方输入框可测试九键双拼。", fontSize = 14.sp)
             // 状态栏：IME 引擎状态（web 顶栏 status 线；IME 九键经 ImeStatusBus 发布，空则隐藏）。
             if (ImeStatusBus.text.value.isNotEmpty()) {

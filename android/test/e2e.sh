@@ -185,27 +185,15 @@ derive_coords() { # $1="zx zy"  （蓝色确认键中心）
   RECHU="$FUNCX,$R2Y"       # 重输=功能列第2格
 }
 
-# ---- 隔离其他 IME（只留晶格，仅改启用标志不动数据）----
-# 保存启用列表到全局 ENABLED_LIST，禁用除晶格外所有
+# ---- 隔离其他 IME（只留晶格；仅改启用标志不动数据）----
+# 禁用除晶格外所有 IME。设备上仅晶格启用；退出**不恢复**（真机验证需保持晶格为唯一 IME）。
 isolate_ime() {
-  ENABLED_LIST=$($AD shell ime list -s 2>/dev/null)
-  log "保存启用 IME 列表：$(echo "$ENABLED_LIST" | tr '\n' ' ')"
-  while IFS= read -r other; do
+  local other
+  $AD shell ime list -s 2>/dev/null | while IFS= read -r other; do
     [ -z "$other" ] && continue
     [ "$other" = "$IME" ] && continue
     $AD shell ime disable "$other" >/dev/null 2>&1
-  done <<< "$ENABLED_LIST"
-}
-
-# 恢复之前启用的 IME
-restore_ime() {
-  if [ -n "${ENABLED_LIST:-}" ]; then
-    log "恢复 IME 启用列表..."
-    while IFS= read -r im; do
-      [ -z "$im" ] && continue
-      $AD shell ime enable "$im" >/dev/null 2>&1
-    done <<< "$ENABLED_LIST"
-  fi
+  done
 }
 
 # ---- 重设晶格 IME + 聚焦 + 找确认键（自愈）----
@@ -267,9 +255,8 @@ echo "════════════════════════�
 echo "  晶格输入法 E2E（$DEVICE） schema=$SCHEMA"
 echo "═══════════════════════════════════════"
 
-# 隔离其他 IME（只留晶格），退出时恢复
+# 隔离其他 IME（只留晶格；退出不恢复）
 isolate_ime
-trap restore_ime EXIT
 
 # B01 IME 启用（注册）
 echo ""
