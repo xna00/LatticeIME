@@ -43,6 +43,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -67,6 +69,8 @@ fun NineKeyKeyboard(
     onNum: () -> Unit = {},
     onToggleKb: () -> Unit = {},
     onSymbols: () -> Unit = {},
+    /** 收起键盘（工具条最右图标；由 IME 服务实现 requestHideSelf）。 */
+    onHideKb: () -> Unit = {},
 ) {
     Column(
         Modifier.fillMaxWidth().background(KbColors.Bg)
@@ -78,7 +82,7 @@ fun NineKeyKeyboard(
         } else {
             Modifier.fillMaxWidth().height(CAND_BAR_H_DP.dp)
         }
-        CandArea(controller, candModifier)
+        CandArea(controller, candModifier, onHideKb)
         if (!controller.candExpanded) {
             Row(
                 Modifier.fillMaxWidth().height(KEY_AREA_H_DP.dp),
@@ -96,7 +100,7 @@ fun NineKeyKeyboard(
 // ---- 候选区（拼音串 + 候选行/面板；空态 → 联想行/工具条） ----
 
 @Composable
-fun CandArea(controller: NineKeyController, modifier: Modifier) {
+fun CandArea(controller: NineKeyController, modifier: Modifier, onHideKb: () -> Unit = {}) {
     if (controller.hasPinyin) {
         Column(modifier) {
             PinyinBar(controller, Modifier.fillMaxWidth())
@@ -112,7 +116,7 @@ fun CandArea(controller: NineKeyController, modifier: Modifier) {
     } else if (controller.suggestions.isNotEmpty()) {
         Box(modifier) { AssocRow(controller) }
     } else {
-        Box(modifier) { ToolButtons(controller) }
+        Box(modifier) { ToolButtons(controller, onHideKb) }
     }
 }
 
@@ -221,9 +225,9 @@ fun AssocRow(controller: NineKeyController) {
     }
 }
 
-/** 空态工具条：声韵开关 + AI（模型就绪后可用；状态栏显示 ready/loading/failed）。 */
+/** 空态工具条：声韵开关 + AI（模型就绪后可用；状态栏显示 ready/loading/failed）+ 收起键盘。 */
 @Composable
-fun ToolButtons(controller: NineKeyController) {
+fun ToolButtons(controller: NineKeyController, onHideKb: () -> Unit = {}) {
     Row(
         Modifier.fillMaxSize().padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -244,7 +248,28 @@ fun ToolButtons(controller: NineKeyController) {
             fontWeight = if (controller.aiRerank) FontWeight.SemiBold else FontWeight.Normal,
             modifier = Modifier.clickable { controller.toggleAiRerank() }.padding(horizontal = 6.dp, vertical = 4.dp),
         )
-        Text("⧉", fontSize = 14.sp, color = Color(0xFF5B5F66))
+        // 收起键盘（与系统键盘收起图标一致的 chevron-down）。
+        Box(
+            Modifier.size(28.dp)
+                .clickable { onHideKb() }
+                .semantics { contentDescription = "收起键盘" },
+            contentAlignment = Alignment.Center,
+        ) {
+            HideKeyboardIcon(Modifier.size(14.dp))
+        }
+    }
+}
+
+/** 收起键盘图标：向下 chevron（与系统收起键一致的样式）。 */
+@Composable
+private fun HideKeyboardIcon(modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val stroke = 1.6.dp.toPx()
+        val w = size.width
+        val h = size.height
+        val color = Color(0xFF5B5F66)
+        drawLine(color, Offset(w * 0.2f, h * 0.35f), Offset(w * 0.5f, h * 0.68f), strokeWidth = stroke, cap = StrokeCap.Round)
+        drawLine(color, Offset(w * 0.8f, h * 0.35f), Offset(w * 0.5f, h * 0.68f), strokeWidth = stroke, cap = StrokeCap.Round)
     }
 }
 

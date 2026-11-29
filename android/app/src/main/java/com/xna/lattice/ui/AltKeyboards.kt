@@ -73,6 +73,7 @@ fun QwertyKeyboard(
     onNum: () -> Unit,
     onToggleKb: () -> Unit,
     onSymbols: () -> Unit,
+    onHideKb: () -> Unit = {},
 ) {
     var shift by remember { mutableStateOf(ShiftMode.Off) }
     val upper = shift != ShiftMode.Off
@@ -84,7 +85,7 @@ fun QwertyKeyboard(
     }
     val cycleShift = { shift = when (shift) { ShiftMode.Off -> ShiftMode.Once; ShiftMode.Once -> ShiftMode.Lock; ShiftMode.Lock -> ShiftMode.Off } }
     PanelShell {
-        Box(Modifier.fillMaxWidth().height(CAND_BAR_H_DP.dp)) { ToolButtons(controller) }
+        Box(Modifier.fillMaxWidth().height(CAND_BAR_H_DP.dp)) { ToolButtons(controller, onHideKb) }
         // 键区 3 行
         Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(GAP_DP.dp)) {
             QwertyRow(QWERTY_ROWS[0], QWERTY_SUP_ROW0, letter, pressKey, indent = false)
@@ -170,9 +171,10 @@ fun NumKeyboard(
     controller: NineKeyController,
     onSymbols: () -> Unit,
     onBack: () -> Unit,
+    onHideKb: () -> Unit = {},
 ) {
     PanelShell {
-        Box(Modifier.fillMaxWidth().height(CAND_BAR_H_DP.dp)) { ToolButtons(controller) }
+        Box(Modifier.fillMaxWidth().height(CAND_BAR_H_DP.dp)) { ToolButtons(controller, onHideKb) }
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(GAP_DP.dp)) {
             // 数字网格 3x3
             Column(Modifier.weight(0.85f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(GAP_DP.dp)) {

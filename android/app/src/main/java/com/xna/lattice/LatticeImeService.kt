@@ -63,6 +63,7 @@ class LatticeImeService : InputMethodService(), NineKeyHost,
                 userStore = userStore,
                 onControllerReady = { controller = it },
                 onImeSwitch = { showImePicker() },
+                onHideKb = { requestHideSelf(0) },
             )
         }
         return composeView

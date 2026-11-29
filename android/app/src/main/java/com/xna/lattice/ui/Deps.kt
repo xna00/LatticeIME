@@ -90,6 +90,8 @@ fun LatticeImeRoot(
     onControllerReady: (NineKeyController) -> Unit = {},
     /** 左下角「切换输入法」按钮动作（由 IME 服务实现；不进面板/宿主接口，仅根组件使用）。 */
     onImeSwitch: () -> Unit = {},
+    /** 收起键盘（工具条最右图标；由 IME 服务实现 requestHideSelf）。 */
+    onHideKb: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val deps by produceState<ImeDeps?>(initialValue = null) {
@@ -139,17 +141,20 @@ fun LatticeImeRoot(
                     onNum = { controller.clearAll(); panelFrom = KbPanel.Nine; panel = KbPanel.Num },
                     onToggleKb = { controller.clearAll(); panel = KbPanel.Qwerty },
                     onSymbols = { controller.clearAll(); panelFrom = KbPanel.Nine; panel = KbPanel.Symbols },
+                    onHideKb = onHideKb,
                 )
                 KbPanel.Qwerty -> QwertyKeyboard(
                     host, controller,
                     onNum = { panelFrom = KbPanel.Qwerty; panel = KbPanel.Num },
                     onToggleKb = { panel = KbPanel.Nine },
                     onSymbols = { panelFrom = KbPanel.Qwerty; panel = KbPanel.Symbols },
+                    onHideKb = onHideKb,
                 )
                 KbPanel.Num -> NumKeyboard(
                     host, controller,
                     onSymbols = { panelFrom = KbPanel.Num; panel = KbPanel.Symbols },
                     onBack = { panel = panelFrom },
+                    onHideKb = onHideKb,
                 )
                 KbPanel.Symbols -> SymbolKeyboard(host, onClose = { panel = panelFrom })
             }
