@@ -36,10 +36,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           lfs: true # 拉 data/ 实体（sourceSet 打包进 APK + 单测经 lattice.assets 读）
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
+      # runner 预装 Android SDK（$ANDROID_HOME）；setup-android@v3 因 sdkmanager tools 已移除而失败，
+      # 故直接补装 compileSdk 36 所需组件（licenses 接受 + platform/build-tools 36）。
+      - name: Android SDK（platform/build-tools 36）
+        run: |
+          SDK="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDK" --licenses >/dev/null 2>&1 || true
+          "$SDK" "platforms;android-36" "build-tools;36.0.0"
       - uses: gradle/actions/setup-gradle@v4
       - run: ./gradlew :app:assembleDebug :app:testDebugUnitTest --console=plain
