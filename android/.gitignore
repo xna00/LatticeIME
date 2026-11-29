@@ -3,6 +3,8 @@ app/build/
 build/
 .gradle/
 .kotlin/
+# CI 生成的发布元数据（versionCode/versionName/APK 名），随 Pages 发布，不入库
+metadata.json
 
 # ===== 数据（真源在 ../data，构建经 sourceSets 打包，不入库）=====
 app/src/main/assets/

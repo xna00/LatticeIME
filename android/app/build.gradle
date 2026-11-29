@@ -31,7 +31,10 @@ android {
 
     buildTypes {
         release {
+            // 开源分发：release 用 debug keystore 签名（免密钥管理；assembleRelease 否则产出
+            // app-release-unsigned.apk 不可安装）。minify 关闭保持数据/代码原样。
             minifyEnabled false
+            signingConfig = signingConfigs.getByName("debug")
         }
         debug {
             applicationIdSuffix = ".debug"

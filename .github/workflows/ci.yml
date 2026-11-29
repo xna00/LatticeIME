@@ -53,12 +53,25 @@ jobs:
           yes | "$SDK" --licenses >/dev/null 2>&1 || true
           "$SDK" "platforms;android-36" "build-tools;36.0.0"
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew :app:assembleDebug :app:testDebugUnitTest --console=plain
-      - name: Upload APK
+      - run: ./gradlew :app:assembleRelease :app:testReleaseUnitTest --console=plain
+      - name: 命名 APK（带版本号）+ 写 metadata.json
+        run: |
+          M=app/build/outputs/apk/release/output-metadata.json
+          # versionName/versionCode 在 elements[0]（顶层无此键）
+          VER=$(python3 -c "import json;print(json.load(open('$M'))['elements'][0]['versionName'])")
+          CODE=$(python3 -c "import json;print(json.load(open('$M'))['elements'][0]['versionCode'])")
+          NAME="lattice-$CODE.apk"
+          cp app/build/outputs/apk/release/app-release.apk "app/build/outputs/apk/release/$NAME"
+          echo "{\"versionCode\":$CODE,\"versionName\":\"$VER\",\"fileName\":\"$NAME\"}" > metadata.json
+          echo "APK: $NAME (v$VER)"
+      - name: Upload APK + metadata
         uses: actions/upload-artifact@v4
         with:
           name: apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            android/app/build/outputs/apk/release/lattice-*.apk
+            android/metadata.json
+          merge-multiple: true
           if-no-files-found: error
 
   deploy:
@@ -81,11 +94,13 @@ jobs:
       - name: Build web
         run: npm ci && npm run build
         working-directory: web
-      - name: Download APK
+      - name: Download APK + metadata
         uses: actions/download-artifact@v4
         with:
           name: apk
-          path: web/dist/downloads # APK 随站点发布，页面链接 downloads/app-debug.apk
+          path: web/dist/downloads # APK 随站点发布；metadata.json 移站点根供页面动态算下载 URL
+      - name: Layout（metadata.json 到站点根）
+        run: mv web/dist/downloads/metadata.json web/dist/metadata.json
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
