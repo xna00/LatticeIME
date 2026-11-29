@@ -131,14 +131,16 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v5
-      # 发布 GitHub Release（仅 APK，供 App 内更新走加速代理下载）。
+      # 发布 GitHub Release（仅 APK 的 brotli 压缩包，供 App 内更新走加速代理下载）。
       #   tag = v<versionCode>（epoch 秒，单调递增）；同版本重复 push 幂等跳过。
-      #   asset URL: https://github.com/xna00/LatticeIME/releases/download/v<code>/lattice-<code>.apk
-      - name: Publish GitHub Release（仅 APK）
+      #   asset = lattice-<code>.apk.br（q11 压缩约 65MB→24MB，App 下载后用 brotli 解压安装）。
+      #   asset URL: https://github.com/xna00/LatticeIME/releases/download/v<code>/lattice-<code>.apk.br
+      - name: Publish GitHub Release（仅 APK .br）
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
+          command -v brotli >/dev/null || sudo apt-get install -y brotli
           # deploy job 无 checkout，gh 需显式 --repo（否则会找本地 git 仓库）。
           REPO="$GITHUB_REPOSITORY"
           CODE=$(python3 -c "import json;print(json.load(open('web/dist/metadata.json'))['versionCode'])")
@@ -146,7 +148,10 @@ jobs:
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
             echo "release $TAG 已存在，跳过"
           else
-            gh release create "$TAG" web/dist/downloads/lattice-*.apk \
-              --repo "$REPO" --title "Lattice v$CODE" --notes "自动构建 release APK（供 App 内更新下载）"
-            echo "已发布 release $TAG"
+            APK=$(ls web/dist/downloads/lattice-*.apk)
+            brotli -f -q 11 "$APK" # 产出 $APK.br
+            ls -l "$APK" "$APK.br"
+            gh release create "$TAG" "$APK.br" \
+              --repo "$REPO" --title "Lattice v$CODE" --notes "自动构建 release APK（brotli 压缩，App 内更新下载后解压安装）"
+            echo "已发布 release $TAG（asset: $(basename "$APK.br")）"
           fi
