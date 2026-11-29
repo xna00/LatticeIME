@@ -37,6 +37,8 @@ import androidx.compose.ui.unit.sp
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 用户设置（开关等）载入总线：幂等；IME 服务 onCreate 也会调。
+        ImeSettings.load(this)
         setContent { AppScreen() }
     }
 }
@@ -58,16 +60,15 @@ fun AppScreen() {
                 onClick = { ImeStatusBus.resetUser.value++ },
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("清用户词") }
-            // 左下角「切换输入法」按钮开关（持久化，默认关；键盘 nav 空白区显示）。
-            // 进程内可观察状态：IME 窗口（LatticeImeRoot）同订阅，改动即时响应、无需重开键盘。
-            LatticeImeService.showImeSwitch(context)  // 幂等初始化（首读 prefs）
-            val showImeSwitch by LatticeImeService.showImeSwitchState
+            // 「切换输入法」图标开关（持久化，默认关；键盘 nav 空白区显示）。
+            // 读写总线状态：IME 窗口（LatticeImeRoot）同订阅，改动即时响应、无需重开键盘。
+            val showImeSwitch by ImeStatusBus.showImeSwitch
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("显示键盘切换按钮", fontSize = 14.sp)
                 Spacer(Modifier.width(8.dp))
                 Switch(
                     checked = showImeSwitch,
-                    onCheckedChange = { LatticeImeService.setShowImeSwitch(context, it) },
+                    onCheckedChange = { ImeSettings.setShowImeSwitch(context, it) },
                 )
             }
             Text("启用后，在任意输入框长按选择「晶格输入法」。\n下方输入框可测试九键双拼。", fontSize = 14.sp)

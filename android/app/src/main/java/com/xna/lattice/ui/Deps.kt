@@ -3,7 +3,6 @@
 package com.xna.lattice.ui
 
 import android.content.Context
-import com.xna.lattice.LatticeImeService
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -123,10 +122,9 @@ fun LatticeImeRoot(
         // 当前面板 + num/symbols 覆盖面板的来源（供「返回」回去）。
         var panel by remember { mutableStateOf(KbPanel.Nine) }
         var panelFrom by remember { mutableStateOf(KbPanel.Nine) }
-        // 左下角「切换输入法」按钮开关（app 主界面设置；IME 窗口读取持久化值）。
-        // 进程内可观察状态：AppScreen 改动即时触发本窗口重组（无需重开键盘）。
-        LatticeImeService.showImeSwitch(context)  // 幂等初始化（首读 prefs）
-        val showImeSwitch by LatticeImeService.showImeSwitchState
+        // 左下角「切换输入法」按钮开关（app 主界面设置；ImeSettings 已在 onCreate 载入）。
+        // 读总线状态：AppScreen 改动即时触发本窗口重组（无需重开键盘）。
+        val showImeSwitch by ImeStatusBus.showImeSwitch
         // 状态栏（app 侧）：九键引擎状态发布到 ImeStatusBus（web 顶栏 status 线，仅九键显示；离开九键清空）。
         LaunchedEffect(controller, controller.es, controller.rerank, controller.aiRerank, controller.rerankerState, panel) {
             ImeStatusBus.text.value = if (panel == KbPanel.Nine) {

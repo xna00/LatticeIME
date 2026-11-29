@@ -9,7 +9,6 @@ import android.view.View
 import android.inputmethodservice.InputMethodService
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -44,6 +43,8 @@ class LatticeImeService : InputMethodService(), NineKeyHost,
 
     override fun onCreate() {
         super.onCreate()
+        // 用户设置（开关等）载入总线：幂等；app 侧 onCreate 也会调，谁先启动谁载入。
+        ImeSettings.load(this)
         // performRestore 需在 owner 初始化期（lifecycle 仍 INITIALIZED）调用，再升 CREATED。
         savedStateController = SavedStateRegistryController.create(this)
         savedStateController.performRestore(null)
@@ -134,34 +135,12 @@ class LatticeImeService : InputMethodService(), NineKeyHost,
     companion object {
         /** AI 重排上下文窗口 = model.json context_chars（64 字符）。 */
         const val RERANK_CONTEXT_CHARS = 64
-
-        /** 左下角「切换输入法」按钮开关（app 主界面设置；默认关）。 */
-        const val PREFS_NAME = "lattice"
-        const val KEY_SHOW_IME_SWITCH = "showImeSwitch"
-        /** 开关的进程内可观察状态：AppScreen 与 IME 窗口（LatticeImeRoot）共享，改动即时触发重组。 */
-        val showImeSwitchState = mutableStateOf(false)
-        private var showImeSwitchInit = false
-
-        fun showImeSwitch(context: Context): Boolean {
-            // 幂等：首读从 prefs 初始化 state；此后由 setShowImeSwitch 直接更新（实时响应，无需重开键盘）。
-            if (!showImeSwitchInit) {
-                showImeSwitchState.value = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                    .getBoolean(KEY_SHOW_IME_SWITCH, false)
-                showImeSwitchInit = true
-            }
-            return showImeSwitchState.value
-        }
-
-        fun setShowImeSwitch(context: Context, v: Boolean) {
-            showImeSwitchState.value = v
-            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean(KEY_SHOW_IME_SWITCH, v).apply()
-        }
     }
 }
 
 /** 用户词频持久化（SharedPreferences；格式 "词=频,词=频"）。 */
 class PrefsUserStore(context: Context) : UserStore {
-    private val prefs = context.getSharedPreferences(LatticeImeService.PREFS_NAME, Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences(ImeSettings.PREFS_NAME, Context.MODE_PRIVATE)
 
     override fun loadCounts(): UserCounts {
         val s = prefs.getString("userCounts", null) ?: return emptyMap()
