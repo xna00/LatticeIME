@@ -133,7 +133,7 @@ jobs:
         uses: actions/deploy-pages@v5
       # 发布 GitHub Release（仅 APK 的 brotli 压缩包，供 App 内更新走加速代理下载）。
       #   tag = v<versionCode>（epoch 秒，单调递增）；同版本重复 push 幂等跳过。
-      #   asset = lattice-<code>.apk.br（q11 压缩约 65MB→24MB，App 下载后用 brotli 解压安装）。
+      #   asset = lattice-<code>.apk.br（q7 压缩约 65MB→27MB，App 下载后用 brotli 解压安装）。
       #   asset URL: https://github.com/xna00/LatticeIME/releases/download/v<code>/lattice-<code>.apk.br
       - name: Publish GitHub Release（仅 APK .br）
         env:
@@ -149,7 +149,7 @@ jobs:
             echo "release $TAG 已存在，跳过"
           else
             APK=$(ls web/dist/downloads/lattice-*.apk)
-            brotli -f -q 11 "$APK" # 产出 $APK.br
+            brotli -f -q 7 "$APK" # 产出 $APK.br（q7 27.2MiB/3.6s，q11 仅再省 2.8MiB 但 146s）
             ls -l "$APK" "$APK.br"
             gh release create "$TAG" "$APK.br" \
               --repo "$REPO" --title "Lattice v$CODE" --notes "自动构建 release APK（brotli 压缩，App 内更新下载后解压安装）"
