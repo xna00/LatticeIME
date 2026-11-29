@@ -1,0 +1,87 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.kotlin.compose)
+}
+
+static def versionCodeDate() {
+    return new Date().format("yyyyMMddHH", TimeZone.getTimeZone("GMT+8"))
+}
+
+static def versionNameDate() {
+    return new Date().format("yyyyMMdd.HH", TimeZone.getTimeZone("GMT+8"))
+}
+
+android {
+    compileSdk = libs.versions.compileSdk.get().toInteger()
+    namespace = 'com.xna.lattice'
+
+    defaultConfig {
+        applicationId = "com.xna.lattice"
+        minSdk = libs.versions.minSdk.get().toInteger()
+        targetSdk = libs.versions.targetSdk.get().toInteger()
+        versionCode = Integer.valueOf(versionCodeDate())
+        versionName = versionNameDate()
+        testInstrumentationRunner = 'androidx.test.runner.AndroidJUnitRunner'
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+        debug {
+            applicationIdSuffix = ".debug"
+            debuggable true
+        }
+    }
+
+    buildFeatures {
+        compose = true
+    }
+
+    lintOptions {
+        abortOnError false
+    }
+
+    // 数据真源 = LatticeIME/data（web/android 共享；词库/音节/联想/重排模型）。AGP 多 assets
+    // 源目录原地打包（不复制、不支持 assets 外 symlink）；app/../../data = LatticeIME/data。
+    sourceSets {
+        main {
+            assets.srcDirs += "../../data"
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+}
+
+tasks.withType(Test).configureEach {
+    // JVM 单测读取共享数据真源（lexicon.tsv/syllables.json/assoc.tsv/rerank）——LatticeIME/data
+    systemProperty 'lattice.assets', "${projectDir}/../../data"
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.8.0'
+    implementation 'androidx.activity:activity-compose:1.9.3'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0'
+    implementation libs.kotlinx.serialization.json
+    implementation platform(libs.androidx.compose.bom)
+    implementation libs.androidx.compose.runtime
+    implementation libs.androidx.compose.foundation
+    implementation libs.androidx.compose.ui
+    implementation libs.androidx.compose.material3
+    // AI 重排：onnxruntime-android 跑 lm_step.ort（arm64；模型在 assets/rerank，web/data/rerank 唯一源）
+    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.32.0'
+    testImplementation 'junit:junit:4.13.2'
+    // JVM 单测直接加载 onnx 模型打真分（与 web reranker.test.ts 对应；linux x64 native）
+    testImplementation 'com.microsoft.onnxruntime:onnxruntime:1.32.0'
+}

@@ -1,0 +1,35 @@
+# AGENTS.md — 晶格输入法（LatticeIME）
+
+## 结构 / 数据流
+
+- **单仓**：LatticeIME 为单一 git 仓，含 `data/`（共享真源）、`web/`（TS 蓝本，data 为 gitignored 副本）、`android/`（Kotlin 移植）。改数据只改 `data/`。
+- **android 取数**：构建经 `sourceSets.main.assets.srcDir("../../data")` 原地打包（AGP 不支持 assets 外 symlink）；单测经 `lattice.assets` 读 `data/`。
+- **web 取数**：`web/data/` 为 gitignored 副本（共享复制 + `gen:assoc` 重建联想）。
+
+## 构建 / 测试
+
+- web：`npm run dev`（vite HMR）/ `npm test`（vitest）/ `npm run gen:assoc`（重建联想）/ `npm run build`。
+- android（构建镜像 `lattice-build` 自含链，见 `android/Dockerfile`；首次构建镜像：
+  `podman build -t lattice-build -f android/Dockerfile .`）：
+
+```bash
+# 在 LatticeIME 仓库根执行
+podman run --rm --entrypoint bash -v $PWD:/project:z \
+  -v lattice-gradle-cache:/root/.gradle \
+  lattice-build -c 'cd /project/android && gradle :app:assembleDebug :app:testDebugUnitTest --console=plain'
+```
+
+- 真机 E2E：`android/test/e2e.sh`（设备 `<DEVICE_IP>:5555`）。
+
+## 工作流
+
+- 新功能先 **web 原型验证**，通过后移植 android（见「约定 · 同步」）。
+- 改动先建分支 `feat/xxx`，分支上可随意提交（WIP 允许）；验证后 `git switch master && git merge --squash <branch>` 单条提交，`git branch -d <branch>` 删分支。
+
+## 约定
+
+- **提交带 scope**：`类型(scope): 描述`，scope ∈ `web`/`android`/`data`/`docs`，描述 ≤20 字「动词+对象」。
+- **web ↔ android 同步**：引擎逻辑以 web 为蓝本移植，语义一致；改一端须同步另一端，或注明「仅单端」。
+  `git log --oneline | grep -E "\((web|android)\)"` 逐对对照，单端无对应即不同步。
+- 变更与现仓风格一致；android 源码零 `Log.*`。
+- AI 改动先展示 `git diff`，批准后才提交。

@@ -1,0 +1,146 @@
+// NineKeyControllerTest.kt — 九键状态闭环单测（UI 层；对应 web NineKeys 交互行为）。
+//   真实 assets（lexicon/syllables/assoc）+ fake host/store；Compose mutableStateOf 在 JVM 可读。
+package com.xna.lattice.ui
+
+import com.xna.lattice.core.UserCounts
+import com.xna.lattice.core.createAssoc
+import com.xna.lattice.core.createDecoder
+import com.xna.lattice.core.TestData
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class NineKeyControllerTest {
+
+    class FakeHost : NineKeyHost {
+        val committed = mutableListOf<String>()
+        var backspaces = 0
+        var vibrations = 0
+        var context = ""
+        override fun commitText(text: String) { committed.add(text) }
+        override fun backspaceChar() { backspaces++ }
+        override fun vibrate() { vibrations++ }
+        override fun contextText(): String = context
+    }
+
+    class FakeStore : UserStore {
+        var counts: UserCounts = emptyMap()
+        override fun loadCounts(): UserCounts = counts
+        override fun saveCounts(counts: UserCounts) { this.counts = counts }
+    }
+
+    private fun controller(): Pair<NineKeyController, FakeHost> {
+        val scheme = TestData.scheme()
+        val lexicon = TestData.lexicon()
+        val assoc = createAssoc(read("assoc.tsv"))
+        val decoder = createDecoder(lexicon, scheme)
+        val host = FakeHost()
+        return NineKeyController(scheme, decoder, assoc, host, FakeStore()) to host
+    }
+
+    private fun read(name: String): String {
+        val dir = System.getProperty("lattice.assets")?.let { File(it) } ?: File("../../data")
+        return File(dir, name).readText(Charsets.UTF_8)
+    }
+
+    @Test
+    fun `键入 6447 出候选；点你好 → 上屏你好并出联想、清组合`() {
+        val (c, host) = controller()
+        for (d in "6447") c.onKey(d.toString())
+        assertEquals("6447", c.buffer)
+        assertTrue(c.es.cands.isNotEmpty())
+        val idx = c.es.cands.indexOfFirst { it.text == "你好" }
+        assertTrue("候选应含你好: ${c.es.cands.take(5).map { it.text }}", idx >= 0)
+        c.commitAt(idx)
+        assertEquals(listOf("你好"), host.committed)
+        assertTrue(c.buffer.isEmpty())
+        // 真实 assoc.tsv 无「你好」键 → 联想为空（上屏联想表无此词条）
+        assertTrue("你好无 assoc 词条 → 联想为空", c.suggestions.isEmpty())
+    }
+
+    @Test
+    fun `键入后 backspace 逐级撤销组合（外部快照栈）`() {
+        val (c, _) = controller()
+        c.onKey("6"); c.onKey("4")
+        assertEquals("64", c.buffer)
+        c.backspace()
+        assertEquals("6", c.buffer)
+        c.backspace()
+        assertEquals("", c.buffer)
+    }
+
+    @Test
+    fun `空缓冲 backspace → 宿主退格（删上屏字符）`() {
+        val (c, host) = controller()
+        c.backspace()
+        assertEquals(1, host.backspaces)
+    }
+
+    @Test
+    fun `空缓冲 space → 上屏空格`() {
+        val (c, host) = controller()
+        c.space()
+        assertEquals(listOf(" "), host.committed)
+    }
+
+    @Test
+    fun `有候选 space → 上屏首位候选`() {
+        val (c, host) = controller()
+        for (d in "6447") c.onKey(d.toString())
+        c.space()
+        assertEquals(listOf("你好"), host.committed)
+    }
+
+    @Test
+    fun `confirmPinyin 上屏拼音串（6447 → nihao）并清组合`() {
+        val (c, host) = controller()
+        for (d in "6447") c.onKey(d.toString())
+        c.confirmPinyin()
+        assertEquals(listOf("nihao"), host.committed)
+        assertTrue(c.buffer.isEmpty())
+    }
+
+    @Test
+    fun `symbol 有缓冲 → 先上屏候选再上屏符号`() {
+        val (c, host) = controller()
+        for (d in "6447") c.onKey(d.toString())
+        c.symbol("，")
+        assertEquals(listOf("你好", "，"), host.committed)
+        assertTrue(c.buffer.isEmpty())
+    }
+
+    @Test
+    fun `commitAssoc 上屏联想词并计用户词频·链式联想`() {
+        val (c, host) = controller()
+        c.commitAssoc("我们")
+        assertEquals(listOf("我们"), host.committed)
+        assertEquals(1, c.es.userCounts["我们"])
+        assertTrue("我们 有 assoc 词条 → 联想非空", c.suggestions.isNotEmpty())
+    }
+
+    @Test
+    fun `空缓冲按 0·1 直接上屏`() {
+        val (c, host) = controller()
+        c.onKey("0")
+        assertEquals(listOf("0"), host.committed)
+        c.onKey("1")
+        assertEquals(listOf("0", "1"), host.committed)
+    }
+
+    @Test
+    fun `clearAll 清空组合`() {
+        val (c, _) = controller()
+        for (d in "6447") c.onKey(d.toString())
+        assertTrue(c.buffer.isNotEmpty())
+        c.clearAll()
+        assertTrue(c.buffer.isEmpty())
+    }
+
+    @Test
+    fun `候选变化触发振动（每次按键）`() {
+        val (c, host) = controller()
+        c.onKey("6")
+        assertTrue("按键应振动", host.vibrations > 0)
+    }
+}

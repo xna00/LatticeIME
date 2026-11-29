@@ -1,0 +1,68 @@
+@import "tailwindcss";
+
+/* ===== 设计 token（原 :root）===== */
+@theme {
+  --color-bg: #EEEFF4;
+  --color-key: #FFFFFF;
+  --color-gray: #DFE2E9;
+  --color-blue: #1280FF;
+  --color-text: #25272B;
+  --color-sub: #9E9EA6;
+  --color-candblue: #3C7BD9;
+  --color-candtext: #3C3C43;
+  --color-chevron: #8A8A90;
+  --color-mutefin: #B4B8C0;
+  --color-qsup: #A6A6AC;
+  --spacing-keyh: 48.75px;
+  --radius-key: 6.375px;
+  /* 供 arbitrary 值引用的原始变量 */
+  --key-h: 48.75px;
+  --gap: 8px;
+}
+
+/* ===== 复杂/伪元素/动画：Tailwind utility 无法简洁表达，保留组件类 ===== */
+@layer components {
+  /* 键盘容器：固定高度（中文九键自然高度）+ 布局 */
+  .kb-shell {
+    height: calc(16px + 2 * 8px + 37.5px + (3 * var(--key-h) + 2 * var(--gap)) + var(--key-h) + 8px);
+    @apply flex flex-col gap-2 bg-bg p-2 min-w-0 shrink-0 relative;
+  }
+  /* 键区：3 行键高 */
+  .key-area {
+    height: calc(3 * var(--key-h) + 2 * var(--gap));
+    @apply flex gap-2 min-w-0 shrink-0;
+  }
+
+  /* 候选横向滚动：隐藏滚动条（无 mask 渐隐/动画） */
+  .cand-scroll {
+    scrollbar-width: none;
+    @apply flex items-center gap-2.5 flex-1 min-w-0 overflow-x-auto overscroll-x-contain;
+  }
+
+  /* 细滚动条（拼音列/符号区） */
+  .thin-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-candblue) transparent;
+  }
+
+  /* 内联 SVG 图标尺寸（类名已迁 utility，改为全局 svg 选择器） */
+  svg.icon {
+    width: 22.5px;
+    height: 22.5px;
+    display: block;
+  }
+  svg.mic {
+    width: 22.5px;
+    height: 22.5px;
+    display: block;
+  }
+}
+
+/* 挂载点：#app 需占满视口高度（原 style.css #app height:100%） */
+html,
+body {
+  height: 100%;
+}
+#app {
+  height: 100%;
+}

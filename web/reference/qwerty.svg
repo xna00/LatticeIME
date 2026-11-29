@@ -1,0 +1,191 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1140" viewBox="0 0 1080 1140" font-family="'Noto Sans CJK SC', -apple-system, 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif">
+  <!-- ============ 全键盘 QWERTY 布局（像素级复刻自截图） ============ -->
+  <!-- 裁剪图 y=210 起算；行1 344~479 -> 134~269；行2 509~642 -> 299~432；行3 670~805 -> 460~595；行4 832~968 -> 622~758 -->
+  <!-- 背景 #EEEFF4 / 白键 #FFFFFF / 灰键 #DFE2E9 / 蓝键 #1280FF / 主文字 #2B2D31 / 角标灰 #A6A6AC / 图标灰 #6B6E75 -->
+
+  <rect width="1080" height="1140" fill="#EEEFF4"/>
+
+  <!-- ===== 行 1：q w e r t y u i o p （y=134~269，高135）===== -->
+  <g fill="#FFFFFF">
+    <rect x="13"   y="134" width="95" height="135" rx="16"/>
+    <rect x="123"  y="134" width="91" height="135" rx="16"/>
+    <rect x="229"  y="134" width="91" height="135" rx="16"/>
+    <rect x="333"  y="134" width="93" height="135" rx="16"/>
+    <rect x="441"  y="134" width="91" height="135" rx="16"/>
+    <rect x="547"  y="134" width="91" height="135" rx="16"/>
+    <rect x="653"  y="134" width="91" height="135" rx="16"/>
+    <rect x="759"  y="134" width="91" height="135" rx="16"/>
+    <rect x="865"  y="134" width="91" height="135" rx="16"/>
+    <rect x="971"  y="134" width="93" height="135" rx="16"/>
+  </g>
+  <g text-anchor="middle">
+    <g font-size="28" fill="#A6A6AC">
+      <text x="60"  y="169">1</text><text x="168" y="169">2</text><text x="275" y="169">3</text>
+      <text x="379" y="169">4</text><text x="486" y="169">5</text><text x="592" y="169">6</text>
+      <text x="698" y="169">7</text><text x="804" y="169">8</text><text x="910" y="169">9</text>
+      <text x="1018" y="169">0</text>
+    </g>
+    <g font-size="62" fill="#2B2D31">
+      <text x="60"  y="233">q</text><text x="168" y="233">w</text><text x="275" y="233">e</text>
+      <text x="379" y="233">r</text><text x="486" y="233">t</text><text x="592" y="233">y</text>
+      <text x="698" y="233">u</text><text x="804" y="233">i</text><text x="910" y="233">o</text>
+      <text x="1018" y="233">p</text>
+    </g>
+  </g>
+
+  <!-- ===== 行 2：a s d f g h j k l （y=299~432，高133，左右缩进）===== -->
+  <g fill="#FFFFFF">
+    <rect x="70"  y="299" width="91" height="133" rx="16"/>
+    <rect x="176" y="299" width="91" height="133" rx="16"/>
+    <rect x="282" y="299" width="91" height="133" rx="16"/>
+    <rect x="388" y="299" width="91" height="133" rx="16"/>
+    <rect x="494" y="299" width="91" height="133" rx="16"/>
+    <rect x="600" y="299" width="91" height="133" rx="16"/>
+    <rect x="706" y="299" width="91" height="133" rx="16"/>
+    <rect x="812" y="299" width="91" height="133" rx="16"/>
+    <rect x="918" y="299" width="91" height="133" rx="16"/>
+  </g>
+  <g text-anchor="middle">
+    <g font-size="28" fill="#A6A6AC">
+      <text x="115" y="328">~</text><text x="221" y="328">@</text><text x="327" y="328">#</text>
+      <text x="433" y="328">!</text><text x="539" y="328">%</text><text x="645" y="328">&amp;</text>
+      <text x="751" y="328">*</text><text x="857" y="328">(</text><text x="964" y="328">)</text>
+    </g>
+    <g font-size="62" fill="#2B2D31">
+      <text x="115" y="397">a</text><text x="221" y="397">s</text><text x="327" y="397">d</text>
+      <text x="433" y="397">f</text><text x="539" y="397">g</text><text x="645" y="397">h</text>
+      <text x="751" y="397">j</text><text x="857" y="397">k</text><text x="964" y="397">l</text>
+    </g>
+  </g>
+
+  <!-- ===== 行 3：Shift z x c v b n m 退格（y=460~595，高135）===== -->
+  <g fill="#FFFFFF">
+    <rect x="15"  y="460" width="131" height="135" rx="16"/>
+    <rect x="176" y="460" width="91"  height="135" rx="16"/>
+    <rect x="282" y="460" width="91"  height="135" rx="16"/>
+    <rect x="388" y="460" width="91"  height="135" rx="16"/>
+    <rect x="494" y="460" width="91"  height="135" rx="16"/>
+    <rect x="600" y="460" width="91"  height="135" rx="16"/>
+    <rect x="706" y="460" width="91"  height="135" rx="16"/>
+    <rect x="812" y="460" width="91"  height="135" rx="16"/>
+  </g>
+  <rect x="933" y="460" width="131" height="135" rx="16" fill="#DFE2E9"/>
+  <g text-anchor="middle">
+    <g font-size="28" fill="#A6A6AC">
+      <text x="221" y="489">'</text><text x="327" y="489">/</text><text x="433" y="489">-</text>
+      <text x="539" y="489">-</text><text x="645" y="489">:</text><text x="751" y="489">;</text>
+      <text x="857" y="489">?</text>
+    </g>
+    <g font-size="62" fill="#2B2D31">
+      <text x="221" y="558">z</text><text x="327" y="558">x</text><text x="433" y="558">c</text>
+      <text x="539" y="558">v</text><text x="645" y="558">b</text><text x="751" y="558">n</text>
+      <text x="857" y="558">m</text>
+    </g>
+  </g>
+  <!-- Shift 上箭头 -->
+  <g transform="translate(80,528)" fill="none" stroke="#2B2D31" stroke-width="7" stroke-linejoin="round">
+    <path d="M 0 -24 L 24 4 L 10 4 L 10 22 L -10 22 L -10 4 L -24 4 Z"/>
+  </g>
+  <!-- 退格图标 -->
+  <g transform="translate(998,528)" fill="none" stroke="#3C3C43" stroke-width="5" stroke-linejoin="round">
+    <path d="M -28 -14 L 4 -14 L 18 0 L 4 14 L -28 14 Z"/>
+    <path d="M -12 -7 L 0 7 M 0 -7 L -12 7" stroke-linecap="round"/>
+  </g>
+
+  <!-- ===== 行 4：符 123 , 空格 . 中/英 回车（y=622~758，高136）===== -->
+  <g text-anchor="middle">
+    <rect x="15"  y="622" width="146" height="136" rx="17" fill="#DFE2E9"/>
+    <text x="88"  y="690" font-size="50" fill="#3C3C43">符</text>
+
+    <rect x="176" y="622" width="108" height="136" rx="17" fill="#DFE2E9"/>
+    <text x="230" y="690" font-size="44" fill="#3C3C43">123</text>
+
+    <rect x="299" y="622" width="93"  height="136" rx="17" fill="#FFFFFF"/>
+    <rect x="299" y="622" width="30"  height="30"  rx="8"  fill="#DFE2E9"/>
+    <text x="314" y="640" font-size="20" fill="#6B6E75">A</text>
+    <text x="345" y="692" font-size="40" fill="#2B2D31">,</text>
+
+    <rect x="407" y="622" width="265" height="136" rx="17" fill="#FFFFFF"/>
+    <g transform="translate(539,690)" fill="none" stroke="#8A8D93" stroke-width="5" stroke-linecap="round">
+      <rect x="-14" y="-26" width="28" height="34" rx="14"/>
+      <path d="M -22 4 Q -22 22 0 22 Q 22 22 22 4"/>
+      <path d="M 0 22 L 0 30 M -12 30 L 12 30"/>
+    </g>
+
+    <rect x="687" y="622" width="93"  height="136" rx="17" fill="#FFFFFF"/>
+    <text x="733" y="692" font-size="40" fill="#2B2D31">.</text>
+
+    <rect x="795" y="622" width="108" height="136" rx="17" fill="#DFE2E9"/>
+    <text x="849" y="690" font-size="40" fill="#3C3C43">中<tspan font-size="28">/英</tspan></text>
+
+    <rect x="918" y="622" width="147" height="136" rx="17" fill="#1280FF"/>
+    <g transform="translate(991,690)" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 26 6 L -8 6 M -8 6 L -8 -22 M -8 -22 L 8 -6 M -8 -22 L -24 -6"/>
+    </g>
+  </g>
+
+  <!-- ===== 顶部工具图标行（y≈30~100）—— 放在最上层避免遮挡 ===== -->
+  <g fill="none" stroke="#6B6E75" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <!-- 宫格菜单 -->
+    <g transform="translate(85,68)">
+      <rect x="-20" y="-20" width="17" height="17" rx="4"/>
+      <rect x="3"  y="-20" width="17" height="17" rx="4"/>
+      <rect x="-20" y="3"  width="17" height="17" rx="4"/>
+      <rect x="3"  y="3"  width="17" height="17" rx="4"/>
+    </g>
+    <!-- 键盘 -->
+    <g transform="translate(216,68)">
+      <rect x="-30" y="-16" width="60" height="32" rx="5"/>
+      <path d="M -22 -7 h 5 M -11 -7 h 5 M 0 -7 h 5 M 11 -7 h 5 M 22 -7 h 5
+               M -22 1 h 5 M -11 1 h 5 M 0 1 h 5 M 11 1 h 5 M 22 1 h 5
+               M -20 10 h 40" stroke-width="4"/>
+    </g>
+    <!-- 笑脸 -->
+    <g transform="translate(347,68)">
+      <circle r="23"/>
+      <circle cx="-8" cy="-5" r="2.5" fill="#6B6E75"/>
+      <circle cx="8"  cy="-5" r="2.5" fill="#6B6E75"/>
+      <path d="M -11 6 Q 0 16 11 6"/>
+    </g>
+    <!-- 文本编辑 -->
+    <g transform="translate(478,68)">
+      <path d="M -18 0 L -10 -8 M -18 0 L -10 8 M 18 0 L 10 -8 M 18 0 L 10 8"/>
+      <path d="M -5 -18 L -5 18 M 5 -18 L 5 18" stroke-width="6"/>
+    </g>
+    <!-- 麦克风 -->
+    <g transform="translate(609,68)">
+      <rect x="-11" y="-22" width="22" height="28" rx="11"/>
+      <path d="M -20 -2 Q -20 16 0 16 Q 20 16 20 -2 M 0 16 L 0 24 M -10 24 L 10 24"/>
+    </g>
+    <!-- 苹果 + 红点 -->
+    <g transform="translate(740,68)">
+      <path d="M 4 -20 Q 14 -28 22 -19 Q 12 -13 4 -20 Z" fill="#6B6E75" stroke="none"/>
+      <path d="M -6 -12 Q -14 -20 -20 -10 Q -22 4 -10 16 Q -2 24 8 20 Q 14 18 20 20 Q 30 24 38 16 Q 48 4 44 -10 Q 40 -20 30 -12 Q 22 -18 4 -12 Q -14 -18 -20 -10 Z" fill="#6B6E75" stroke="none" transform="translate(-8,2) scale(0.9)"/>
+      <circle cx="24" cy="-22" r="9" fill="#E53935" stroke="none"/>
+    </g>
+    <!-- 搜狗图标（圆润三角） -->
+    <g transform="translate(871,68)">
+      <path d="M 0 -24 Q 18 -8 22 8 Q 24 22 10 22 Q 0 22 -10 22 Q -24 22 -22 8 Q -18 -8 0 -24 Z"/>
+      <circle cx="0" cy="6" r="6"/>
+    </g>
+    <!-- 向下箭头 -->
+    <g transform="translate(1002,68)">
+      <path d="M -18 -6 L 0 12 L 18 -6" stroke-width="7"/>
+    </g>
+  </g>
+
+  <!-- ===== 底部系统栏（键盘切换 / 剪贴板）===== -->
+  <g fill="none" stroke="#5B5F66" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+    <g transform="translate(113,1045)">
+      <rect x="-40" y="-26" width="80" height="52" rx="12"/>
+      <path d="M -26 -10 h 6 M -12 -10 h 6 M 2 -10 h 6 M 16 -10 h 6
+               M -26 2 h 6 M -12 2 h 6 M 2 2 h 6 M 16 2 h 6
+               M -18 14 h 36" stroke-width="5"/>
+    </g>
+    <g transform="translate(962,1045)">
+      <rect x="-26" y="-18" width="52" height="44" rx="7"/>
+      <rect x="-34" y="-28" width="52" height="44" rx="7"/>
+      <path d="M -22 -12 h 28 M -22 0 h 20"/>
+    </g>
+  </g>
+</svg>

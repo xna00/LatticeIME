@@ -1,0 +1,30 @@
+# ===== 构建产物 =====
+app/build/
+build/
+.gradle/
+.kotlin/
+
+# ===== 数据（真源在 ../data，构建经 sourceSets 打包，不入库）=====
+app/src/main/assets/
+
+# ===== IDE =====
+.idea/
+*.iml
+captures/
+local.properties
+
+# ===== native 构建 =====
+.externalNativeBuild/
+.cxx/
+CMakeCache.txt
+CMakeFiles/
+
+# ===== 备份/临时 =====
+*.bak
+*.orig
+*.apk
+*.log
+
+# ===== 公开排除：逆向第三方商业软件分析（不推送）=====
+docs/reference/BAIDU_IME_ANALYSIS.md
+docs/reference/migala3-keymap.md

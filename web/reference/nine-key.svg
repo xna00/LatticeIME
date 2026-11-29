@@ -1,0 +1,147 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1230" viewBox="0 -90 1080 1230" font-family="'Noto Sans CJK SC', -apple-system, 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif">
+  <!-- ============ 设计说明（复刻自截图，键盘区域像素级还原） ============ -->
+  <!-- 画布 1080 宽，对应原图宽度；键盘区从裁剪图 y=210 起，故各 y 坐标 = 原裁剪 y - 210 -->
+  <!-- 顶部新增输入拼音串气泡区（y=-90~0），对应原裁剪图 y=120~210 -->
+  <!-- 背景 #EEEFF4 / 白键 #FFFFFF / 灰键 #DFE2E9 / 蓝键 #1280FF / 主文字 #2F3237 / 角标灰 #9E9EA6 / 候选蓝 #3C7BD9 -->
+
+  <rect x="0" y="-90" width="1080" height="1230" fill="#EEEFF4"/>
+
+  <!-- ===== 终端工具栏（黑底）+ 输入气泡  y=120~210 -> -90~0 ===== -->
+  <!-- 原图该区域为纯黑 #010101 终端快捷键栏，复刻以还原整体视觉 -->
+  <rect x="0" y="-90" width="1080" height="91" fill="#010101"/>
+  <g font-size="44" fill="#FFFFFF" text-anchor="middle" dominant-baseline="middle"
+     font-family="'Noto Sans', Arial, sans-serif">
+    <text x="300" y="-40">TRL</text>
+    <text x="470" y="-40">ALT</text>
+    <text x="640" y="-40">←</text>
+    <text x="760" y="-40">↓</text>
+    <text x="880" y="-40">→</text>
+    <text x="1000" y="-40">PGDN</text>
+  </g>
+  <!-- 白色气泡（原图色 #F5F6FB）：左缘贴屏、右上圆角、右侧中部带小尖角 -->
+  <path d="M 0 -78
+           L 184 -78
+           Q 202 -78 202 -60
+           L 202 -52
+           L 216 -44
+           L 202 -36
+           L 202 -12
+           Q 202 -6 196 -6
+           L 0 -6
+           Z"
+        fill="#F5F6FB"/>
+  <text x="26" y="-40" font-size="46" fill="#2B2D31" dominant-baseline="middle">ni'hao</text>
+
+  <!-- ===== 候选词栏  y=220~340 -> 10~130 ===== -->
+  <g font-size="54" text-anchor="middle" dominant-baseline="middle">
+    <text x="92"  y="60" fill="#3C7BD9">你好</text>
+    <text x="280" y="60" fill="#3C3C43">你换</text>
+    <text x="468" y="60" fill="#3C3C43">迷幻</text>
+    <text x="656" y="60" fill="#3C3C43">你管</text>
+    <text x="844" y="60" fill="#3C3C43">你号</text>
+    <path d="M 938 36 L 962 60 L 938 84" fill="none" stroke="#8A8A90" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- ===== 第 1 行 y=137~285 ===== -->
+  <!-- 左侧拼音候选区：一个连续的圆角容器（可上下滚动的候选列表），非独立按键 -->
+  <!-- 容器 y=137~598，内部候选等距排列；下方 y=611 起为独立的「符」键 -->
+  <g>
+    <rect x="15" y="137" width="160" height="461" rx="18" fill="#DFE2E9"/>
+    <g font-size="42" fill="#3C3C43" text-anchor="middle" dominant-baseline="middle">
+      <text x="95" y="194">mie</text>
+      <text x="95" y="311">nie</text>
+      <text x="95" y="428">mi</text>
+      <text x="95" y="545">ni</text>
+    </g>
+    <!-- 「符」独立键 -->
+    <rect x="15" y="611" width="160" height="146" rx="18" fill="#DFE2E9"/>
+    <text x="95" y="684" font-size="50" fill="#3C3C43" text-anchor="middle" dominant-baseline="middle">符</text>
+  </g>
+
+  <!-- 主键盘 3 列 × 3 行（白键） -->
+  <g text-anchor="middle" dominant-baseline="middle">
+    <!-- 行 1 -->
+    <rect x="190" y="137" width="223" height="148" rx="18" fill="#FFFFFF"/>
+    <text x="301" y="158" font-size="28" fill="#9E9EA6">1</text>
+    <text x="301" y="213" font-size="50" fill="#25272B">分词</text>
+
+    <rect x="428" y="137" width="223" height="148" rx="18" fill="#FFFFFF"/>
+    <text x="539" y="158" font-size="28" fill="#9E9EA6">2</text>
+    <text x="539" y="213" font-size="52" fill="#25272B">ABC</text>
+
+    <rect x="666" y="137" width="223" height="148" rx="18" fill="#FFFFFF"/>
+    <text x="777" y="158" font-size="28" fill="#9E9EA6">3</text>
+    <text x="777" y="213" font-size="52" fill="#25272B">DEF</text>
+
+    <!-- 行 2 -->
+    <rect x="190" y="294" width="223" height="145" rx="18" fill="#FFFFFF"/>
+    <text x="301" y="315" font-size="28" fill="#9E9EA6">4</text>
+    <text x="301" y="370" font-size="52" fill="#25272B">GHI</text>
+
+    <rect x="428" y="294" width="223" height="145" rx="18" fill="#FFFFFF"/>
+    <text x="539" y="315" font-size="28" fill="#9E9EA6">5</text>
+    <text x="539" y="370" font-size="52" fill="#25272B">JKL</text>
+
+    <rect x="666" y="294" width="223" height="145" rx="18" fill="#FFFFFF"/>
+    <text x="777" y="315" font-size="28" fill="#9E9EA6">6</text>
+    <text x="777" y="370" font-size="52" fill="#25272B">MNO</text>
+
+    <!-- 行 3 -->
+    <rect x="190" y="452" width="223" height="146" rx="18" fill="#FFFFFF"/>
+    <text x="301" y="473" font-size="28" fill="#9E9EA6">7</text>
+    <text x="301" y="528" font-size="52" fill="#25272B">PQRS</text>
+
+    <rect x="428" y="452" width="223" height="146" rx="18" fill="#FFFFFF"/>
+    <text x="539" y="473" font-size="28" fill="#9E9EA6">8</text>
+    <text x="539" y="528" font-size="52" fill="#25272B">TUV</text>
+
+    <rect x="666" y="452" width="223" height="146" rx="18" fill="#FFFFFF"/>
+    <text x="777" y="473" font-size="28" fill="#9E9EA6">9</text>
+    <text x="777" y="528" font-size="52" fill="#25272B">WXYZ</text>
+
+    <!-- 右侧功能列（灰） -->
+    <rect x="904" y="137" width="160" height="148" rx="18" fill="#DFE2E9"/>
+    <g transform="translate(984,211)">
+      <path d="M -26 -13 L 6 -13 L 20 0 L 6 13 L -26 13 Z" fill="none" stroke="#3C3C43" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M -10 -6 L 2 6 M 2 -6 L -10 6" stroke="#3C3C43" stroke-width="5" stroke-linecap="round"/>
+    </g>
+
+    <rect x="904" y="294" width="160" height="145" rx="18" fill="#DFE2E9"/>
+    <text x="984" y="366" font-size="46" fill="#3C3C43">重输</text>
+
+    <rect x="904" y="452" width="160" height="146" rx="18" fill="#DFE2E9"/>
+    <text x="984" y="525" font-size="56" fill="#3C3C43">0</text>
+
+    <!-- ===== 第 4 行 y=821~966 -> 611~756 ===== -->
+    <rect x="190" y="611" width="160" height="146" rx="18" fill="#DFE2E9"/>
+    <text x="270" y="684" font-size="50" fill="#3C3C43">123</text>
+
+    <rect x="365" y="611" width="349" height="146" rx="18" fill="#FFFFFF"/>
+    <g transform="translate(539,684)" fill="none" stroke="#8A8D93" stroke-width="5" stroke-linecap="round">
+      <rect x="-14" y="-26" width="28" height="34" rx="14"/>
+      <path d="M -22 4 Q -22 22 0 22 Q 22 22 22 4"/>
+      <path d="M 0 22 L 0 30 M -12 30 L 12 30"/>
+    </g>
+
+    <rect x="729" y="611" width="160" height="146" rx="18" fill="#DFE2E9"/>
+    <text x="809" y="684" font-size="42" fill="#3C3C43">中<tspan font-size="30">/英</tspan></text>
+
+    <rect x="904" y="611" width="161" height="146" rx="18" fill="#1280FF"/>
+    <text x="984" y="684" font-size="50" fill="#FFFFFF">确认</text>
+  </g>
+
+  <!-- ===== 底部系统栏（键盘切换 / 剪贴板） ===== -->
+  <g fill="none" stroke="#5B5F66" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+    <g transform="translate(113,1045)">
+      <rect x="-40" y="-26" width="80" height="52" rx="12"/>
+      <path d="M -26 -10 h 6 M -12 -10 h 6 M 2 -10 h 6 M 16 -10 h 6
+               M -26 2 h 6 M -12 2 h 6 M 2 2 h 6 M 16 2 h 6
+               M -18 14 h 36" stroke-width="5"/>
+    </g>
+    <g transform="translate(962,1045)">
+      <rect x="-26" y="-18" width="52" height="44" rx="7"/>
+      <rect x="-34" y="-28" width="52" height="44" rx="7"/>
+      <path d="M -22 -12 h 28 M -22 0 h 20"/>
+    </g>
+  </g>
+</svg>
