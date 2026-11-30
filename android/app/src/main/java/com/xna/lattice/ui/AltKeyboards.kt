@@ -227,7 +227,7 @@ fun SymbolKeyboard(host: NineKeyHost, onClose: () -> Unit) {
     val cat = SYMBOL_CATEGORIES.getOrNull(category)
     PanelShell {
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(GAP_DP.dp)) {
-            // 左列：分类按钮（可滚）+ 返回
+            // 左列：分类按钮（可滚）+ 返回 —— 对齐百度：选中深灰底白字、未选中中灰、按钮加大。
             Column(Modifier.weight(0.15f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(GAP_DP.dp)) {
                 Column(
                     Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
@@ -235,15 +235,15 @@ fun SymbolKeyboard(host: NineKeyHost, onClose: () -> Unit) {
                 ) {
                     SYMBOL_CATEGORIES.forEachIndexed { i, c ->
                         val sel = i == category
-                        KeySurface(Modifier.fillMaxWidth().height((KEY_H_DP * 0.55f).dp), if (sel) KbColors.Key else KbColors.Gray, onClick = { host.vibrate(); category = i }) {
-                            Text(c.label, fontSize = 16.5.sp,
-                                color = if (sel) KbColors.Blue else KbColors.CandText,
+                        KeySurface(Modifier.fillMaxWidth().height((KEY_H_DP * 0.85f).dp), if (sel) Color(0xFFBDBFC1) else Color(0xFFCDCFD1), onClick = { host.vibrate(); category = i }) {
+                            Text(c.label, fontSize = 17.sp,
+                                color = if (sel) Color.White else KbColors.CandText,
                                 fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal)
                         }
                     }
                 }
-                KeySurface(Modifier.fillMaxWidth().height((KEY_H_DP * 0.55f).dp), KbColors.Gray, onClick = { host.vibrate(); onClose() }) {
-                    Text("返回", fontSize = 14.625.sp, color = KbColors.CandText)
+                KeySurface(Modifier.fillMaxWidth().height((KEY_H_DP * 0.85f).dp), Color(0xFFCDCFD1), onClick = { host.vibrate(); onClose() }) {
+                    Text("返回", fontSize = 15.sp, color = KbColors.CandText)
                 }
             }
             // 右列：符号网格 4 列白底格 + 共享 1px 细灰分隔线（对齐百度：一条共享细线，非每格 0.5dp 边框叠加）。
