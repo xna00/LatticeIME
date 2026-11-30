@@ -97,13 +97,14 @@ fun QwertyKeyboard(
         Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(GAP_DP.dp)) {
             QwertyRow(QWERTY_ROWS[0], QWERTY_SUP_ROW0, letter, pressKey, indent = false)
             QwertyRow(QWERTY_ROWS[1], QWERTY_SUP_ROW1, letter, pressKey, indent = true)
-            // 行3：⇧ zxcvbnm ⌫
+            // 行3：⇧ zxcvbnm ⌫。Shift/⌫ 加宽（weight 1.618 ≈ 行2 缩进比），使 7 个字母与行2 等宽、
+            // z/x/c… 中线对齐 s/d/f…（标准 QWERTY 阶梯错位，z 在 s 正下方）。
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(GAP_DP.dp)) {
-                ShiftKey(shift, { host.vibrate(); cycleShift() }, Modifier.weight(1f).fillMaxHeight())
+                ShiftKey(shift, { host.vibrate(); cycleShift() }, Modifier.weight(1.618f).fillMaxHeight())
                 QWERTY_ROWS[2].forEach { ch ->
                     QwertyKey(ch, null, letter(ch), { pressKey(letter(ch)) }, Modifier.weight(1f).fillMaxHeight())
                 }
-                RepeatKeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onPress = { host.vibrate(); host.backspaceChar() }) {
+                RepeatKeySurface(Modifier.weight(1.618f).fillMaxHeight(), KbColors.Gray, onPress = { host.vibrate(); host.backspaceChar() }) {
                     BackspaceIcon()
                 }
             }
@@ -134,7 +135,8 @@ private fun ColumnScope.QwertyRow(
 ) {
     Row(
         Modifier.weight(1f).fillMaxWidth()
-            .padding(horizontal = if (indent) 18.dp else 0.dp),
+            // 行2 缩进 20dp：使行2 键宽 = 行1 键宽 → s 落在 w/e 中线（标准 QWERTY 阶梯错位，s=(w+e)/2）。
+            .padding(horizontal = if (indent) 20.dp else 0.dp),
         horizontalArrangement = Arrangement.spacedBy(GAP_DP.dp),
     ) {
         chars.forEachIndexed { i, ch ->

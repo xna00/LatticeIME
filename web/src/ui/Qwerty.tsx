@@ -28,8 +28,12 @@ export function Qwerty({ candArea, onKey, onBackspace, onNum, onToggleKb, onEnte
   // ⇧ 视觉：off 灰 / once 蓝字高亮 / lock 蓝底白字（更强指示）。
   //   qkeyBase 不含背景色：三态各给唯一 bg（Tailwind v4 类按字母序排，多个 bg- 同屏时靠
   //   「基底 bg-key + 覆盖 bg-blue」不可靠——Shift lock 蓝底曾因此失效）。
-  const qkeyBase = "flex-1 min-w-0 border-none rounded-key text-candtext cursor-pointer flex items-center justify-center p-0 relative touch-manipulation select-none hover:brightness-[0.99] active:brightness-[0.95]";
-  const shiftCls = qkeyBase
+  //   qkeyRest 为字母键公共样式（不含 flex）；qkeyBase 字母键 flex-1，qkeyWide 行3 ⇧/⌫ 加宽
+  //   （flex 161.8:1，≈android weight 1.618:1），使行3 字母与行2 等宽 → z 对齐 s（标准 QWERTY 错位）。
+  const qkeyRest = "min-w-0 border-none rounded-key text-candtext cursor-pointer flex items-center justify-center p-0 relative touch-manipulation select-none hover:brightness-[0.99] active:brightness-[0.95]";
+  const qkeyBase = "flex-1 " + qkeyRest;
+  const qkeyWide = "flex-[161.8_1_0] " + qkeyRest;
+  const shiftCls = qkeyWide
     + (shiftMode === "off" ? " bg-gray" : shiftMode === "once" ? " bg-key text-blue font-semibold" : " bg-blue text-white font-semibold");
   const qrowCls = "flex-1 min-h-0 flex gap-2";
   // 底行键：背景色唯一（同 NineKeys；⏎ bg-blue 曾因「基底 bg-gray 覆盖」失效）。
@@ -47,7 +51,7 @@ export function Qwerty({ candArea, onKey, onBackspace, onNum, onToggleKb, onEnte
               </button>
             ))}
           </div>
-          <div className={qrowCls + " px-[4.6%]"}>
+          <div className={qrowCls + " px-[5%]"}>
             {QWERTY_ROWS[1]!.map((ch, i) => (
               <button key={ch} type="button" className={qkeyBase + " bg-key"} onClick={() => pressKey(letter(ch))}>
                 {QWERTY_SUP_ROW1[i] !== undefined ? <span className="absolute top-[5%] left-[14%] text-[9.75px] text-qsup leading-none">{QWERTY_SUP_ROW1[i]}</span> : null}
@@ -62,7 +66,7 @@ export function Qwerty({ candArea, onKey, onBackspace, onNum, onToggleKb, onEnte
                 <span className="text-[17.25px] leading-none">{letter(ch)}</span>
               </button>
             ))}
-            <button type="button" className={qkeyBase + " bg-gray"} onClick={() => { vibrate(); onBackspace(); }} dangerouslySetInnerHTML={{ __html: BACKSPACE_ICON }} />
+            <button type="button" className={qkeyWide + " bg-gray"} onClick={() => { vibrate(); onBackspace(); }} dangerouslySetInnerHTML={{ __html: BACKSPACE_ICON }} />
           </div>
         </div>
       </div>
