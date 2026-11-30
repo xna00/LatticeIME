@@ -133,9 +133,18 @@ fun LatticeImeRoot(
                 statusText(controller.es, d.lexicon, "", controller.rerankedOrder, controller.rerankerState)
             } else ""
         }
-        // 顶部面板（285dp）+ 底部 nav 空白盒（各面板不感知；此处统一放「切换输入法」按钮）。
-        Column(Modifier.fillMaxWidth().background(KbColors.Bg)) {
-            when (panel) {
+        // 拼音串气泡区（按流，像底部 Nav 一样占位）+ 面板 + 底部 nav 空白盒。
+        //   根 Column 不设背景（整根透明）：顶部气泡区透明（气泡悬浮、周围透出底层 App，
+        //   对齐百度）；面板/Nav 各自 background(Bg)。insets 不含气泡区（App 只压缩到面板顶）。
+        Column(Modifier.fillMaxWidth()) {
+            // 气泡区：高 BUBBLE_ZONE，透明占位；气泡 height:100%（fillMaxHeight）撑满气泡区
+            //   （不留上方空白），底贴面板顶（align BottomStart，不下探不被覆盖），左缘贴屏幕。
+            //   显示内容由 PinyinBubble 自决。
+            Box(Modifier.fillMaxWidth().height(BUBBLE_ZONE_DP.dp)) {
+                PinyinBubble(controller, Modifier.align(Alignment.BottomStart).fillMaxHeight())
+            }
+            Column(Modifier.fillMaxWidth().background(KbColors.Bg)) {
+                when (panel) {
                 KbPanel.Nine -> NineKeyKeyboard(
                     controller,
                     onNum = { controller.clearAll(); panelFrom = KbPanel.Nine; panel = KbPanel.Num },
@@ -157,21 +166,22 @@ fun LatticeImeRoot(
                     onHideKb = onHideKb,
                 )
                 KbPanel.Symbols -> SymbolKeyboard(host, onClose = { panel = panelFrom })
-            }
-            // 底部 nav 空白盒（高度 = 导航栏）：原由各面板 padding 占位，改为统一空白盒，
-            //   空白区左下角放「切换输入法」图标（开关控制）。
-            Box(
-                Modifier.fillMaxWidth().height(navBarBottomDp()).padding(horizontal = GAP_DP.dp),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                if (showImeSwitch) {
-                    Box(
-                        Modifier.fillMaxHeight().aspectRatio(1f)
-                            .clickable { onImeSwitch() }
-                            .semantics { contentDescription = "切换输入法" },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        ImeSwitchIcon(Modifier.size(18.dp))
+                }
+                // 底部 nav 空白盒（高度 = 导航栏）：原由各面板 padding 占位，改为统一空白盒，
+                //   空白区左下角放「切换输入法」图标（开关控制）。
+                Box(
+                    Modifier.fillMaxWidth().height(navBarBottomDp()).padding(horizontal = GAP_DP.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    if (showImeSwitch) {
+                        Box(
+                            Modifier.fillMaxHeight().aspectRatio(1f)
+                                .clickable { onImeSwitch() }
+                                .semantics { contentDescription = "切换输入法" },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            ImeSwitchIcon(Modifier.size(18.dp))
+                        }
                     }
                 }
             }

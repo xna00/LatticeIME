@@ -99,10 +99,6 @@ fun NineKeyKeyboard(
                 Bottom(controller, onNum, onToggleKb, onSymbols, Modifier.fillMaxWidth().height(KEY_H_DP.dp))
             }
         }
-        // 悬浮拼音串气泡：候选栏上方左贴边，不占布局流（对齐百度：候选行/键行位置不动）。
-        if (controller.hasPinyin && !controller.candExpanded) {
-            PinyinBubble(controller, Modifier.align(Alignment.TopStart).padding(start = GAP_DP.dp))
-        }
     }
 }
 
@@ -129,11 +125,14 @@ fun CandArea(controller: NineKeyController, modifier: Modifier, onHideKb: () -> 
     }
 }
 
-/** 拼音串气泡：已确认音节（汉字优先）+ 未确认 rest 读音（空格转 '）。悬浮于候选栏上方，不占流。 */
+/** 拼音串气泡：已确认音节（汉字优先）+ 未确认 rest 读音（空格转 '）。悬浮于候选栏上方，不占流。
+ *  自决显示内容：仅九键有拼音串且未展开候选时渲染；否则空（气泡区透明占位，窗口高度稳定）。 */
 @Composable
 fun PinyinBubble(controller: NineKeyController, modifier: Modifier) {
+    if (!controller.hasPinyin || controller.candExpanded) return
+    // 形状对齐百度：仅右上角圆角（左缘贴屏幕、下缘贴面板顶，标签页式），其余直角。
     Row(
-        modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xFFE5E6E7))
+        modifier.clip(RoundedCornerShape(topEnd = 6.dp)).background(Color(0xFFE5E6E7))
             .padding(horizontal = 6.dp, vertical = 1.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

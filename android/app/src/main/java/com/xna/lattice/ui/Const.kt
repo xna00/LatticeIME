@@ -23,6 +23,10 @@ const val KEY_AREA_H_DP = 162.25f
 const val CAND_BAR_H_DP = 32f
 const val KEY_RADIUS_DP = 6.375f
 
+/** 拼音串气泡悬浮区高度（候选栏上方透明区；气泡 fillMaxHeight 撑满此区、周围透出底层 App）。
+ *  = 气泡高(~22dp 内容) + 小上留白。insets 不含此区（App 不因它被压缩）。 */
+const val BUBBLE_ZONE_DP = 22f
+
 /** 键盘总高（= padding*2 + cand + gap*2 + keyArea + key）。IME 视图用固定高（wrap 内容），
  *  否则 fillMaxSize 会让视图占满全窗口、内容顶对齐（键盘跑屏幕顶部）。 */
 const val KB_TOTAL_H_DP = (GAP_DP * 2) + CAND_BAR_H_DP + (GAP_DP * 2) + KEY_AREA_H_DP + KEY_H_DP

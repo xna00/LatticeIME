@@ -7,6 +7,7 @@ import android.media.AudioManager
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.inputmethodservice.InputMethodService
+import com.xna.lattice.ui.BUBBLE_ZONE_DP
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.ui.platform.ComposeView
@@ -55,6 +56,10 @@ class LatticeImeService : InputMethodService(), NineKeyHost,
     }
 
     override fun onCreateInputView(): View {
+        // 气泡悬浮区（候选栏上方）窗口背景透明：该区不画底色，透出底层 App（= 百度气泡实现）。
+        //   键盘内容区背景由 LatticeImeRoot 上色（KbColors.Bg）。
+        //   注意：setBackgroundDrawable(null) 会被替换为默认黑背景（不透），须用透明色资源。
+        window.window?.setBackgroundDrawableResource(android.R.color.transparent)
         val composeView = ComposeView(this)
         attachComposeOwners(composeView)
         composeView.setContent {
@@ -88,6 +93,20 @@ class LatticeImeService : InputMethodService(), NineKeyHost,
         } catch (_: Exception) {
             // 反射失败仅降级（Compose 依赖 owner，缺失会崩溃；此处不吞静默，交由上层观察）
         }
+    }
+
+    /**
+     * 气泡悬浮区（透明）不遮挡 App：content/visible insets 只到候选栏顶（不含气泡区），
+     *  App 只被压缩到候选栏顶，气泡区仍在 App 窗口覆盖内 → 透出底层 App 内容（= 百度）。
+     *  touchable 只到键盘内容区（气泡区触摸穿透）。
+     */
+    override fun onComputeInsets(outInsets: Insets) {
+        super.onComputeInsets(outInsets)
+        val bubblePx = (BUBBLE_ZONE_DP * resources.displayMetrics.density).toInt()
+        outInsets.contentTopInsets = bubblePx
+        outInsets.visibleTopInsets = bubblePx
+        // TOUCHABLE_INSETS_CONTENT(=1)：仅键盘内容区可触摸，气泡悬浮区触摸穿透。
+        outInsets.touchableInsets = 1
     }
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
