@@ -137,11 +137,16 @@ fun LatticeImeRoot(
         //   根 Column 不设背景（整根透明）：顶部气泡区透明（气泡悬浮、周围透出底层 App，
         //   对齐百度）；面板/Nav 各自 background(Bg)。insets 不含气泡区（App 只压缩到面板顶）。
         Column(Modifier.fillMaxWidth()) {
-            // 气泡区：高 BUBBLE_ZONE，透明占位；气泡 height:100%（fillMaxHeight）撑满气泡区
-            //   （不留上方空白），底贴面板顶（align BottomStart，不下探不被覆盖），左缘贴屏幕。
-            //   显示内容由 PinyinBubble 自决。
+            // 气泡区：高 BUBBLE_ZONE，透明占位。像面板一样按 KbPanel 显示不同内容：
+            //   九键 → PinyinBubble（气泡 fillMaxHeight 撑满、底贴面板顶、左贴屏、周围透出底层）；
+            //   其它面板暂不需要气泡 → null。显示内容仍由 PinyinBubble 自决（无拼音时为空）。
             Box(Modifier.fillMaxWidth().height(BUBBLE_ZONE_DP.dp)) {
-                PinyinBubble(controller, Modifier.align(Alignment.BottomStart).fillMaxHeight())
+                when (panel) {
+                    KbPanel.Nine -> PinyinBubble(
+                        controller, Modifier.align(Alignment.BottomStart).fillMaxHeight()
+                    )
+                    else -> Unit
+                }
             }
             Column(Modifier.fillMaxWidth().background(KbColors.Bg)) {
                 when (panel) {
