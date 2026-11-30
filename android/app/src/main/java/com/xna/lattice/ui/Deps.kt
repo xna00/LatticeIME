@@ -137,10 +137,13 @@ fun LatticeImeRoot(
         //   根 Column 不设背景（整根透明）：顶部气泡区透明（气泡悬浮、周围透出底层 App，
         //   对齐百度）；面板/Nav 各自 background(Bg)。insets 不含气泡区（App 只压缩到面板顶）。
         Column(Modifier.fillMaxWidth()) {
-            // 气泡区：高 BUBBLE_ZONE，透明占位。像面板一样按 KbPanel 显示不同内容：
-            //   九键 → PinyinBubble（气泡 fillMaxHeight 撑满、底贴面板顶、左贴屏、周围透出底层）；
-            //   其它面板暂不需要气泡 → null。显示内容仍由 PinyinBubble 自决（无拼音时为空）。
-            Box(Modifier.fillMaxWidth().height(BUBBLE_ZONE_DP.dp)) {
+            // 气泡区：高度随 panel（九键=BUBBLE_ZONE、其它=0，方案B：气泡区透明不遮挡，App 压缩到其下）。
+            //   像面板一样按 KbPanel 显示内容：九键 → PinyinBubble；其它面板 → null。
+            //   同步气泡区高度到 ImeStatusBus（service.onComputeInsets 据此返回对应 insets）。
+            LaunchedEffect(panel) {
+                ImeStatusBus.bubbleZoneDp.value = if (panel == KbPanel.Nine) BUBBLE_ZONE_DP else 0f
+            }
+            Box(Modifier.fillMaxWidth().height(if (panel == KbPanel.Nine) BUBBLE_ZONE_DP.dp else 0.dp)) {
                 when (panel) {
                     KbPanel.Nine -> PinyinBubble(
                         controller, Modifier.align(Alignment.BottomStart).fillMaxHeight()

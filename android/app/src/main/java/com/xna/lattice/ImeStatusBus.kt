@@ -13,4 +13,8 @@ object ImeStatusBus {
 
     /** 「切换输入法」按钮开关（app 主界面设置 ↔ IME 窗口 nav 空白区；持久化见 ImeSettings）。 */
     val showImeSwitch = mutableStateOf(false)
+
+    /** 气泡区当前高度（dp；九键=BUBBLE_ZONE、其它面板=0）。LatticeImeRoot 按 panel 更新，
+     *  LatticeImeService.onComputeInsets 读它返回对应 insets（气泡区透明不遮挡 → App 压缩到其下）。 */
+    val bubbleZoneDp = mutableStateOf(0f)
 }

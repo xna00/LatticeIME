@@ -7,7 +7,6 @@ import android.media.AudioManager
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.inputmethodservice.InputMethodService
-import com.xna.lattice.ui.BUBBLE_ZONE_DP
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.ui.platform.ComposeView
@@ -96,13 +95,13 @@ class LatticeImeService : InputMethodService(), NineKeyHost,
     }
 
     /**
-     * 气泡悬浮区（透明）不遮挡 App：content/visible insets 只到候选栏顶（不含气泡区），
-     *  App 只被压缩到候选栏顶，气泡区仍在 App 窗口覆盖内 → 透出底层 App 内容（= 百度）。
-     *  touchable 只到键盘内容区（气泡区触摸穿透）。
+     * 气泡悬浮区（透明）不遮挡 App：content/visible insets = 当前气泡区高度（九键 22dp、其它 0dp），
+     *  App 只被压缩到气泡区之下（面板顶）；气泡区透出底层 App 内容（= 百度）。
+     *  touchable 只到键盘内容区（气泡区触摸穿透）。面板切换时气泡区高度变化 → 窗口高变 → 系统重调。
      */
     override fun onComputeInsets(outInsets: Insets) {
         super.onComputeInsets(outInsets)
-        val bubblePx = (BUBBLE_ZONE_DP * resources.displayMetrics.density).toInt()
+        val bubblePx = (ImeStatusBus.bubbleZoneDp.value * resources.displayMetrics.density).toInt()
         outInsets.contentTopInsets = bubblePx
         outInsets.visibleTopInsets = bubblePx
         // TOUCHABLE_INSETS_CONTENT(=1)：仅键盘内容区可触摸，气泡悬浮区触摸穿透。
