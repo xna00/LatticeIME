@@ -16,10 +16,10 @@ object KbColors {
     val Chevron = Color(0xFF8A8A90)
 }
 
-// 尺寸（dp；对齐 web 关键 px：key-h=48.75、gap=8、key-area=3*48.75+2*8、cand-bar=42）。
-const val KEY_H_DP = 48.75f
+// 尺寸（dp；对齐 web 关键 px：key-h=52、gap=8、key-area=3*52+2*8、cand-bar=42）。
+const val KEY_H_DP = 52f
 const val GAP_DP = 8f
-const val KEY_AREA_H_DP = 162.25f
+const val KEY_AREA_H_DP = 172f
 const val CAND_BAR_H_DP = 32f
 const val KEY_RADIUS_DP = 6.375f
 

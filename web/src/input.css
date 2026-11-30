@@ -13,10 +13,10 @@
   --color-chevron: #8A8A90;
   --color-mutefin: #B4B8C0;
   --color-qsup: #A6A6AC;
-  --spacing-keyh: 48.75px;
+  --spacing-keyh: 52px;
   --radius-key: 6.375px;
   /* 供 arbitrary 值引用的原始变量 */
-  --key-h: 48.75px;
+  --key-h: 52px;
   --gap: 8px;
 }
 
