@@ -75,27 +75,33 @@ fun NineKeyKeyboard(
     /** 收起键盘（工具条最右图标；由 IME 服务实现 requestHideSelf）。 */
     onHideKb: () -> Unit = {},
 ) {
-    Column(
-        Modifier.fillMaxWidth().background(KbColors.Bg)
-            .height(KB_TOTAL_H_DP.dp).padding(GAP_DP.dp),
-        verticalArrangement = Arrangement.spacedBy(GAP_DP.dp),
-    ) {
-        val candModifier = if (controller.candExpanded) {
-            Modifier.weight(1f).fillMaxWidth()
-        } else {
-            Modifier.fillMaxWidth().height(CAND_BAR_H_DP.dp)
-        }
-        CandArea(controller, candModifier, onHideKb)
-        if (!controller.candExpanded) {
-            Row(
-                Modifier.fillMaxWidth().height(KEY_AREA_H_DP.dp),
-                horizontalArrangement = Arrangement.spacedBy(GAP_DP.dp),
-            ) {
-                PinyinCol(controller, Modifier.weight(0.15f).fillMaxHeight())
-                Grid(controller, Modifier.weight(0.7f).fillMaxHeight())
-                FuncCol(controller, Modifier.weight(0.15f).fillMaxHeight())
+    Box(Modifier.fillMaxWidth()) {
+        Column(
+            Modifier.fillMaxWidth().background(KbColors.Bg)
+                .height(KB_TOTAL_H_DP.dp).padding(GAP_DP.dp),
+            verticalArrangement = Arrangement.spacedBy(GAP_DP.dp),
+        ) {
+            val candModifier = if (controller.candExpanded) {
+                Modifier.weight(1f).fillMaxWidth()
+            } else {
+                Modifier.fillMaxWidth().height(CAND_BAR_H_DP.dp)
             }
-            Bottom(controller, onNum, onToggleKb, onSymbols, Modifier.fillMaxWidth().height(KEY_H_DP.dp))
+            CandArea(controller, candModifier, onHideKb)
+            if (!controller.candExpanded) {
+                Row(
+                    Modifier.fillMaxWidth().height(KEY_AREA_H_DP.dp),
+                    horizontalArrangement = Arrangement.spacedBy(GAP_DP.dp),
+                ) {
+                    PinyinCol(controller, Modifier.weight(0.15f).fillMaxHeight())
+                    Grid(controller, Modifier.weight(0.7f).fillMaxHeight())
+                    FuncCol(controller, Modifier.weight(0.15f).fillMaxHeight())
+                }
+                Bottom(controller, onNum, onToggleKb, onSymbols, Modifier.fillMaxWidth().height(KEY_H_DP.dp))
+            }
+        }
+        // 悬浮拼音串气泡：候选栏上方左贴边，不占布局流（对齐百度：候选行/键行位置不动）。
+        if (controller.hasPinyin && !controller.candExpanded) {
+            PinyinBubble(controller, Modifier.align(Alignment.TopStart).padding(start = GAP_DP.dp))
         }
     }
 }
@@ -105,15 +111,15 @@ fun NineKeyKeyboard(
 @Composable
 fun CandArea(controller: NineKeyController, modifier: Modifier, onHideKb: () -> Unit = {}) {
     if (controller.hasPinyin) {
-        Column(modifier) {
-            PinyinBar(controller, Modifier.fillMaxWidth())
+        // 拼音串已移到悬浮气泡（键盘根 Box），候选行/面板独占候选栏，不占流。
+        Box(modifier) {
             when {
                 controller.es.cands.isEmpty() -> Box(
-                    Modifier.weight(1f).fillMaxWidth().padding(horizontal = 4.dp),
+                    Modifier.fillMaxSize().padding(horizontal = 4.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) { Text("（无匹配）", fontSize = 14.sp, color = Color(0xFFAAAAAA)) }
-                controller.candExpanded -> ExpandedPanel(controller, Modifier.weight(1f))
-                else -> CollapsedCand(controller, Modifier.weight(1f))
+                controller.candExpanded -> ExpandedPanel(controller, Modifier.fillMaxSize())
+                else -> CollapsedCand(controller, Modifier.fillMaxSize())
             }
         }
     } else if (controller.suggestions.isNotEmpty()) {
@@ -123,11 +129,12 @@ fun CandArea(controller: NineKeyController, modifier: Modifier, onHideKb: () -> 
     }
 }
 
-/** 拼音串：已确认音节（汉字优先）+ 未确认 rest 读音（空格转 '）。 */
+/** 拼音串气泡：已确认音节（汉字优先）+ 未确认 rest 读音（空格转 '）。悬浮于候选栏上方，不占流。 */
 @Composable
-fun PinyinBar(controller: NineKeyController, modifier: Modifier) {
+fun PinyinBubble(controller: NineKeyController, modifier: Modifier) {
     Row(
-        modifier.padding(horizontal = 6.dp),
+        modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xFFE5E6E7))
+            .padding(horizontal = 6.dp, vertical = 1.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val picks = enginePicks(controller.es)

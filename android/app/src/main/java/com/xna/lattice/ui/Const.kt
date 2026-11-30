@@ -20,7 +20,7 @@ object KbColors {
 const val KEY_H_DP = 48.75f
 const val GAP_DP = 8f
 const val KEY_AREA_H_DP = 162.25f
-const val CAND_BAR_H_DP = 42f
+const val CAND_BAR_H_DP = 32f
 const val KEY_RADIUS_DP = 6.375f
 
 /** 键盘总高（= padding*2 + cand + gap*2 + keyArea + key）。IME 视图用固定高（wrap 内容），
