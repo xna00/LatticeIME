@@ -5,6 +5,8 @@ package com.xna.lattice.ui
 
 import android.content.res.Resources
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -239,23 +242,39 @@ fun SymbolKeyboard(host: NineKeyHost, onClose: () -> Unit) {
                         }
                     }
                 }
-                KeySurface(Modifier.fillMaxWidth().height((KEY_H_DP * 0.55f).dp), KbColors.Blue, onClick = { host.vibrate(); onClose() }) {
-                    Text("返回", fontSize = 14.625.sp, color = Color.White, fontWeight = FontWeight.SemiBold)
+                KeySurface(Modifier.fillMaxWidth().height((KEY_H_DP * 0.55f).dp), KbColors.Gray, onClick = { host.vibrate(); onClose() }) {
+                    Text("返回", fontSize = 14.625.sp, color = KbColors.CandText)
                 }
             }
-            // 右列：符号网格（4 列，可滚）
+            // 右列：符号网格 4 列白底格 + 共享 1px 细灰分隔线（对齐百度：一条共享细线，非每格 0.5dp 边框叠加）。
             Column(
-                Modifier.weight(0.85f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(2.dp),
-                verticalArrangement = Arrangement.spacedBy(GAP_DP.dp),
+                Modifier.weight(0.85f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(4.dp),
             ) {
-                (cat?.symbols ?: emptyList()).chunked(4).forEach { rowChars ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(GAP_DP.dp)) {
-                        rowChars.forEach { ch ->
-                            KeySurface(Modifier.weight(1f).aspectRatio(2f), KbColors.Key, onClick = { host.vibrate(); host.commitText(ch) }) {
-                                Text(ch, fontSize = 18.75.sp, color = KbColors.CandText)
+                val cellH = 52.dp
+                val line = Color(0xFFE4E4E4)
+                val lineW = with(LocalDensity.current) { 1.toDp() } // 1 物理像素细线
+                val rows = (cat?.symbols ?: emptyList()).chunked(4)
+                Column(Modifier.fillMaxWidth().border(lineW, line)) {
+                    rows.forEachIndexed { ri, rowChars ->
+                        if (ri > 0) Box(Modifier.fillMaxWidth().height(lineW).background(line))
+                        Row(Modifier.fillMaxWidth().height(cellH)) {
+                            repeat(4) { ci ->
+                                if (ci > 0) Box(Modifier.width(lineW).fillMaxHeight().background(line))
+                                Box(
+                                    Modifier.weight(1f).fillMaxHeight().background(Color.White),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    rowChars.getOrNull(ci)?.let { ch ->
+                                        Text(
+                                            ch,
+                                            fontSize = 21.sp,
+                                            color = KbColors.CandText,
+                                            modifier = Modifier.clickable { host.vibrate(); host.commitText(ch) },
+                                        )
+                                    }
+                                }
                             }
                         }
-                        repeat(4 - rowChars.size) { Box(Modifier.weight(1f)) }
                     }
                 }
             }
