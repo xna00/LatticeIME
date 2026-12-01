@@ -138,10 +138,10 @@ fun CandArea(controller: NineKeyController, modifier: Modifier, onHideKb: () -> 
 }
 
 /** 拼音串气泡：已确认音节（汉字优先）+ 未确认 rest 读音（空格转 '）。悬浮于候选栏上方，不占流。
- *  自决显示内容：仅九键有拼音串且未展开候选时渲染；否则空（气泡区透明占位，窗口高度稳定）。 */
+ *  自决显示内容：仅九键有拼音串时渲染（展开候选仍显示，百度实拍 bd_c10 顶部「wo」）；否则空。 */
 @Composable
 fun PinyinBubble(controller: NineKeyController, modifier: Modifier) {
-    if (!controller.hasPinyin || controller.candExpanded) return
+    if (!controller.hasPinyin) return
     // 形状对齐百度：仅右上角圆角（左缘贴屏幕、下缘贴面板顶，标签页式），其余直角。
     Row(
         modifier.clip(RoundedCornerShape(topEnd = 6.dp)).background(Color(0xFFE5E6E7))
