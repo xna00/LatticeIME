@@ -42,6 +42,8 @@ fun buildSymbolCats(rulesJson: String, hasGlyph: (String) -> Boolean): List<Symb
             a[0].jsonPrimitive.content to a[1].jsonPrimitive.content
         } ?: emptyList()
         val priority = o["priority"]?.jsonArray?.map { it.jsonPrimitive.content } ?: emptyList()
+        // 颜文字：纯文本手写，整条上屏（cursorBack=0），不走范围/属性过滤。
+        val kaomoji = o["kaomoji"]?.jsonArray?.map { it.jsonPrimitive.content } ?: emptyList()
 
         val set = LinkedHashSet<String>()
         // 范围 + 类别过滤
@@ -73,6 +75,8 @@ fun buildSymbolCats(rulesJson: String, hasGlyph: (String) -> Boolean): List<Symb
             val idx = items.indexOfFirst { it.text == l }
             if (idx >= 0) items[idx] = pair else items.add(pair)
         }
+        // 颜文字追加（不参与 priority/成对；手写清单不做字形过滤——组合串含生僻字符，过滤会误杀整条）。
+        kaomoji.forEach { items.add(SymItem(it)) }
         SymbolCat(label, cols, items)
     }
 }

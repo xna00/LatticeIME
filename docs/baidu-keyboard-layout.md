@@ -319,6 +319,11 @@ AnnotatedString 多字号 span 同一基线——Row 底对齐对不同字号盒
 数学 119 / 序号 94 项，无豆腐块，分类滚动正常；成对键（`《》`/`()` 等）点击插入整对且**光标居中**——
 IME `commitText(text, cursorBack)` 先提交整对，再 `setSelection` 回退（失败 fallback `DPAD_LEFT`×n）。
 
+**符号面板分类扩充**（本轮，接上）：左列 6 类等分（1/6 视高可滚）——「最近」置首（SharedPreferences 持久化，
+LRU 上限 24，空回退默认常用 12 项）+ 中文/英文/数学/序号 +「表情」（颜文字 `kaomoji` 手写清单，2 列、
+长条目 Ellipsis、整条上屏、不过滤字形——组合串含生僻字符会误杀）。mars 实测：6 类渲染、表情点击上屏
+（如 `(●—●)`）、最近 LRU 置顶且杀 IME 进程后仍在（prefs `recent=["(●—●)"]`）。web 端未同步（const.ts 仍枚举）。
+
 ## 6. 相关文件（晶格侧）
 
 - `android/app/src/main/java/com/xna/lattice/ui/Const.kt`：分数系数 `INPUT_H_FRAC`/`CAND_H_FRAC`/`GAP_Y_FRAC`/
