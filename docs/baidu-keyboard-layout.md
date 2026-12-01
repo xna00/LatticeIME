@@ -342,6 +342,16 @@ tofu 极少；最近 localStorage LRU 24 + 快照）。`SymbolKeyboard.tsx` 重�
 成对整对/细线圆角）、emoji 8 列彩色、表情 2 列颜文字均正常；生成数量与 android 一致（中文 20/英文 29/
 数学 119/序号 94/表情 69）。web 端成对键仅上屏整对（编辑器无选区，无光标回退）。
 
+**设置面板 + setPanel 重构**（本轮）：工具条第 1 菜单图标（`bd_toolbar_menu`，原只展示）接 `onSettings` →
+新增 `KbPanel.Settings` + `SettingsPanel`（`AltKeyboards.kt`）：标题 + 三开关行（声韵提示/AI 重排/显示键盘
+切换按钮），读写 `ImeStatusBus` + `ImeSettings`（即时生效并持久化，同 MainActivity）；开关为自定义 toggle
+（IME 窗口未包 MaterialTheme，不用 material3 Switch）。同时面板切换改为**集中式 `openPanel(p)`**（`Deps.kt`）：
+各键盘（九键/英文/数字）接收单个 `setPanel: (KbPanel) -> Unit` 替代逐个 onNum/onToggleKb/onSymbols/onEmoji
+回调（加面板不再加 prop）；覆盖面板（数字/符号/emoji/设置）记 `panelFrom`，emoji 从 123 进不改来源（返回
+回 123 的来源）；九键切走的 `clearAll` 移入 `NineKeyKeyboard` 内部（九键的事九键管）。mars + kdump 实测：
+设置面板三开关落盘（`keyHints`/`aiRerank`/`showImeSwitch` 均 true）、九键/英文/123 各面板进设置返回回原面板、
+setPanel 后面板切换回归正常。
+
 ## 6. 相关文件（晶格侧）
 
 - `android/app/src/main/java/com/xna/lattice/ui/Const.kt`：分数系数 `INPUT_H_FRAC`/`CAND_H_FRAC`/`GAP_Y_FRAC`/

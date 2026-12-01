@@ -124,9 +124,16 @@ fun LatticeImeRoot(
         LaunchedEffect(controller.aiRerank) {
             if (!controller.aiRerank) controller.clearRerank()
         }
-        // 当前面板 + num/symbols 覆盖面板的来源（供「返回」回去）。
+        // 当前面板 + 覆盖面板的来源（供「返回」回去）。
         var panel by remember { mutableStateOf(KbPanel.Nine) }
         var panelFrom by remember { mutableStateOf(KbPanel.Nine) }
+        // 集中式切面板：覆盖面板（数字/符号/emoji/设置）记来源；emoji 从 123 进不改来源（返回回 123 的来源，
+        // 用户要求「123 不用返回 emoji 面板」）。九键切走的 clearAll 在 NineKeyKeyboard 内部（九键的事九键管）。
+        val openPanel: (KbPanel) -> Unit = { p ->
+            val isOverlay = p == KbPanel.Num || p == KbPanel.Symbols || p == KbPanel.Emoji || p == KbPanel.Settings
+            if (isOverlay && !(p == KbPanel.Emoji && panel == KbPanel.Num)) panelFrom = panel
+            panel = p
+        }
         // 左下角「切换输入法」按钮开关（app 主界面设置；ImeSettings 已在 onCreate 载入）。
         // 读总线状态：AppScreen 改动即时触发本窗口重组（无需重开键盘）。
         val showImeSwitch by ImeStatusBus.showImeSwitch
@@ -155,30 +162,23 @@ fun LatticeImeRoot(
                 when (panel) {
                 KbPanel.Nine -> NineKeyKeyboard(
                     controller,
-                    onNum = { controller.clearAll(); panelFrom = KbPanel.Nine; panel = KbPanel.Num },
-                    onToggleKb = { controller.clearAll(); panel = KbPanel.Qwerty },
-                    onSymbols = { controller.clearAll(); panelFrom = KbPanel.Nine; panel = KbPanel.Symbols },
-                    onEmoji = { controller.clearAll(); panelFrom = KbPanel.Nine; panel = KbPanel.Emoji },
+                    setPanel = openPanel,
                     onHideKb = onHideKb,
                 )
                 KbPanel.Qwerty -> QwertyKeyboard(
                     host, controller,
-                    onNum = { panelFrom = KbPanel.Qwerty; panel = KbPanel.Num },
-                    onToggleKb = { panel = KbPanel.Nine },
-                    onSymbols = { panelFrom = KbPanel.Qwerty; panel = KbPanel.Symbols },
-                    onEmoji = { panelFrom = KbPanel.Qwerty; panel = KbPanel.Emoji },
+                    setPanel = openPanel,
                     onHideKb = onHideKb,
                 )
                 KbPanel.Num -> NumKeyboard(
                     host, controller,
-                    onSymbols = { panelFrom = KbPanel.Num; panel = KbPanel.Symbols },
+                    setPanel = openPanel,
                     onBack = { panel = panelFrom },
-                    // 从 123 进 emoji：不改 panelFrom（返回回来源 Nine/Qwerty，不回 123，用户要求）。
-                    onEmoji = { panel = KbPanel.Emoji },
                     onHideKb = onHideKb,
                 )
                 KbPanel.Symbols -> SymbolKeyboard(host, onClose = { panel = panelFrom })
                 KbPanel.Emoji -> EmojiKeyboard(host, onClose = { panel = panelFrom })
+                KbPanel.Settings -> SettingsPanel(host, onClose = { panel = panelFrom })
                 }
                 // 底部 nav 空白盒（高度 = 导航栏）：原由各面板 padding 占位，改为统一空白盒，
                 //   空白区左下角放「切换输入法」图标（开关控制）。

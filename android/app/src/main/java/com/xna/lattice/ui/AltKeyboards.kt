@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -46,13 +47,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 import com.xna.lattice.ImeStatusBus
+import com.xna.lattice.ImeSettings
 import com.xna.lattice.R
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-/** 键盘面板类型（web Keyboard：9keys/qwerty/num/symbols/emoji）。 */
-enum class KbPanel { Nine, Qwerty, Num, Symbols, Emoji }
+/** 键盘面板类型（web Keyboard：9keys/qwerty/num/symbols/emoji/settings）。 */
+enum class KbPanel { Nine, Qwerty, Num, Symbols, Emoji, Settings }
 
 /** QWERTY 行2 缩进 = 横隙 × 此系数：使行2 键宽 = 行1 键宽 → s 落在 w/e 中线（标准阶梯错位）。
  *  推导 indent=(W-GX)/20=3.5503·GX（W=屏宽、GX=横隙）；随宽度缩放保持 s=(w+e)/2。 */
@@ -96,10 +98,8 @@ fun PanelShell(content: @Composable ColumnScope.() -> Unit) {
 fun QwertyKeyboard(
     host: NineKeyHost,
     controller: NineKeyController,
-    onNum: () -> Unit,
-    onToggleKb: () -> Unit,
-    onSymbols: () -> Unit,
-    onEmoji: () -> Unit = {},
+    /** 切面板（Deps.openPanel 集中 panelFrom 规则）。 */
+    setPanel: (KbPanel) -> Unit,
     onHideKb: () -> Unit = {},
 ) {
     val m = kbMetrics()
@@ -114,7 +114,7 @@ fun QwertyKeyboard(
     }
     val cycleShift = { shift = when (shift) { ShiftMode.Off -> ShiftMode.Once; ShiftMode.Once -> ShiftMode.Lock; ShiftMode.Lock -> ShiftMode.Off } }
     PanelShell {
-        Box(Modifier.fillMaxWidth().height(m.candH.dp)) { ToolButtons(onHideKb, onEmoji) }
+        Box(Modifier.fillMaxWidth().height(m.candH.dp)) { ToolButtons(onHideKb, onEmoji = { setPanel(KbPanel.Emoji) }, onSettings = { setPanel(KbPanel.Settings) }) }
         Spacer(Modifier.height(m.candGap.dp))
         // 键区 3 行
         Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(m.gapY.dp)) {
@@ -135,12 +135,12 @@ fun QwertyKeyboard(
         Spacer(Modifier.height(m.gapY.dp))
         // 底行：符 123 , 空格(麦) . 中/英 ⏎（蓝），按 reference/qwerty.svg
         Row(Modifier.fillMaxWidth().height(m.keyH.dp).padding(horizontal = gapX), horizontalArrangement = Arrangement.spacedBy(gapX)) {
-            KeySurface(Modifier.weight(146f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); onSymbols() }) { Text("符", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
-            KeySurface(Modifier.weight(146f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); onNum() }) { Text("123", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
+            KeySurface(Modifier.weight(146f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); setPanel(KbPanel.Symbols) }) { Text("符", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
+            KeySurface(Modifier.weight(146f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); setPanel(KbPanel.Num) }) { Text("123", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
             KeySurface(Modifier.weight(93f).fillMaxHeight(), KbColors.Key, onClick = { pressKey(",") }) { Text(",", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
             KeySurface(Modifier.weight(265f).fillMaxHeight(), KbColors.Key, onClick = { pressKey(" ") }) { MicIcon() }
             KeySurface(Modifier.weight(93f).fillMaxHeight(), KbColors.Key, onClick = { pressKey(".") }) { Text(".", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
-            KeySurface(Modifier.weight(108f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); onToggleKb() }) { LangToggleLabel(activeCn = false) } // Qwerty=英文态：英 激活
+            KeySurface(Modifier.weight(108f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); setPanel(KbPanel.Nine) }) { LangToggleLabel(activeCn = false) } // Qwerty=英文态：英 激活
             KeySurface(Modifier.weight(147f).fillMaxHeight(), KbColors.Blue, onClick = { host.vibrate(); host.commitText("\n") }) {
                 Image(painterResource(R.drawable.bd_enter), contentDescription = null,
                     modifier = Modifier.size(22.dp), colorFilter = ColorFilter.tint(Color.White))
@@ -207,15 +207,16 @@ private fun ShiftKey(mode: ShiftMode, onClick: () -> Unit, modifier: Modifier) {
 fun NumKeyboard(
     host: NineKeyHost,
     controller: NineKeyController,
-    onSymbols: () -> Unit,
+    /** 切面板（Deps.openPanel 集中 panelFrom 规则）。 */
+    setPanel: (KbPanel) -> Unit,
+    /** 返回上一面板（进数字前的来源；由 Deps 传 openPanel 返回）。 */
     onBack: () -> Unit,
-    onEmoji: () -> Unit = {},
     onHideKb: () -> Unit = {},
 ) {
     val m = kbMetrics()
     val gapX = m.gapX.dp
     PanelShell {
-        Box(Modifier.fillMaxWidth().height(m.candH.dp)) { ToolButtons(onHideKb, onEmoji) }
+        Box(Modifier.fillMaxWidth().height(m.candH.dp)) { ToolButtons(onHideKb, onEmoji = { setPanel(KbPanel.Emoji) }, onSettings = { setPanel(KbPanel.Settings) }) }
         Spacer(Modifier.height(m.candGap.dp))
         Row(Modifier.fillMaxWidth().weight(1f).padding(horizontal = gapX), horizontalArrangement = Arrangement.spacedBy(gapX)) {
             // 数字网格 3x3
@@ -247,7 +248,7 @@ fun NumKeyboard(
         Spacer(Modifier.height(m.gapY.dp))
         // 底行：符 返回 0 空格 确认
         Row(Modifier.fillMaxWidth().height(m.keyH.dp).padding(horizontal = gapX), horizontalArrangement = Arrangement.spacedBy(gapX)) {
-            KeySurface(Modifier.weight(160f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); onSymbols() }) { Text("符", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
+            KeySurface(Modifier.weight(160f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); setPanel(KbPanel.Symbols) }) { Text("符", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
             KeySurface(Modifier.weight(160f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); onBack() }) { Text("返回", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
             KeySurface(Modifier.weight(349f).fillMaxHeight(), KbColors.Key, onClick = { host.vibrate(); host.commitText("0") }) { Text("0", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
             KeySurface(Modifier.weight(160f).fillMaxHeight(), KbColors.Key, onClick = { host.vibrate(); host.commitText(" ") }) { Text("空格", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
@@ -478,4 +479,71 @@ private fun loadEmojiRecent(context: android.content.Context): List<String> =
 private fun saveEmojiRecent(context: android.content.Context, list: List<String>) {
     context.getSharedPreferences(RECENT_PREF, 0).edit()
         .putString(EMOJI_RECENT_KEY, Json.encodeToString<List<String>>(list)).apply()
+}
+
+// ---- 设置 ----
+
+/** 设置面板：工具条第 1 菜单按钮进入；开关读写 ImeStatusBus + ImeSettings（即时生效并持久化，同 MainActivity）。 */
+@Composable
+fun SettingsPanel(host: NineKeyHost, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val m = kbMetrics()
+    val gapX = m.gapX.dp
+    PanelShell {
+        Row(
+            Modifier.fillMaxWidth().weight(1f).padding(start = gapX, end = gapX, top = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(gapX),
+        ) {
+            // 左列：返回（贴底，对齐符号/emoji 面板返回键）。
+            Column(Modifier.weight(0.15f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(m.gapY.dp)) {
+                Spacer(Modifier.weight(1f))
+                KeySurface(Modifier.fillMaxWidth().height((m.keyH * 0.95f).dp), KbColors.Gray, onClick = { host.vibrate(); onClose() }) {
+                    Text("返回", fontSize = fixedSp(15f), color = KbColors.CandText)
+                }
+            }
+            // 右列：标题 + 设置开关行（白底圆角卡，整行可点）。
+            Column(
+                Modifier.weight(0.85f).fillMaxHeight().padding(start = 4.dp, end = 4.dp, bottom = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(m.gapY.dp),
+            ) {
+                Text("设置", fontSize = fixedSp(16.5f), color = KbColors.CandText, fontWeight = FontWeight.SemiBold)
+                val keyHints by ImeStatusBus.keyHints
+                SettingsRow("声韵提示", keyHints, { ImeSettings.setKeyHints(context, it) })
+                val aiRerank by ImeStatusBus.aiRerank
+                SettingsRow("AI 重排", aiRerank, { ImeSettings.setAiRerank(context, it) })
+                val showImeSwitch by ImeStatusBus.showImeSwitch
+                SettingsRow("显示键盘切换按钮", showImeSwitch, { ImeSettings.setShowImeSwitch(context, it) })
+            }
+        }
+    }
+}
+
+/** 设置行：白底圆角卡 + 左标签 + 右自定义开关（整行可点切换）。 */
+@Composable
+private fun SettingsRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp)).background(Color.White)
+            .clickable { onChange(!checked) }
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(label, fontSize = fixedSp(14.625f), color = KbColors.CandText)
+        ToggleSwitch(checked)
+    }
+}
+
+/** 自定义开关（对齐 KbColors 蓝/灰；IME 窗口未包 MaterialTheme，不用 material3 Switch）。 */
+@Composable
+private fun ToggleSwitch(checked: Boolean) {
+    Box(
+        Modifier.size(width = 40.dp, height = 24.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (checked) KbColors.Blue else KbColors.Gray),
+    ) {
+        Box(
+            Modifier.padding(3.dp).size(18.dp).clip(CircleShape).background(Color.White)
+                .align(if (checked) Alignment.CenterEnd else Alignment.CenterStart),
+        )
+    }
 }
