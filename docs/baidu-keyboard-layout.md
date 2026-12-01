@@ -297,11 +297,15 @@ AnnotatedString 多字号 span 同一基线——Row 底对齐对不同字号盒
 `ToolButtons` 改全宽、内边距 `22dp→25.2dp`（mars 实测两态首图标恒 x95，对齐百度 96）。web 端 `.kb-shell`
 `padding-inline` 本就两态共用，无此问题，未改。
 
-**触控区扩大**（本轮，仅 android）：词间 `spacedBy`/内边距数学等价并入各词触控盒，视觉零变化、间隙可点——
-候选行 `CollapsedCand`（spacedBy10→各词 Box `padding(end=10)` 满行高）、展开面板 `ExpandedPanel`
-（spacedBy(10,4)+pad(4,2)→Box `start4/end14/top2/bottom6`，换行周期等价）、联想行 `AssocRow`（spacedBy8→`end=8`
-满高，`×` 包满高 Box+h8）、符号面板格子（clickable 从 `Text` 移到整格 `Box`，空格不挂）。mars 实测：候选行/
-展开面板/联想行间隙点击均上屏左侧词，符号格边角点击上屏；改动前后候选行截图 diff 仅 696px（抗锯齿级）。
+**触控区扩大**（本轮，仅 android）：词间 `spacedBy` 消除，改为**词对称内边距**（相邻词各出一半合成 gap，
+容器零 padding），视觉不变、整行/整格可点——候选行 `CollapsedCand`（词 `padding(horizontal=5)`，5+5=10 等价
+原 spacedBy10）、联想行 `AssocRow`（词 `horizontal=4`，4+4=8；`×` 包满高 Box+h8）、符号面板格子（clickable
+从 `Text` 移到整格 `Box`，空格不挂）。mars 实测：候选行/联想行间隙点击上屏左侧词，符号格边角点击上屏；
+改动前后候选行截图 diff 仅 696px（抗锯齿级）。
+
+**展开面板方格化**（本轮）：`ExpandedPanel` 候选区由 FlowRow 流式改为**符号面板同款方格**——4 列白底格 +
+共享 1px 细灰线（`#E4E4E4`）+ 整格可点 + 长词 `Ellipsis`，格高 48dp；拼音列/返回不变。mars 实测格边缘
+点击正确上屏。
 
 ## 6. 相关文件（晶格侧）
 
