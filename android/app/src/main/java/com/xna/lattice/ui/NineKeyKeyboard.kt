@@ -48,8 +48,11 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 
 import com.xna.lattice.R
@@ -414,6 +417,23 @@ fun PinyinCol(controller: NineKeyController, modifier: Modifier) {
     }
 }
 
+/** 中/英切换键标签：激活语言字大/黑、未激活字小/灰（对齐百度实拍：激活≈14.7sp、未激活≈5.2sp、
+ *  灰 #666768）。单 Text + AnnotatedString 多字号 span，同一基线渲染（Row 底对齐对不同字号盒度量不可靠）。 */
+@Composable
+fun LangToggleLabel(activeCn: Boolean, modifier: Modifier = Modifier) {
+    val gray = Color(0xFF666768)
+    val big = fixedSp(14.7f)
+    val small = fixedSp(5.2f)
+    Text(
+        buildAnnotatedString {
+            withStyle(SpanStyle(fontSize = if (activeCn) big else small, color = if (activeCn) KbColors.CandText else gray)) { append("中") }
+            withStyle(SpanStyle(fontSize = small, color = gray)) { append("/") }
+            withStyle(SpanStyle(fontSize = if (activeCn) small else big, color = if (activeCn) gray else KbColors.CandText)) { append("英") }
+        },
+        modifier = modifier,
+    )
+}
+
 /** 底行：符 | 123 | 空格 | 中/英 | 确认（蓝）。 */
 @Composable
 fun Bottom(
@@ -435,7 +455,7 @@ fun Bottom(
             MicIcon()
         }
         KeySurface(Modifier.weight(1.6f).fillMaxHeight(), KbColors.Gray, onClick = { controller.tap(); onToggleKb() }) {
-            Text("中/英", fontSize = fixedSp(16.5f), color = KbColors.CandText)
+            LangToggleLabel(activeCn = true) // 九键=中文态：中 激活
         }
         // 右下键随态切换（百度）：无输入=回车箭头、有拼音=确认；confirmPinyin 已处理两态。
         KeySurface(Modifier.weight(1.61f).fillMaxHeight(), KbColors.Blue, onClick = { controller.confirmPinyin() }) {

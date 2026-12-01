@@ -89,7 +89,14 @@ function Bottom({ onNum, onToggleKb, onSpace, onConfirm, onSymbols, hasPinyin }:
       <button type="button" className={bkBase + " flex-[160_1_0] bg-gray"} onClick={onSymbols}>符</button>
       <button type="button" className={bkBase + " flex-[160_1_0] bg-gray"} onClick={onNum}>123</button>
       <button type="button" className={bkBase + " flex-[349_1_0] bg-key"} onClick={onSpace} dangerouslySetInnerHTML={{ __html: MIC_ICON }} />
-      <button type="button" className={bkBase + " flex-[160_1_0] bg-gray"} onClick={onToggleKb}>中/英</button>
+      {/* 中/英：激活语言字大/黑、未激活字小/灰（对齐百度：激活≈14.7px、未激活≈5.2px、灰#666768）。九键=中文态。 */}
+      <button type="button" className={bkBase + " flex-[160_1_0] bg-gray"} onClick={onToggleKb}>
+        <span className="flex items-end leading-none">
+          <span className="text-[14.7px] text-candtext">中</span>
+          <span className="text-[5.2px] text-[#666768]">/</span>
+          <span className="text-[5.2px] text-[#666768]">英</span>
+        </span>
+      </button>
       {/* 右下键随态切换（百度）：无输入=回车箭头、有拼音=确认。 */}
       <button type="button" className={bkBase + " flex-[161_1_0] bg-blue text-white font-semibold hover:brightness-[1.02]"} onClick={onConfirm}
         dangerouslySetInnerHTML={hasPinyin ? undefined : { __html: ENTER_ICON }}>{hasPinyin ? "确认" : null}</button>

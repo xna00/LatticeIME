@@ -135,7 +135,7 @@ fun QwertyKeyboard(
             KeySurface(Modifier.weight(93f).fillMaxHeight(), KbColors.Key, onClick = { pressKey(",") }) { Text(",", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
             KeySurface(Modifier.weight(265f).fillMaxHeight(), KbColors.Key, onClick = { pressKey(" ") }) { MicIcon() }
             KeySurface(Modifier.weight(93f).fillMaxHeight(), KbColors.Key, onClick = { pressKey(".") }) { Text(".", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
-            KeySurface(Modifier.weight(108f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); onToggleKb() }) { Text("中/英", fontSize = fixedSp(15f), color = KbColors.CandText) }
+            KeySurface(Modifier.weight(108f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); onToggleKb() }) { LangToggleLabel(activeCn = false) } // Qwerty=英文态：英 激活
             KeySurface(Modifier.weight(147f).fillMaxHeight(), KbColors.Blue, onClick = { host.vibrate(); host.commitText("\n") }) {
                 Image(painterResource(R.drawable.bd_enter), contentDescription = null,
                     modifier = Modifier.size(22.dp), colorFilter = ColorFilter.tint(Color.White))

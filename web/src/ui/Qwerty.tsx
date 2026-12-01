@@ -77,7 +77,14 @@ export function Qwerty({ candArea, onKey, onBackspace, onNum, onToggleKb, onEnte
         <button type="button" className={qbBase + " flex-[93_1_0] bg-key"} onClick={() => pressKey(",")}>,</button>
         <button type="button" className={qbBase + " flex-[265_1_0] bg-key"} onClick={() => pressKey(" ")} dangerouslySetInnerHTML={{ __html: MIC_ICON }} />
         <button type="button" className={qbBase + " flex-[93_1_0] bg-key"} onClick={() => pressKey(".")}>.</button>
-        <button type="button" className={qbBase + " flex-[108_1_0] text-[15px] bg-gray"} onClick={onToggleKb}>中/英</button>
+        {/* 中/英：激活语言字大/黑、未激活字小/灰。Qwerty=英文态。 */}
+        <button type="button" className={qbBase + " flex-[108_1_0] text-[15px] bg-gray"} onClick={onToggleKb}>
+          <span className="flex items-end leading-none">
+            <span className="text-[5.2px] text-[#666768]">中</span>
+            <span className="text-[5.2px] text-[#666768]">/</span>
+            <span className="text-[14.7px] text-candtext">英</span>
+          </span>
+        </button>
         <button type="button" className={qbBase + " flex-[147_1_0] bg-blue text-white font-semibold"} onClick={() => { vibrate(); onEnter(); }}>⏎</button>
       </div>
     </>

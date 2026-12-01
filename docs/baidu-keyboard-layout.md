@@ -283,6 +283,13 @@ Qwerty 已复用）。`confirmPinyin()` 已两态：有拼音提交、无拼音 
 替换 IME 键盘（`NineKeyKeyboard.kt` 23 处 + `AltKeyboards.kt` 18 处）所有 `X.sp`。mars 实测 1.3 下候选字形仍
 67–71px（与 1.0 一致）。`MainActivity.kt`（app 启动页，非 IME）保留 `sp` 正常缩放；web 端本就 `px`（不缩放）。
 
+**中/英切换键**（本轮）：百度九键/字母「中/英」键标签**激活语言字大/黑、未激活字小/灰**，切换时角色互换
+（实测：中文态「中」大黑 h48 +「英」小灰 h17；英文态反之；灰 `#666768`、激活黑 `#000000`、激活≈14.7sp、未激活≈5.2sp）。
+晶格原为均匀字号 `Text("中/英", …)`；改为 `LangToggleLabel(activeCn)`（`ui/NineKeyKeyboard.kt`，单 Text +
+AnnotatedString 多字号 span 同一基线——Row 底对齐对不同字号盒度量不可靠，会把小字下推被键底裁掉；mars 实测
+大「中」h49/小「英」h18，对齐百度 48/17）。九键 `activeCn=true`、Qwerty `activeCn=false`；web 同步（`NineKeys.tsx`/
+`Qwerty.tsx` 双 span：`text-[14.7px]`/`text-[5.2px]`、`#666768`）。
+
 ## 6. 相关文件（晶格侧）
 
 - `android/app/src/main/java/com/xna/lattice/ui/Const.kt`：分数系数 `INPUT_H_FRAC`/`CAND_H_FRAC`/`GAP_Y_FRAC`/
