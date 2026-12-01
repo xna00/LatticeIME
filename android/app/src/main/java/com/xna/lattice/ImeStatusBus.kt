@@ -13,4 +13,13 @@ object ImeStatusBus {
 
     /** 「切换输入法」按钮开关（app 主界面设置 ↔ IME 窗口 nav 空白区；持久化见 ImeSettings）。 */
     val showImeSwitch = mutableStateOf(false)
+
+    /** 键盘底部 nav 空白高度覆盖（dp；0 = 跟随系统，调试用；持久化见 ImeSettings）。 */
+    val navHeightDp = mutableStateOf(0f)
+
+    /** 声韵提示开关（MainActivity 设置 ↔ 九键键面；持久化见 ImeSettings）。 */
+    val keyHints = mutableStateOf(false)
+
+    /** AI 候选重排开关（MainActivity 设置 ↔ 九键候选；持久化见 ImeSettings）。 */
+    val aiRerank = mutableStateOf(false)
 }

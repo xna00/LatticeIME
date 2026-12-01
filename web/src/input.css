@@ -2,35 +2,43 @@
 
 /* ===== 设计 token（原 :root）===== */
 @theme {
-  --color-bg: #EEEFF4;
+  /* 配色对齐百度（android KbColors 逆向，见 docs/baidu-keyboard-layout.md §3.8）：
+     bg 背景、gray 灰键、blue 确认键、text 网格字母/底行文字、sub 网格数字/上标（25%黑）、
+     candblue 主候选、candtext 候选文字、qsup QWERTY 上标（=sub，android 同用 Sub）。 */
+  --color-bg: #E5E6E7;
   --color-key: #FFFFFF;
-  --color-gray: #DFE2E9;
-  --color-blue: #1280FF;
-  --color-text: #25272B;
-  --color-sub: #9E9EA6;
-  --color-candblue: #3C7BD9;
-  --color-candtext: #3C3C43;
+  --color-gray: #CDCFD1;
+  --color-blue: #0D78FF;
+  --color-text: #000000;
+  --color-sub: #40000000;
+  --color-candblue: #3482FF;
+  --color-candtext: #000000;
   --color-chevron: #8A8A90;
   --color-mutefin: #B4B8C0;
-  --color-qsup: #A6A6AC;
+  --color-qsup: #40000000;
   --spacing-keyh: 52px;
   --radius-key: 6.375px;
-  /* 供 arbitrary 值引用的原始变量 */
+  /* 供 arbitrary 值引用的原始变量（横纵间隙分离，百度弹性分数：横=1.3888%×宽、纵=10px） */
   --key-h: 52px;
-  --gap: 8px;
+  --gap-x: 1.3888%;
+  --gap-y: 10px;
 }
 
 /* ===== 复杂/伪元素/动画：Tailwind utility 无法简洁表达，保留组件类 ===== */
 @layer components {
-  /* 键盘容器：固定高度（中文九键自然高度）+ 布局 */
+  /* 键盘容器：固定高度（中文九键自然高度）+ 布局；纵隙/纵 padding = --gap-y */
   .kb-shell {
-    height: calc(16px + 2 * 8px + 37.5px + (3 * var(--key-h) + 2 * var(--gap)) + var(--key-h) + 8px);
-    @apply flex flex-col gap-2 bg-bg p-2 min-w-0 shrink-0 relative;
+    height: calc(2 * var(--gap-y) + 2 * var(--gap-y) + 37.5px + (3 * var(--key-h) + 2 * var(--gap-y)) + var(--key-h) + var(--gap-y));
+    row-gap: var(--gap-y);
+    padding-inline: var(--gap-x);
+    padding-block: var(--gap-y);
+    @apply flex flex-col bg-bg min-w-0 shrink-0 relative;
   }
   /* 键区：3 行键高 */
   .key-area {
-    height: calc(3 * var(--key-h) + 2 * var(--gap));
-    @apply flex gap-2 min-w-0 shrink-0;
+    height: calc(3 * var(--key-h) + 2 * var(--gap-y));
+    row-gap: var(--gap-y);
+    @apply flex min-w-0 shrink-0;
   }
 
   /* 候选横向滚动：隐藏滚动条（无 mask 渐隐/动画） */

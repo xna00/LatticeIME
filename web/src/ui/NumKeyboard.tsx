@@ -25,18 +25,18 @@ export function NumKeyboard({ candArea, onKey, onBackspace, onSpace, onConfirm, 
     <>
       {candArea}
       <div className="key-area">
-        <div className="flex-1 min-w-0 grid grid-cols-3 grid-rows-3 gap-2">
+        <div className="flex-1 min-w-0 grid grid-cols-3 grid-rows-3 gap-x-[var(--gap-x)] gap-y-[var(--gap-y)]">
           {Array.from({ length: 9 }, (_, i) => String(i + 1)).map((d) => (
             <button key={d} type="button" className={keyBase} onClick={() => key(d)}>{d}</button>
           ))}
         </div>
-        <div className="flex-[0_0_15%] min-w-0 flex flex-col gap-2">
+        <div className="flex-[0_0_15%] min-w-0 flex flex-col gap-y-[var(--gap-y)]">
           <button type="button" className={funcKeyBase} onClick={backspace} dangerouslySetInnerHTML={{ __html: BACKSPACE_ICON }} />
           <button type="button" className={funcKeyBase} onClick={() => key(".")}>.</button>
           <button type="button" className={funcKeyBase} onClick={() => key("@")}>@</button>
         </div>
       </div>
-      <div className="flex gap-2 shrink-0 h-keyh">
+      <div className="flex gap-x-[var(--gap-x)] shrink-0 h-keyh">
         <button type="button" className={bkBase + " flex-[160_1_0] bg-gray"} onClick={onSymbols}>符</button>
         <button type="button" className={bkBase + " flex-[160_1_0] bg-gray"} onClick={onBack}>返回</button>
         <button type="button" className={bkBase + " flex-[349_1_0] bg-key"} onClick={() => key("0")}>0</button>

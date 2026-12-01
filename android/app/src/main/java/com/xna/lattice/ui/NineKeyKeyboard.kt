@@ -2,7 +2,7 @@
 //   AI 重排生效时按 rerankedOrder 渲染（displayCands），点击映射真实索引；AI 按钮开/关。
 package com.xna.lattice.ui
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,20 +39,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
+import com.xna.lattice.R
 import com.xna.lattice.core.engineCurrentChunk
 import com.xna.lattice.core.engineCurrentInit
 import com.xna.lattice.core.enginePicks
@@ -75,28 +73,39 @@ fun NineKeyKeyboard(
     /** 收起键盘（工具条最右图标；由 IME 服务实现 requestHideSelf）。 */
     onHideKb: () -> Unit = {},
 ) {
+    val m = kbMetrics()
+    val gapX = m.gapX9.dp
     Box(Modifier.fillMaxWidth()) {
         Column(
             Modifier.fillMaxWidth().background(KbColors.Bg)
-                .height(KB_TOTAL_H_DP.dp).padding(GAP_DP.dp),
-            verticalArrangement = Arrangement.spacedBy(GAP_DP.dp),
+                .height(m.totalH.dp)
+                .padding(PaddingValues(horizontal = gapX, vertical = 0.dp)),
+            // 候选栏→键区间距用 candGap（百度候选栏几乎贴键区 4px），键区上缘与 26 键对齐。
+            verticalArrangement = Arrangement.spacedBy(m.candGap.dp),
         ) {
             val candModifier = if (controller.candExpanded) {
                 Modifier.weight(1f).fillMaxWidth()
             } else {
-                Modifier.fillMaxWidth().height(CAND_BAR_H_DP.dp)
+                Modifier.fillMaxWidth().height(m.candH.dp)
             }
             CandArea(controller, candModifier, onHideKb)
             if (!controller.candExpanded) {
-                Row(
-                    Modifier.fillMaxWidth().height(KEY_AREA_H_DP.dp),
-                    horizontalArrangement = Arrangement.spacedBy(GAP_DP.dp),
+                // 键区：3 网格行 + 底行，行间用 gapY9（百度数字键纵隙）；键区整体 weight 撑满 = 26 键键区高。
+                Column(
+                    Modifier.fillMaxWidth().weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(m.gapY9.dp),
                 ) {
-                    PinyinCol(controller, Modifier.weight(0.15f).fillMaxHeight())
-                    Grid(controller, Modifier.weight(0.7f).fillMaxHeight())
-                    FuncCol(controller, Modifier.weight(0.15f).fillMaxHeight())
+                    Row(
+                        Modifier.fillMaxWidth().weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(gapX),
+                    ) {
+                        PinyinCol(controller, Modifier.weight(0.15f).fillMaxHeight())
+                        Grid(controller, Modifier.weight(0.7f).fillMaxHeight())
+                        FuncCol(controller, Modifier.weight(0.15f).fillMaxHeight())
+                    }
+                    // 底行与网格行同高（百度数字行高 rowH9，非 QWERTY 行高 keyH）。
+                    Bottom(controller, onNum, onToggleKb, onSymbols, Modifier.fillMaxWidth().height(m.rowH9.dp))
                 }
-                Bottom(controller, onNum, onToggleKb, onSymbols, Modifier.fillMaxWidth().height(KEY_H_DP.dp))
             }
         }
     }
@@ -121,7 +130,7 @@ fun CandArea(controller: NineKeyController, modifier: Modifier, onHideKb: () -> 
     } else if (controller.suggestions.isNotEmpty()) {
         Box(modifier) { AssocRow(controller) }
     } else {
-        Box(modifier) { ToolButtons(controller, onHideKb) }
+        Box(modifier) { ToolButtons(onHideKb) }
     }
 }
 
@@ -190,7 +199,7 @@ fun ExpandedPanel(controller: NineKeyController, modifier: Modifier) {
     Row(modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(
             Modifier.weight(0.15f).fillMaxHeight(),
-            verticalArrangement = Arrangement.spacedBy(GAP_DP.dp), // 返回与拼音列留键隙（对齐底行"符"的间距）
+            verticalArrangement = Arrangement.spacedBy(kbMetrics().gapY9.dp), // 返回与拼音列留键隙
         ) {
             // 返回 = 拼音格的 1 格高（拼音列 4 格 + 返回 1 格 = 5 等分）。
             PinyinCol(controller, Modifier.weight(4f).fillMaxWidth())
@@ -238,52 +247,40 @@ fun AssocRow(controller: NineKeyController) {
     }
 }
 
-/** 空态工具条：声韵开关 + AI（模型就绪后可用；状态栏显示 ready/loading/failed）+ 收起键盘。 */
+/** 空态工具条：百度九键功能条复刻（图标集；功能暂缓，仅最右收起键生效）。
+ *  声韵/AI 开关已移至 MainActivity（ImeSettings 总线，见 ImeStatusBus.keyHints/aiRerank）。 */
 @Composable
-fun ToolButtons(controller: NineKeyController, onHideKb: () -> Unit = {}) {
+fun ToolButtons(onHideKb: () -> Unit = {}) {
     Row(
-        Modifier.fillMaxSize().padding(horizontal = 10.dp),
+        Modifier.fillMaxSize().padding(horizontal = 22.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text("⌨", fontSize = 16.sp, color = Color(0xFF5B5F66))
-        Text(
-            "声韵",
-            fontSize = 11.25.sp,
-            color = if (controller.keyHints) KbColors.Blue else Color(0xFF9E9EA6),
-            fontWeight = if (controller.keyHints) FontWeight.SemiBold else FontWeight.Normal,
-            modifier = Modifier.clickable { controller.toggleHints() }.padding(horizontal = 6.dp, vertical = 4.dp),
-        )
-        Text(
-            "AI",
-            fontSize = 11.25.sp,
-            color = if (controller.aiRerank) KbColors.Blue else Color(0xFF9E9EA6),
-            fontWeight = if (controller.aiRerank) FontWeight.SemiBold else FontWeight.Normal,
-            modifier = Modifier.clickable { controller.toggleAiRerank() }.padding(horizontal = 6.dp, vertical = 4.dp),
-        )
-        // 收起键盘（与系统键盘收起图标一致的 chevron-down）。
+        ToolIcon(R.drawable.bd_toolbar_menu)
+        ToolIcon(R.drawable.bd_toolbar_keyboard)
+        ToolIcon(R.drawable.bd_toolbar_emoji)
+        ToolIcon(R.drawable.bd_toolbar_cursor)
+        ToolIcon(R.drawable.bd_toolbar_voice)
+        ToolIcon(R.drawable.bd_toolbar_read)
+        // 收起键盘（百度工具条最右 chevron；功能保留）。
         Box(
             Modifier.size(28.dp)
                 .clickable { onHideKb() }
                 .semantics { contentDescription = "收起键盘" },
             contentAlignment = Alignment.Center,
         ) {
-            HideKeyboardIcon(Modifier.size(14.dp))
+            ToolIcon(R.drawable.bd_toolbar_collapse)
         }
     }
 }
 
-/** 收起键盘图标：向下 chevron（与系统收起键一致的样式）。 */
+/** 工具条图标（百度 PNG 复用；先只放图标不接功能）。 */
 @Composable
-private fun HideKeyboardIcon(modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val stroke = 1.6.dp.toPx()
-        val w = size.width
-        val h = size.height
-        val color = Color(0xFF5B5F66)
-        drawLine(color, Offset(w * 0.2f, h * 0.35f), Offset(w * 0.5f, h * 0.68f), strokeWidth = stroke, cap = StrokeCap.Round)
-        drawLine(color, Offset(w * 0.8f, h * 0.35f), Offset(w * 0.5f, h * 0.68f), strokeWidth = stroke, cap = StrokeCap.Round)
-    }
+private fun ToolIcon(res: Int, modifier: Modifier = Modifier) {
+    Image(
+        painterResource(res), contentDescription = null,
+        modifier = modifier.size(21.dp),
+    )
 }
 
 // ---- 键区 ----
@@ -291,11 +288,13 @@ private fun HideKeyboardIcon(modifier: Modifier = Modifier) {
 /** 九键字母面板：数字 + 字母（可选声韵提示）。 */
 @Composable
 fun Grid(controller: NineKeyController, modifier: Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(GAP_DP.dp)) {
+    val m = kbMetrics()
+    val gapX = m.gapX9.dp
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(m.gapY9.dp)) {
         for (row in 0..2) {
             Row(
                 Modifier.weight(1f).fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(GAP_DP.dp),
+                horizontalArrangement = Arrangement.spacedBy(gapX),
             ) {
                 for (col in 0..2) {
                     val d = (row * 3 + col + 1).toString()
@@ -342,7 +341,7 @@ fun GridKeyContent(d: String, controller: NineKeyController) {
 /** 功能列：退格 / 重输 / 0（可选声韵提示）。 */
 @Composable
 fun FuncCol(controller: NineKeyController, modifier: Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(GAP_DP.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(kbMetrics().gapY9.dp)) {
         RepeatKeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onPress = { controller.backspace() }) {
             BackspaceIcon()
         }
@@ -407,7 +406,8 @@ fun Bottom(
     onSymbols: () -> Unit,
     modifier: Modifier,
 ) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(GAP_DP.dp)) {
+    val gapX = kbMetrics().gapX9.dp
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(gapX)) {
         KeySurface(Modifier.weight(1.6f).fillMaxHeight(), KbColors.Gray, onClick = { controller.tap(); onSymbols() }) {
             Text("符", fontSize = 16.5.sp, color = KbColors.CandText)
         }
@@ -485,53 +485,16 @@ private fun darken(c: Color): Color = Color(
     c.alpha,
 )
 
-// ---- 图标（Canvas 近似 web SVG） ----
+// ---- 图标（百度 PNG drawable，见 docs/baidu-keyboard-layout.md §3.6）----
 
-/** 退格图标：五边形 + ×（web BACKSPACE_ICON viewBox -28 -16 52 32）。 */
+/** 退格图标（百度 db_sym_keyboard_delete：圆角左指五边形 + ×，灰蓝 #8898B0）。 */
 @Composable
 fun BackspaceIcon(modifier: Modifier = Modifier.size(20.dp)) {
-    Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        val stroke = 2.dp.toPx()
-        val path = Path().apply {
-            moveTo(w * 0.077f, h * 0.156f)
-            lineTo(w * 0.615f, h * 0.156f)
-            lineTo(w * 0.865f, h * 0.5f)
-            lineTo(w * 0.615f, h * 0.844f)
-            lineTo(w * 0.077f, h * 0.844f)
-            close()
-        }
-        drawPath(path, color = KbColors.CandText, style = Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        drawLine(KbColors.CandText, Offset(w * 0.385f, h * 0.344f), Offset(w * 0.615f, h * 0.656f), strokeWidth = stroke, cap = StrokeCap.Round)
-        drawLine(KbColors.CandText, Offset(w * 0.615f, h * 0.344f), Offset(w * 0.385f, h * 0.656f), strokeWidth = stroke, cap = StrokeCap.Round)
-    }
+    Image(painterResource(R.drawable.bd_delete), contentDescription = null, modifier = modifier)
 }
 
-/** 麦克风图标（web MIC_ICON viewBox -24 -28 48 60）：胶囊 + 杯弧 + 底座。 */
+/** 空格/语音图标（百度 ic_input_voice_t：深色麦克风 + 浅灰圆角括弧）。 */
 @Composable
 fun MicIcon(modifier: Modifier = Modifier.size(20.dp)) {
-    Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        val stroke = 2.dp.toPx()
-        val color = KbColors.CandText
-        // 胶囊（收音头）
-        drawRoundRect(
-            color, topLeft = Offset(w * 0.25f, h * 0.067f), size = Size(w * 0.5f, h * 0.5f),
-            cornerRadius = CornerRadius(w * 0.25f), style = Stroke(width = stroke),
-        )
-        // 杯弧（下半圆）
-        val r = w * 0.396f
-        val cx = w * 0.5f
-        val cy = h * 0.5f
-        drawArc(
-            color, startAngle = 0f, sweepAngle = 180f, useCenter = false,
-            topLeft = Offset(cx - r, cy - r), size = Size(r * 2f, r * 2f),
-            style = Stroke(width = stroke, cap = StrokeCap.Round),
-        )
-        // 底座
-        drawLine(color, Offset(cx, h * 0.783f), Offset(cx, h * 0.9f), strokeWidth = stroke, cap = StrokeCap.Round)
-        drawLine(color, Offset(w * 0.271f, h * 0.9f), Offset(w * 0.729f, h * 0.9f), strokeWidth = stroke, cap = StrokeCap.Round)
-    }
+    Image(painterResource(R.drawable.bd_voice), contentDescription = null, modifier = modifier)
 }

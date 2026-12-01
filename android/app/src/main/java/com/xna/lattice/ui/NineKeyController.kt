@@ -7,6 +7,7 @@ package com.xna.lattice.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.xna.lattice.ImeStatusBus
 import com.xna.lattice.core.Assoc
 import com.xna.lattice.core.Decoder
 import com.xna.lattice.core.El
@@ -51,7 +52,6 @@ class NineKeyController(
     private val assoc: Assoc,
     private val host: NineKeyHost,
     private val userStore: UserStore,
-    keyHintsInit: Boolean = false,
     private val scope: CoroutineScope? = null,
 ) {
     private val engine = createEngine(scheme, decoder)
@@ -62,12 +62,12 @@ class NineKeyController(
         private set
     var suggestions by mutableStateOf<List<String>>(emptyList())
         private set
-    var keyHints by mutableStateOf(keyHintsInit)
-        private set
+    /** 声韵提示开关：总线共享（MainActivity 设置 ↔ 键盘渲染；持久化见 ImeSettings）。 */
+    val keyHints get() = ImeStatusBus.keyHints.value
 
     // ---- AI 重排状态（暂缓期间字段/方法齐备，默认关；onxx 接入后可用） ----
-    var aiRerank by mutableStateOf(false)
-        private set
+    /** AI 重排开关：总线共享（MainActivity 设置 ↔ 键盘渲染；持久化见 ImeSettings）。 */
+    val aiRerank get() = ImeStatusBus.aiRerank.value
     /** 重排缓存：{ key: 候选集, order: 重排后的索引（null=已评分无重排）}。 */
     var rerank by mutableStateOf<RerankCache?>(null)
         private set
@@ -95,7 +95,8 @@ class NineKeyController(
     val hasPinyin: Boolean get() = es.elts.isNotEmpty()
     val buffer: String get() = bufferText(es)
 
-    fun toggleAiRerank() { aiRerank = !aiRerank; if (!aiRerank) rerank = null }
+    /** 关 AI 时清重排缓存（总线开关在 MainActivity 改，本方法由 Deps 观察调用）。 */
+    fun clearRerank() { rerank = null }
 
     /** 清用户词（app「清用户词」按钮触发）：清组合 + 词频归零持久化 + 清重排缓存。 */
     fun resetUserCounts() {
@@ -253,7 +254,6 @@ class NineKeyController(
         userStore.saveCounts(es.userCounts)
     }
 
-    fun toggleHints() { keyHints = !keyHints }
     fun closeSuggestions() { suggestions = emptyList() }
     fun expandCandidates(v: Boolean) { candExpanded = v }
 

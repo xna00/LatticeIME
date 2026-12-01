@@ -19,7 +19,7 @@ import { PinyinCol } from "./PinyinCol.js";
 /** 九键字母面板：数字 + 字母（可选声韵提示）。 */
 function Grid({ keyHints, scheme, onKey }: { keyHints: boolean; scheme: Scheme; onKey: (d: string) => void }) {
   return (
-    <div className="flex-1 min-w-0 grid grid-cols-3 grid-rows-3 gap-2">
+    <div className="flex-1 min-w-0 grid grid-cols-3 grid-rows-3 gap-x-[var(--gap-x)] gap-y-[var(--gap-y)]">
       {Array.from({ length: 9 }, (_, i) => String(i + 1)).map((d) => (
         <button key={d} type="button" className="border-none rounded-key bg-key text-text cursor-pointer min-w-0 min-h-0 touch-manipulation select-none hover:brightness-[0.99] active:brightness-[0.96] flex flex-col items-stretch overflow-hidden" onClick={() => onKey(d)}>
           <span className="pt-[7.5px] text-center text-[9.75px] text-sub">{d}</span>
@@ -61,7 +61,7 @@ function FuncCol({ keyHints, scheme, onKey, onBackspace, onClear }: {
 }) {
   const funcKeyBase = "border-none rounded-key cursor-pointer min-w-0 min-h-0 touch-manipulation select-none hover:brightness-[0.99] active:brightness-[0.96] flex-1 h-auto text-[16.125px] bg-gray text-candtext";
   return (
-    <div className="flex-[0_0_15%] min-w-0 flex flex-col gap-2">
+    <div className="flex-[0_0_15%] min-w-0 flex flex-col gap-y-[var(--gap-y)]">
       <button type="button" className={funcKeyBase + " flex items-center justify-center"} onClick={onBackspace} dangerouslySetInnerHTML={{ __html: BACKSPACE_ICON }} />
       <button type="button" className={funcKeyBase + " flex items-center justify-center"} onClick={onClear}>重输</button>
       <button type="button" className={funcKeyBase + (showHint("0", scheme, keyHints) ? " flex-col gap-px" : " flex items-center justify-center")} onClick={() => onKey("0")}>
@@ -84,7 +84,7 @@ function Bottom({ onNum, onToggleKb, onSpace, onConfirm, onSymbols }: {
   //   同屏多个 bg- 时后定义的赢，靠「基底 bg-gray + 覆盖 bg-blue」不可靠——确认键曾因此失效）。
   const bkBase = "border-none rounded-key text-candtext cursor-pointer text-[16.5px] flex items-center justify-center p-0 touch-manipulation select-none hover:brightness-[0.99]";
   return (
-    <div className="flex gap-2 shrink-0 h-keyh">
+    <div className="flex gap-x-[var(--gap-x)] shrink-0 h-keyh">
       <button type="button" className={bkBase + " flex-[160_1_0] bg-gray"} onClick={onSymbols}>符</button>
       <button type="button" className={bkBase + " flex-[160_1_0] bg-gray"} onClick={onNum}>123</button>
       <button type="button" className={bkBase + " flex-[349_1_0] bg-key"} onClick={onSpace} dangerouslySetInnerHTML={{ __html: MIC_ICON }} />

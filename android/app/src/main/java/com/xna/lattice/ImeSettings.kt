@@ -7,6 +7,9 @@ import android.content.Context
 object ImeSettings {
     const val PREFS_NAME = "lattice"
     private const val KEY_SHOW_IME_SWITCH = "showImeSwitch"
+    private const val KEY_NAV_HEIGHT_DP = "navHeightDp"
+    private const val KEY_KEY_HINTS = "keyHints"
+    private const val KEY_AI_RERANK = "aiRerank"
 
     private var loaded = false
 
@@ -15,6 +18,12 @@ object ImeSettings {
         if (loaded) return
         ImeStatusBus.showImeSwitch.value =
             prefs(context).getBoolean(KEY_SHOW_IME_SWITCH, false)
+        ImeStatusBus.navHeightDp.value =
+            prefs(context).getFloat(KEY_NAV_HEIGHT_DP, 0f)
+        ImeStatusBus.keyHints.value =
+            prefs(context).getBoolean(KEY_KEY_HINTS, false)
+        ImeStatusBus.aiRerank.value =
+            prefs(context).getBoolean(KEY_AI_RERANK, false)
         loaded = true
     }
 
@@ -22,6 +31,24 @@ object ImeSettings {
     fun setShowImeSwitch(context: Context, v: Boolean) {
         ImeStatusBus.showImeSwitch.value = v
         prefs(context).edit().putBoolean(KEY_SHOW_IME_SWITCH, v).apply()
+    }
+
+    /** 改 nav 高度覆盖（dp）：同步总线（键盘即时重组）+ 落盘。0 = 跟随系统。 */
+    fun setNavHeightDp(context: Context, v: Float) {
+        ImeStatusBus.navHeightDp.value = v
+        prefs(context).edit().putFloat(KEY_NAV_HEIGHT_DP, v).apply()
+    }
+
+    /** 改声韵提示开关：同步总线（键盘即时重组）+ 落盘。 */
+    fun setKeyHints(context: Context, v: Boolean) {
+        ImeStatusBus.keyHints.value = v
+        prefs(context).edit().putBoolean(KEY_KEY_HINTS, v).apply()
+    }
+
+    /** 改 AI 重排开关：同步总线（键盘即时重组）+ 落盘。 */
+    fun setAiRerank(context: Context, v: Boolean) {
+        ImeStatusBus.aiRerank.value = v
+        prefs(context).edit().putBoolean(KEY_AI_RERANK, v).apply()
     }
 
     private fun prefs(context: Context) =

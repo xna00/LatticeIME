@@ -22,9 +22,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.OutlinedTextField
@@ -32,6 +34,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -68,7 +72,9 @@ fun AppScreen() {
         if (m != null) updateMeta = m
     }
     MaterialTheme(darkColorScheme()) {
-        Column(
+        // 强制内容色白（本屏为纯黑背景；避免个别 Text 取到默认黑色 LocalContentColor）。
+        CompositionLocalProvider(LocalContentColor provides Color.White) {
+            Column(
             Modifier.fillMaxSize().background(Color.Black).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -100,7 +106,52 @@ fun AppScreen() {
                     onCheckedChange = { ImeSettings.setShowImeSwitch(context, it) },
                 )
             }
+            // 键盘底部 nav 空白高度（调试）：留空 = 跟随系统；填 dp 覆盖，键盘即时重组并持久化。
+            val navHeight by ImeStatusBus.navHeightDp
+            var navText by remember { mutableStateOf(fmtDp(navHeight)) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = navText,
+                    onValueChange = { s ->
+                        // 只收数字与小数点（过滤粘贴/输入法带出的其它字符）。
+                        val t = s.filter { it.isDigit() || it == '.' }
+                        navText = t
+                        // 非法输入（如两个小数点）不落盘，保留上次有效值。
+                        val v = t.toFloatOrNull()
+                        if (t.isBlank() || v != null) ImeSettings.setNavHeightDp(context, v ?: 0f)
+                    },
+                    label = { Text("底部 nav 高度 (dp)") },
+                    placeholder = { Text("空 = 系统值") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = {
+                    navText = ""
+                    ImeSettings.setNavHeightDp(context, 0f)
+                }) { Text("自动") }
+            }
             Text("启用后，在任意输入框长按选择「晶格输入法」。\n下方输入框可测试九键双拼。", fontSize = 14.sp)
+            // 九键键面「声韵提示」开关（原键盘空态工具条；持久化，键盘即时生效）。
+            val keyHints by ImeStatusBus.keyHints
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("声韵提示", fontSize = 14.sp)
+                Spacer(Modifier.width(8.dp))
+                Switch(
+                    checked = keyHints,
+                    onCheckedChange = { ImeSettings.setKeyHints(context, it) },
+                )
+            }
+            // AI 候选重排开关（模型就绪后生效；持久化）。
+            val aiRerank by ImeStatusBus.aiRerank
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("AI 重排", fontSize = 14.sp)
+                Spacer(Modifier.width(8.dp))
+                Switch(
+                    checked = aiRerank,
+                    onCheckedChange = { ImeSettings.setAiRerank(context, it) },
+                )
+            }
             // 状态栏：IME 引擎状态（web 顶栏 status 线；IME 九键经 ImeStatusBus 发布，空则隐藏）。
             if (ImeStatusBus.text.value.isNotEmpty()) {
                 Text(
@@ -127,8 +178,9 @@ fun AppScreen() {
                 }
             }
         }
-        // 发现新版本：提示下载安装（release-only 才可能触发，debug 永远为 null）。
-        updateMeta?.let { meta ->
+    }
+    // 发现新版本：提示下载安装（release-only 才可能触发，debug 永远为 null）。
+    updateMeta?.let { meta ->
             AlertDialog(
                 onDismissRequest = { updateMeta = null },
                 title = { Text("发现新版本") },
@@ -162,6 +214,13 @@ fun AppScreen() {
             )
         }
     }
+}
+
+/** dp 值显示：0/负 = 空串（跟随系统）；整数不带小数点，否则保留一位。 */
+private fun fmtDp(v: Float): String = when {
+    v <= 0f -> ""
+    v == v.toInt().toFloat() -> v.toInt().toString()
+    else -> String.format(java.util.Locale.US, "%.1f", v)
 }
 
 /** 当前已装版本名（读不到时返回空串）。 */

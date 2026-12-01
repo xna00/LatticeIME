@@ -3,7 +3,7 @@
 package com.xna.lattice.ui
 
 import android.content.Context
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -26,13 +26,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.xna.lattice.R
 import com.xna.lattice.core.Assoc
 import com.xna.lattice.core.Decoder
 import com.xna.lattice.core.Lexicon
@@ -121,6 +120,10 @@ fun LatticeImeRoot(
         LaunchedEffect(ImeStatusBus.resetUser.value) {
             if (ImeStatusBus.resetUser.value > 0) controller.resetUserCounts()
         }
+        // AI 开关已移至 MainActivity（总线）：关 → 清重排缓存（同旧 toggleAiRerank 语义）。
+        LaunchedEffect(controller.aiRerank) {
+            if (!controller.aiRerank) controller.clearRerank()
+        }
         // 当前面板 + num/symbols 覆盖面板的来源（供「返回」回去）。
         var panel by remember { mutableStateOf(KbPanel.Nine) }
         var panelFrom by remember { mutableStateOf(KbPanel.Nine) }
@@ -175,7 +178,7 @@ fun LatticeImeRoot(
                 // 底部 nav 空白盒（高度 = 导航栏）：原由各面板 padding 占位，改为统一空白盒，
                 //   空白区左下角放「切换输入法」图标（开关控制）。
                 Box(
-                    Modifier.fillMaxWidth().height(navBarBottomDp()).padding(horizontal = GAP_DP.dp),
+                    Modifier.fillMaxWidth().height(navBarBottomDp()).padding(horizontal = kbGapX()),
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     if (showImeSwitch) {
@@ -194,29 +197,8 @@ fun LatticeImeRoot(
     }
 }
 
-/** 地球图标（切换输入法）：外圆 + 经线椭圆 + 赤道/南北回归线。 */
+/** 地球图标（切换输入法）：百度 intl_keymap_select_icon_earth 实心经纬地球。 */
 @Composable
 private fun ImeSwitchIcon(modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val stroke = 1.5.dp.toPx()
-        val r = minOf(size.width, size.height) / 2f - stroke / 2f
-        val cx = size.width / 2f
-        val cy = size.height / 2f
-        // 外圆
-        drawCircle(KbColors.Sub, radius = r, center = Offset(cx, cy), style = Stroke(width = stroke))
-        // 经线：竖椭圆
-        drawOval(
-            KbColors.Sub,
-            topLeft = Offset(cx - r * 0.45f, cy - r),
-            size = Size(r * 0.9f, r * 2f),
-            style = Stroke(width = stroke),
-        )
-        // 赤道
-        drawLine(KbColors.Sub, Offset(cx - r, cy), Offset(cx + r, cy), strokeWidth = stroke)
-        // 南北回归线（半宽）
-        val dy = r * 0.5f
-        val dx = r * 0.866f
-        drawLine(KbColors.Sub, Offset(cx - dx, cy - dy), Offset(cx + dx, cy - dy), strokeWidth = stroke)
-        drawLine(KbColors.Sub, Offset(cx - dx, cy + dy), Offset(cx + dx, cy + dy), strokeWidth = stroke)
-    }
+    Image(painterResource(R.drawable.bd_globe), contentDescription = null, modifier = modifier)
 }

@@ -40,8 +40,8 @@ export function CandArea({ es, rerankedOrder, candExpanded, scheme, onCommit, se
       <PinyinBar es={es} scheme={scheme} rerankedOrder={rerankedOrder} />
       {cands.length > 0 ? (
         candExpanded ? (
-          <div className="flex-1 min-h-0 flex gap-2 p-1">
-            <div className="flex-[0_0_15%] min-w-0 flex flex-col gap-2">
+          <div className="flex-1 min-h-0 flex gap-x-[var(--gap-x)] p-1">
+            <div className="flex-[0_0_15%] min-w-0 flex flex-col gap-y-[var(--gap-y)]">
               <PinyinCol className="flex-1 min-h-0 bg-gray rounded-key flex flex-col justify-start p-1 min-w-0" es={es} scheme={scheme} onPick={onPick} onPin={onPin} onSymbol={onSymbol} />
               <button onClick={() => setCandExpand(false)} className="border-none rounded-key bg-gray text-candtext cursor-pointer text-[14.625px] flex items-center justify-center p-1 shrink-0 touch-manipulation select-none">返回</button>
             </div>
