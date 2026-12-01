@@ -324,6 +324,15 @@ LRU 上限 24，空回退默认常用 12 项）+ 中文/英文/数学/序号 +�
 长条目 Ellipsis、整条上屏、不过滤字形——组合串含生僻字符会误杀）。mars 实测：6 类渲染、表情点击上屏
 （如 `(●—●)`）、最近 LRU 置顶且杀 IME 进程后仍在（prefs `recent=["(●—●)"]`）。web 端未同步（const.ts 仍枚举）。
 
+**emoji 面板**（本轮）：独立 `KbPanel.Emoji`，入口 = 工具条第 3 图标笑脸（`bd_toolbar_emoji` 已有、接
+`onEmoji`；仅九键/QWERTY 接入，数字面板不接）。左列 9 类（最近 + 常用/笑脸/手势/动物/食物/活动/物品/
+符号），右列 8 列白底圆角卡片（无细线）、格高 44dp、整格可点、emoji 22sp。数据 `data/emoji.rules.json`
+（分类 = Unicode 范围表 + 顶层 exclude 肤色修饰/ZWJ/变体选择符/区域指示/旗帜 + 常用 priority 前插）；
+`Symbols.kt` `buildEmojiCats()` 遍历生成，**不做字形过滤**（彩色 emoji 在 NotoColorEmoji，`Paint.hasGlyph`
+恒 false，Compose `Text` 渲染系统自动 fallback；minSdk 29 内置）。「最近」独立 key `emoji_recent`（LRU 24，
+空回退常用）。mars 实测：笑脸图标进面板、8 类 + 最近渲染、`😀` 点击上屏、`emoji_recent=["😀"]` 持久化、
+动物分类切换正常。web 端未同步。
+
 ## 6. 相关文件（晶格侧）
 
 - `android/app/src/main/java/com/xna/lattice/ui/Const.kt`：分数系数 `INPUT_H_FRAC`/`CAND_H_FRAC`/`GAP_Y_FRAC`/

@@ -75,6 +75,8 @@ fun NineKeyKeyboard(
     onNum: () -> Unit = {},
     onToggleKb: () -> Unit = {},
     onSymbols: () -> Unit = {},
+    /** 打开 emoji 面板（工具条笑脸图标）。 */
+    onEmoji: () -> Unit = {},
     /** 收起键盘（工具条最右图标；由 IME 服务实现 requestHideSelf）。 */
     onHideKb: () -> Unit = {},
 ) {
@@ -93,7 +95,7 @@ fun NineKeyKeyboard(
             } else {
                 Modifier.fillMaxWidth().height(m.candH.dp)
             }
-            CandArea(controller, candModifier, onHideKb)
+            CandArea(controller, candModifier, onHideKb, onEmoji)
             if (!controller.candExpanded) {
                 // 键区：3 网格行 + 底行，行间用 gapY9（百度数字键纵隙）；键区整体 weight 撑满 = 26 键键区高。
                 Column(
@@ -119,7 +121,7 @@ fun NineKeyKeyboard(
 // ---- 候选区（拼音串 + 候选行/面板；空态 → 联想行/工具条） ----
 
 @Composable
-fun CandArea(controller: NineKeyController, modifier: Modifier, onHideKb: () -> Unit = {}) {
+fun CandArea(controller: NineKeyController, modifier: Modifier, onHideKb: () -> Unit = {}, onEmoji: () -> Unit = {}) {
     val gapX9 = kbMetrics().gapX9.dp
     if (controller.hasPinyin) {
         // 拼音串已移到悬浮气泡（键盘根 Box），候选行/面板独占候选栏，不占流。
@@ -136,7 +138,7 @@ fun CandArea(controller: NineKeyController, modifier: Modifier, onHideKb: () -> 
     } else if (controller.suggestions.isNotEmpty()) {
         Box(modifier.padding(horizontal = gapX9)) { AssocRow(controller) }
     } else {
-        Box(modifier) { ToolButtons(onHideKb) } // 工具条全宽（自定内边距，不受键区间隙影响）
+        Box(modifier) { ToolButtons(onHideKb, onEmoji) } // 工具条全宽（自定内边距，不受键区间隙影响）
     }
 }
 
@@ -297,10 +299,10 @@ fun AssocRow(controller: NineKeyController) {
     }
 }
 
-/** 空态工具条：百度九键功能条复刻（图标集；功能暂缓，仅最右收起键生效）。
+/** 空态工具条：百度九键功能条复刻（图标集；emoji 图标接 onEmoji，其余功能暂缓，仅最右收起键生效）。
  *  声韵/AI 开关已移至 MainActivity（ImeSettings 总线，见 ImeStatusBus.keyHints/aiRerank）。 */
 @Composable
-fun ToolButtons(onHideKb: () -> Unit = {}) {
+fun ToolButtons(onHideKb: () -> Unit = {}, onEmoji: () -> Unit = {}) {
     Row(
         Modifier.fillMaxSize().padding(horizontal = 25.2.dp), // 根容器不再加键区间隙，工具条自定内边距使首图标对齐百度 x≈96px
         verticalAlignment = Alignment.CenterVertically,
@@ -308,7 +310,15 @@ fun ToolButtons(onHideKb: () -> Unit = {}) {
     ) {
         ToolIcon(R.drawable.bd_toolbar_menu)
         ToolIcon(R.drawable.bd_toolbar_keyboard)
-        ToolIcon(R.drawable.bd_toolbar_emoji)
+        // emoji 入口（百度工具条第 3 图标笑脸；28dp 触控盒）。
+        Box(
+            Modifier.size(28.dp)
+                .clickable { onEmoji() }
+                .semantics { contentDescription = "表情" },
+            contentAlignment = Alignment.Center,
+        ) {
+            ToolIcon(R.drawable.bd_toolbar_emoji)
+        }
         ToolIcon(R.drawable.bd_toolbar_cursor)
         ToolIcon(R.drawable.bd_toolbar_voice)
         ToolIcon(R.drawable.bd_toolbar_read)

@@ -158,6 +158,7 @@ fun LatticeImeRoot(
                     onNum = { controller.clearAll(); panelFrom = KbPanel.Nine; panel = KbPanel.Num },
                     onToggleKb = { controller.clearAll(); panel = KbPanel.Qwerty },
                     onSymbols = { controller.clearAll(); panelFrom = KbPanel.Nine; panel = KbPanel.Symbols },
+                    onEmoji = { controller.clearAll(); panelFrom = KbPanel.Nine; panel = KbPanel.Emoji },
                     onHideKb = onHideKb,
                 )
                 KbPanel.Qwerty -> QwertyKeyboard(
@@ -165,6 +166,7 @@ fun LatticeImeRoot(
                     onNum = { panelFrom = KbPanel.Qwerty; panel = KbPanel.Num },
                     onToggleKb = { panel = KbPanel.Nine },
                     onSymbols = { panelFrom = KbPanel.Qwerty; panel = KbPanel.Symbols },
+                    onEmoji = { panelFrom = KbPanel.Qwerty; panel = KbPanel.Emoji },
                     onHideKb = onHideKb,
                 )
                 KbPanel.Num -> NumKeyboard(
@@ -174,6 +176,7 @@ fun LatticeImeRoot(
                     onHideKb = onHideKb,
                 )
                 KbPanel.Symbols -> SymbolKeyboard(host, onClose = { panel = panelFrom })
+                KbPanel.Emoji -> EmojiKeyboard(host, onClose = { panel = panelFrom })
                 }
                 // 底部 nav 空白盒（高度 = 导航栏）：原由各面板 padding 占位，改为统一空白盒，
                 //   空白区左下角放「切换输入法」图标（开关控制）。

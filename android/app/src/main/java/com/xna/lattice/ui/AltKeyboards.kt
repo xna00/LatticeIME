@@ -51,8 +51,8 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-/** 键盘面板类型（web Keyboard：9keys/qwerty/num/symbols）。 */
-enum class KbPanel { Nine, Qwerty, Num, Symbols }
+/** 键盘面板类型（web Keyboard：9keys/qwerty/num/symbols/emoji）。 */
+enum class KbPanel { Nine, Qwerty, Num, Symbols, Emoji }
 
 /** QWERTY 行2 缩进 = 横隙 × 此系数：使行2 键宽 = 行1 键宽 → s 落在 w/e 中线（标准阶梯错位）。
  *  推导 indent=(W-GX)/20=3.5503·GX（W=屏宽、GX=横隙）；随宽度缩放保持 s=(w+e)/2。 */
@@ -99,6 +99,7 @@ fun QwertyKeyboard(
     onNum: () -> Unit,
     onToggleKb: () -> Unit,
     onSymbols: () -> Unit,
+    onEmoji: () -> Unit = {},
     onHideKb: () -> Unit = {},
 ) {
     val m = kbMetrics()
@@ -285,7 +286,7 @@ fun SymbolKeyboard(host: NineKeyHost, onClose: () -> Unit) {
             Modifier.fillMaxWidth().weight(1f).padding(start = gapX, end = gapX, top = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(gapX),
         ) {
-            // 左列：分类选择器（灰底圆角卡 + 等分项可滚；6 类均分 1/6 视高）。
+            // 左列：分类选择器（灰底圆角卡 + 1/4 视高项、超出可滚；对齐百度）。
             Column(Modifier.weight(0.15f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(m.gapY.dp)) {
                 LazyColumn(
                     Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(KEY_RADIUS_DP.dp)).background(KbColors.Gray).padding(4.dp),
@@ -293,7 +294,7 @@ fun SymbolKeyboard(host: NineKeyHost, onClose: () -> Unit) {
                     itemsIndexed(cats) { i, c ->
                         val sel = i == category
                         Box(
-                            Modifier.fillParentMaxHeight(1f / cats.size).fillMaxWidth().clickable { host.vibrate(); category = i },
+                            Modifier.fillParentMaxHeight(0.25f).fillMaxWidth().clickable { host.vibrate(); category = i },
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(c.label, fontSize = fixedSp(14.625f),
@@ -302,7 +303,7 @@ fun SymbolKeyboard(host: NineKeyHost, onClose: () -> Unit) {
                         }
                     }
                 }
-                KeySurface(Modifier.fillMaxWidth().height((m.keyH * 0.85f).dp), KbColors.Gray, onClick = { host.vibrate(); onClose() }) {
+                KeySurface(Modifier.fillMaxWidth().height((m.keyH * 0.95f).dp), KbColors.Gray, onClick = { host.vibrate(); onClose() }) {
                     Text("返回", fontSize = fixedSp(15f), color = KbColors.CandText)
                 }
             }
@@ -371,4 +372,98 @@ private fun loadRecentSymbols(context: android.content.Context): List<String> =
 private fun saveRecentSymbols(context: android.content.Context, list: List<String>) {
     context.getSharedPreferences(RECENT_PREF, 0).edit()
         .putString(RECENT_KEY, Json.encodeToString<List<String>>(list)).apply()
+}
+
+// ---- emoji 面板 ----
+
+/** emoji 面板：左分类 tab（8 类等分）+ 右 8 列网格（白底圆角无细线、整格可点）。「最近」置首并持久化。 */
+@Composable
+fun EmojiKeyboard(host: NineKeyHost, onClose: () -> Unit) {
+    val context = LocalContext.current
+    var category by remember { mutableStateOf(0) }
+    var recent by remember { mutableStateOf(loadEmojiRecent(context)) }
+    val baseCats = rememberEmojiCats()
+    val cats = remember(recent, baseCats) {
+        listOf(SymbolCat("最近", 8, emojiRecentDefault(recent, baseCats))) + baseCats
+    }
+    val cat = cats.getOrNull(category)
+    val m = kbMetrics()
+    val gapX = m.gapX.dp
+    fun tap(item: SymItem) {
+        host.vibrate()
+        host.commitText(item.text)
+        val next = (listOf(item.text) + recent.filter { it != item.text }).take(24)
+        if (next != recent) { recent = next; saveEmojiRecent(context, next) }
+    }
+    PanelShell {
+        Row(
+            Modifier.fillMaxWidth().weight(1f).padding(start = gapX, end = gapX, top = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(gapX),
+        ) {
+            Column(Modifier.weight(0.15f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(m.gapY.dp)) {
+                LazyColumn(
+                    Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(KEY_RADIUS_DP.dp)).background(KbColors.Gray).padding(4.dp),
+                ) {
+                    itemsIndexed(cats) { i, c ->
+                        val sel = i == category
+                        Box(
+                            Modifier.fillParentMaxHeight(0.25f).fillMaxWidth().clickable { host.vibrate(); category = i },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(c.label, fontSize = fixedSp(14.625f),
+                                color = if (sel) KbColors.Blue else KbColors.CandText,
+                                fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal)
+                        }
+                    }
+                }
+                KeySurface(Modifier.fillMaxWidth().height((m.keyH * 0.95f).dp), KbColors.Gray, onClick = { host.vibrate(); onClose() }) {
+                    Text("返回", fontSize = fixedSp(15f), color = KbColors.CandText)
+                }
+            }
+            // 右列：8 列 emoji 网格（白底圆角卡片、无细线、整格可点、长组合省略）。
+            Column(
+                Modifier.weight(0.85f).fillMaxHeight().verticalScroll(rememberScrollState())
+                    .padding(start = 4.dp, end = 4.dp, bottom = 4.dp),
+            ) {
+                val cardShape = RoundedCornerShape(11.dp)
+                val cols = cat?.cols ?: 8
+                val rows = (cat?.items ?: emptyList()).chunked(cols)
+                Column(Modifier.fillMaxWidth().clip(cardShape).background(Color.White)) {
+                    rows.forEach { rowItems ->
+                        Row(Modifier.fillMaxWidth().height(44.dp)) {
+                            repeat(cols) { ci ->
+                                val item = rowItems.getOrNull(ci)
+                                Box(
+                                    Modifier.weight(1f).fillMaxHeight().background(Color.White)
+                                        .then(if (item != null) Modifier.clickable { tap(item) } else Modifier),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (item != null) {
+                                        Text(item.text, fontSize = fixedSp(22f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private const val EMOJI_RECENT_KEY = "emoji_recent"
+
+private fun emojiRecentDefault(recent: List<String>, baseCats: List<SymbolCat>): List<SymItem> =
+    if (recent.isEmpty()) (baseCats.firstOrNull()?.items ?: emptyList()) else recent.map { SymItem(it) }
+
+private fun loadEmojiRecent(context: android.content.Context): List<String> =
+    runCatching {
+        Json.decodeFromString<List<String>>(
+            context.getSharedPreferences(RECENT_PREF, 0).getString(EMOJI_RECENT_KEY, "[]") ?: "[]",
+        )
+    }.getOrElse { emptyList() }
+
+private fun saveEmojiRecent(context: android.content.Context, list: List<String>) {
+    context.getSharedPreferences(RECENT_PREF, 0).edit()
+        .putString(EMOJI_RECENT_KEY, Json.encodeToString<List<String>>(list)).apply()
 }

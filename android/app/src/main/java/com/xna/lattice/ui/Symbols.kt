@@ -112,3 +112,47 @@ fun loadSymbolCats(context: Context): List<SymbolCat> {
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     return buildSymbolCats(json) { paint.hasGlyph(it) }
 }
+
+// ---- emoji 面板：范围表生成（无字形过滤——彩色 emoji 在 NotoColorEmoji，Compose Text 渲染自动 fallback） ----
+
+/**
+ * 构建 emoji 分类：遍历范围表 + 顶层排除表（肤色/ZWJ/变体/区域指示）+ 常用 priority 前插。
+ * 不做字形过滤：hasGlyph 用默认字体对彩色 emoji 恒 false，过滤会全空；系统渲染时 fallback 到 emoji 字体。
+ */
+fun buildEmojiCats(rulesJson: String): List<SymbolCat> {
+    val root = Json.parseToJsonElement(rulesJson).jsonObject
+    val exclude = (root["exclude"]?.jsonArray?.map { intOf(it.jsonPrimitive.content) } ?: emptyList()).toSet()
+    return root.getValue("categories").jsonArray.map { c ->
+        val o = c.jsonObject
+        val label = o.getValue("label").jsonPrimitive.content
+        val ranges = o["ranges"]?.jsonArray?.map { r ->
+            val ro = r.jsonObject
+            intOf(ro.getValue("from").jsonPrimitive.content) to intOf(ro.getValue("to").jsonPrimitive.content)
+        } ?: emptyList()
+        val priority = o["priority"]?.jsonArray?.map { it.jsonPrimitive.content } ?: emptyList()
+
+        val items = ArrayList<SymItem>()
+        val seen = HashSet<String>()
+        priority.forEach { if (seen.add(it)) items.add(SymItem(it)) }
+        for ((from, to) in ranges) {
+            for (cp in from..to) {
+                if (cp in exclude) continue
+                val ch = String(Character.toChars(cp))
+                if (seen.add(ch)) items.add(SymItem(ch))
+            }
+        }
+        SymbolCat(label, 8, items)
+    }
+}
+
+/** 运行时读取 emoji 规则并生成分类（Compose 内一次缓存）。 */
+@Composable
+fun rememberEmojiCats(): List<SymbolCat> {
+    val context = LocalContext.current
+    return remember { loadEmojiCats(context) }
+}
+
+fun loadEmojiCats(context: Context): List<SymbolCat> {
+    val json = context.assets.open("emoji.rules.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
+    return buildEmojiCats(json)
+}
