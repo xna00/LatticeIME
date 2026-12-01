@@ -307,6 +307,11 @@ AnnotatedString 多字号 span 同一基线——Row 底对齐对不同字号盒
 共享 1px 细灰线（`#E4E4E4`）+ 整格可点 + 长词 `Ellipsis`，格高 48dp；拼音列/返回不变。mars 实测格边缘
 点击正确上屏。
 
+**面板方格圆角**（本轮）：百度符号面板为**整张网格卡片圆角、内部细线直角**。mars 实测左上圆弧
+(282,2105)→(252,2135)，水平/竖直位移均 30px → `r≈30px≈11dp`（density 2.75）。晶格符号网格与展开面板
+网格均改为 `clip(RoundedCornerShape(11.dp)).border(lineW, line, cardShape)`——`clip` 使格底/滚动内容不溢出
+圆角，`border` 走同 shape 使描边随圆角。mars 实拍两面板圆角与百度一致（均落 11dp 阈值误差内）。
+
 ## 6. 相关文件（晶格侧）
 
 - `android/app/src/main/java/com/xna/lattice/ui/Const.kt`：分数系数 `INPUT_H_FRAC`/`CAND_H_FRAC`/`GAP_Y_FRAC`/

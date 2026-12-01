@@ -236,7 +236,9 @@ fun ExpandedPanel(controller: NineKeyController, modifier: Modifier) {
             val shown = displayCands(controller.es, controller.rerankedOrder)
             val line = Color(0xFFE4E4E4)
             val lineW = with(LocalDensity.current) { 1.toDp() } // 1 物理像素细线
-            Column(Modifier.fillMaxWidth().border(lineW, line)) {
+            // 网格卡片圆角对齐百度符号面板（实测 r≈30px≈11dp）：clip 使格底不溢出 + 圆角描边。
+            val cardShape = RoundedCornerShape(11.dp)
+            Column(Modifier.fillMaxWidth().clip(cardShape).border(lineW, line, cardShape)) {
                 shown.chunked(4).forEachIndexed { ri, rowCands ->
                     if (ri > 0) Box(Modifier.fillMaxWidth().height(lineW).background(line))
                     Row(Modifier.fillMaxWidth().height(48.dp)) {
