@@ -5,10 +5,12 @@ package com.xna.lattice
 import android.content.Context
 import android.media.AudioManager
 import android.view.HapticFeedbackConstants
+import android.view.KeyEvent
 import android.view.View
 import android.inputmethodservice.InputMethodService
 import com.xna.lattice.ui.BUBBLE_ZONE_DP
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.Lifecycle
@@ -132,6 +134,26 @@ class LatticeImeService : InputMethodService(), NineKeyHost,
 
     override fun commitText(text: String) {
         currentInputConnection?.commitText(text, 1)
+    }
+
+    /** 成对插入：先提交整对，再回退光标（优先 setSelection；失败 fallback DPAD_LEFT×n）。 */
+    override fun commitText(text: String, cursorBack: Int) {
+        val ic = currentInputConnection ?: return
+        if (cursorBack <= 0) {
+            ic.commitText(text, 1)
+            return
+        }
+        ic.commitText(text, 1)
+        val ext = ic.getExtractedText(ExtractedTextRequest(), 0)
+        if (ext != null && ext.selectionStart >= cursorBack) {
+            val pos = ext.selectionStart - cursorBack
+            ic.setSelection(pos, pos)
+        } else {
+            repeat(cursorBack) {
+                ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_LEFT))
+                ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_LEFT))
+            }
+        }
     }
 
     override fun backspaceChar() {

@@ -312,6 +312,13 @@ AnnotatedString 多字号 span 同一基线——Row 底对齐对不同字号盒
 网格均改为 `clip(RoundedCornerShape(11.dp)).border(lineW, line, cardShape)`——`clip` 使格底/滚动内容不溢出
 圆角，`border` 走同 shape 使描边随圆角。mars 实拍两面板圆角与百度一致（均落 11dp 阈值误差内）。
 
+**符号面板运行时生成**（本轮）：符号数据改为运行时从 `data/symbols.rules.json` 生成，不再在代码里枚举。
+规则声明 Unicode 范围 + General_Category 属性（`props`）+ exclude/include + 成对表（`pairs`）+ 精选排序
+（`priority`）；`Symbols.kt` `buildSymbolCats()` 用 `Character.getType` 判类别、`Paint.hasGlyph` 滤字体缺字。
+`SymbolKeyboard` 列数/条目跟随 `cols`/`SymItem`（`cursorBack>0` 为成对键）。mars 实测：中文 20 / 英文 29 /
+数学 119 / 序号 94 项，无豆腐块，分类滚动正常；成对键（`《》`/`()` 等）点击插入整对且**光标居中**——
+IME `commitText(text, cursorBack)` 先提交整对，再 `setSelection` 回退（失败 fallback `DPAD_LEFT`×n）。
+
 ## 6. 相关文件（晶格侧）
 
 - `android/app/src/main/java/com/xna/lattice/ui/Const.kt`：分数系数 `INPUT_H_FRAC`/`CAND_H_FRAC`/`GAP_Y_FRAC`/

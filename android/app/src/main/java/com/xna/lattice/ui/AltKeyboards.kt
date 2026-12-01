@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -256,8 +257,9 @@ fun NumKeyboard(
 /** 独立符号面板（左多分类按钮可滚 + 返回 / 右列符号网格滚动）。分类为面板自身状态（每次打开回首类）。 */
 @Composable
 fun SymbolKeyboard(host: NineKeyHost, onClose: () -> Unit) {
+    val cats = rememberSymbolCats()
     var category by remember { mutableStateOf(0) }
-    val cat = SYMBOL_CATEGORIES.getOrNull(category)
+    val cat = cats.getOrNull(category)
     val m = kbMetrics()
     val gapX = m.gapX.dp
     PanelShell {
@@ -271,7 +273,7 @@ fun SymbolKeyboard(host: NineKeyHost, onClose: () -> Unit) {
                 LazyColumn(
                     Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(KEY_RADIUS_DP.dp)).background(KbColors.Gray).padding(4.dp),
                 ) {
-                    itemsIndexed(SYMBOL_CATEGORIES) { i, c ->
+                    itemsIndexed(cats) { i, c ->
                         val sel = i == category
                         Box(
                             Modifier.fillParentMaxHeight(0.25f).fillMaxWidth().clickable { host.vibrate(); category = i },
@@ -298,22 +300,24 @@ fun SymbolKeyboard(host: NineKeyHost, onClose: () -> Unit) {
                 val lineW = with(LocalDensity.current) { 1.toDp() } // 1 物理像素细线
                 // 网格卡片圆角对齐百度（实测 r≈30px≈11dp）：clip 使格底不溢出 + 圆角描边。
                 val cardShape = RoundedCornerShape(11.dp)
-                val rows = (cat?.symbols ?: emptyList()).chunked(4)
+                val cols = cat?.cols ?: 4
+                val rows = (cat?.items ?: emptyList()).chunked(cols)
                 Column(Modifier.fillMaxWidth().clip(cardShape).border(lineW, line, cardShape)) {
-                    rows.forEachIndexed { ri, rowChars ->
+                    rows.forEachIndexed { ri, rowItems ->
                         if (ri > 0) Box(Modifier.fillMaxWidth().height(lineW).background(line))
                         Row(Modifier.fillMaxWidth().height(cellH)) {
-                            repeat(4) { ci ->
+                            repeat(cols) { ci ->
                                 if (ci > 0) Box(Modifier.width(lineW).fillMaxHeight().background(line))
                                 // 整格可点（clickable 挂格子 Box，非仅字形）；空格不挂 clickable。
-                                val ch = rowChars.getOrNull(ci)
+                                val item = rowItems.getOrNull(ci)
                                 Box(
                                     Modifier.weight(1f).fillMaxHeight().background(Color.White)
-                                        .then(if (ch != null) Modifier.clickable { host.vibrate(); host.commitText(ch) } else Modifier),
+                                        .then(if (item != null) Modifier.clickable { host.vibrate(); host.commitText(item.text, item.cursorBack) } else Modifier),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    if (ch != null) {
-                                        Text(ch, fontSize = fixedSp(21f), color = KbColors.CandText)
+                                    if (item != null) {
+                                        Text(item.text, fontSize = fixedSp(21f), color = KbColors.CandText,
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
                             }

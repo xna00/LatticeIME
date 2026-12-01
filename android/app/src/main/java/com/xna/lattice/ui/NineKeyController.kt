@@ -34,6 +34,10 @@ import kotlinx.coroutines.withContext
 /** IME 宿主：上屏/退格/振动 + 上文读取（LatticeImeService 实现；测试用 fake）。 */
 interface NineKeyHost {
     fun commitText(text: String)
+    /** 成对插入：插入 text 后光标回退 cursorBack（如「《》」插完光标在中间）；默认实现忽略回退。 */
+    fun commitText(text: String, cursorBack: Int) {
+        commitText(text)
+    }
     fun backspaceChar()
     fun vibrate()
     /** 已上屏上文（光标前文本；AI 重排上下文 + 门控③ 空上文不重排）。 */
