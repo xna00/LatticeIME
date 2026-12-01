@@ -176,21 +176,25 @@ fun CollapsedCand(controller: NineKeyController, modifier: Modifier) {
         Row(
             Modifier.weight(1f).fillMaxHeight().horizontalScroll(rememberScrollState())
                 .padding(horizontal = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // 重排生效时按 rerankedOrder 渲染（显示序）；点击映射回真实候选索引。
             // 字号/字重对齐百度（cand1.cnd STYLE160/210：FONT_SIZE=57→21.4sp；首候选无字重=400、其余 300）。
+            // 词间距 10dp 并入各词触控盒（end padding 等价 spacedBy），整行高可点；视觉不变。
             val shown = displayCands(controller.es, controller.rerankedOrder)
             shown.forEachIndexed { i, c ->
                 val realIdx = controller.rerankedOrder?.get(i) ?: i
-                Text(
-                    c.text,
-                    fontSize = fixedSp(21.4f),
-                    color = if (i == 0) KbColors.CandBlue else KbColors.CandText,
-                    fontWeight = if (i == 0) FontWeight.Normal else FontWeight.Light,
-                    modifier = Modifier.clickable { controller.commitAt(realIdx) },
-                )
+                Box(
+                    Modifier.fillMaxHeight().clickable { controller.commitAt(realIdx) }.padding(end = 10.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Text(
+                        c.text,
+                        fontSize = fixedSp(21.4f),
+                        color = if (i == 0) KbColors.CandBlue else KbColors.CandText,
+                        fontWeight = if (i == 0) FontWeight.Normal else FontWeight.Light,
+                    )
+                }
             }
         }
         Box(
@@ -229,18 +233,18 @@ fun ExpandedPanel(controller: NineKeyController, modifier: Modifier) {
         }
         FlowRow(
             Modifier.weight(0.85f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
+            // 词间距/内边距并入各词触控盒：start4+end14（=原 pad4+spacedBy10）、top2+bottom6（=原 pad2+spacedBy4），
+            // 换行/行高周期等价（项宽 文字+18、行周期 文字+8），视觉不变，触控区扩大。
             val shown = displayCands(controller.es, controller.rerankedOrder)
             shown.forEachIndexed { i, c ->
                 val realIdx = controller.rerankedOrder?.get(i) ?: i
-                Text(
-                    c.text,
-                    fontSize = fixedSp(16.5f),
-                    color = KbColors.CandText,
-                    modifier = Modifier.clickable { controller.commitAt(realIdx) }.padding(horizontal = 4.dp, vertical = 2.dp),
-                )
+                Box(
+                    Modifier.clickable { controller.commitAt(realIdx) }
+                        .padding(start = 4.dp, end = 14.dp, top = 2.dp, bottom = 6.dp),
+                ) {
+                    Text(c.text, fontSize = fixedSp(16.5f), color = KbColors.CandText)
+                }
             }
         }
     }
@@ -256,14 +260,25 @@ fun AssocRow(controller: NineKeyController) {
         Text("联", fontSize = fixedSp(11.25f), color = Color(0xFF9E9EA6), modifier = Modifier.padding(horizontal = 2.dp))
         Row(
             Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // 词间距 8dp 并入各词触控盒（end padding 等价 spacedBy），整行高可点；视觉不变。
             controller.suggestions.forEach { w ->
-                Text(w, fontSize = fixedSp(16.5f), color = KbColors.CandText, modifier = Modifier.clickable { controller.commitAssoc(w) })
+                Box(
+                    Modifier.fillMaxHeight().clickable { controller.commitAssoc(w) }.padding(end = 8.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Text(w, fontSize = fixedSp(16.5f), color = KbColors.CandText)
+                }
             }
         }
-        Text("×", fontSize = fixedSp(18f), color = Color(0xFF9E9EA6), modifier = Modifier.clickable { controller.tap(); controller.closeSuggestions() })
+        // × 触控盒：满行高 + 横向 8dp（视觉位置不变）。
+        Box(
+            Modifier.fillMaxHeight().clickable { controller.tap(); controller.closeSuggestions() }.padding(horizontal = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("×", fontSize = fixedSp(18f), color = Color(0xFF9E9EA6))
+        }
     }
 }
 

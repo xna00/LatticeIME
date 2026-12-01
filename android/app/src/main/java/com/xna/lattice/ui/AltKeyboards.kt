@@ -297,17 +297,15 @@ fun SymbolKeyboard(host: NineKeyHost, onClose: () -> Unit) {
                         Row(Modifier.fillMaxWidth().height(cellH)) {
                             repeat(4) { ci ->
                                 if (ci > 0) Box(Modifier.width(lineW).fillMaxHeight().background(line))
+                                // 整格可点（clickable 挂格子 Box，非仅字形）；空格不挂 clickable。
+                                val ch = rowChars.getOrNull(ci)
                                 Box(
-                                    Modifier.weight(1f).fillMaxHeight().background(Color.White),
+                                    Modifier.weight(1f).fillMaxHeight().background(Color.White)
+                                        .then(if (ch != null) Modifier.clickable { host.vibrate(); host.commitText(ch) } else Modifier),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    rowChars.getOrNull(ci)?.let { ch ->
-                                        Text(
-                                            ch,
-                                            fontSize = fixedSp(21f),
-                                            color = KbColors.CandText,
-                                            modifier = Modifier.clickable { host.vibrate(); host.commitText(ch) },
-                                        )
+                                    if (ch != null) {
+                                        Text(ch, fontSize = fixedSp(21f), color = KbColors.CandText)
                                     }
                                 }
                             }
