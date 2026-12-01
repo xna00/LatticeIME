@@ -261,7 +261,11 @@ fun SymbolKeyboard(host: NineKeyHost, onClose: () -> Unit) {
     val m = kbMetrics()
     val gapX = m.gapX.dp
     PanelShell {
-        Row(Modifier.fillMaxWidth().weight(1f).padding(horizontal = gapX), horizontalArrangement = Arrangement.spacedBy(gapX)) {
+        // 顶部 4dp 留白（与展开面板 Row(padding(4)) 一致）：分类卡/网格不贴面板顶。
+        Row(
+            Modifier.fillMaxWidth().weight(1f).padding(start = gapX, end = gapX, top = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(gapX),
+        ) {
             // 左列：分类选择器（对齐候选展开面板的拼音区：灰底圆角卡 + 1/4 高文本项、可滚）+ 返回。
             Column(Modifier.weight(0.15f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(m.gapY.dp)) {
                 LazyColumn(
@@ -284,8 +288,10 @@ fun SymbolKeyboard(host: NineKeyHost, onClose: () -> Unit) {
                 }
             }
             // 右列：符号网格 4 列白底格 + 共享 1px 细灰分隔线（对齐百度：一条共享细线，非每格 0.5dp 边框叠加）。
+            // 顶部留白已由 Row 提供，此处不再 pad top（否则与左列顶部错开 4dp）。
             Column(
-                Modifier.weight(0.85f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(4.dp),
+                Modifier.weight(0.85f).fillMaxHeight().verticalScroll(rememberScrollState())
+                    .padding(start = 4.dp, end = 4.dp, bottom = 4.dp),
             ) {
                 val cellH = m.keyH.dp
                 val line = Color(0xFFE4E4E4)
