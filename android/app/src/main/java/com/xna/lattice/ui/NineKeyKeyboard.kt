@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
@@ -437,8 +438,16 @@ fun Bottom(
         KeySurface(Modifier.weight(1.6f).fillMaxHeight(), KbColors.Gray, onClick = { controller.tap(); onToggleKb() }) {
             Text("中/英", fontSize = 16.5.sp, color = KbColors.CandText)
         }
+        // 右下键随态切换（百度）：无输入=回车箭头、有拼音=确认；confirmPinyin 已处理两态。
         KeySurface(Modifier.weight(1.61f).fillMaxHeight(), KbColors.Blue, onClick = { controller.confirmPinyin() }) {
-            Text("确认", fontSize = 16.5.sp, color = Color.White, fontWeight = FontWeight.SemiBold)
+            if (controller.hasPinyin) {
+                Text("确认", fontSize = 16.5.sp, color = Color.White, fontWeight = FontWeight.SemiBold)
+            } else {
+                Image(
+                    painterResource(R.drawable.bd_enter), contentDescription = null,
+                    modifier = Modifier.size(22.dp), colorFilter = ColorFilter.tint(Color.White),
+                )
+            }
         }
     }
 }

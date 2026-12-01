@@ -12,7 +12,7 @@ import { getReranker, getRerankerState, rerankerPromise, score } from "../rerank
 import { bumpCounts, count, loadCounts, persistCounts } from "../user.js";
 import { useDeps } from "../deps.js";
 import { candKey, pinyinRaw, slotCount, statusText, vibrate } from "./helpers.js";
-import { BACKSPACE_ICON, GRID_LABELS, MIC_ICON, CAND_BAR_H, type RerankerState } from "./const.js";
+import { BACKSPACE_ICON, ENTER_ICON, GRID_LABELS, MIC_ICON, CAND_BAR_H, type RerankerState } from "./const.js";
 import { CandArea, AssocRow } from "./CandArea.js";
 import { PinyinCol } from "./PinyinCol.js";
 
@@ -73,12 +73,13 @@ function FuncCol({ keyHints, scheme, onKey, onBackspace, onClear }: {
 }
 
 /** 九键底行：符 | 123 | 空格(麦) | 中/英 | 确认(蓝)。 */
-function Bottom({ onNum, onToggleKb, onSpace, onConfirm, onSymbols }: {
+function Bottom({ onNum, onToggleKb, onSpace, onConfirm, onSymbols, hasPinyin }: {
   onNum: () => void;
   onToggleKb: () => void;
   onSpace: () => void;
   onConfirm: () => void;
   onSymbols: () => void;
+  hasPinyin: boolean;
 }) {
   // 底行键：背景色唯一（bg-gray/bg-key/bg-blue 各键显式给一个；Tailwind v4 类按字母序排，
   //   同屏多个 bg- 时后定义的赢，靠「基底 bg-gray + 覆盖 bg-blue」不可靠——确认键曾因此失效）。
@@ -89,7 +90,9 @@ function Bottom({ onNum, onToggleKb, onSpace, onConfirm, onSymbols }: {
       <button type="button" className={bkBase + " flex-[160_1_0] bg-gray"} onClick={onNum}>123</button>
       <button type="button" className={bkBase + " flex-[349_1_0] bg-key"} onClick={onSpace} dangerouslySetInnerHTML={{ __html: MIC_ICON }} />
       <button type="button" className={bkBase + " flex-[160_1_0] bg-gray"} onClick={onToggleKb}>中/英</button>
-      <button type="button" className={bkBase + " flex-[161_1_0] bg-blue text-white font-semibold hover:brightness-[1.02]"} onClick={onConfirm}>确认</button>
+      {/* 右下键随态切换（百度）：无输入=回车箭头、有拼音=确认。 */}
+      <button type="button" className={bkBase + " flex-[161_1_0] bg-blue text-white font-semibold hover:brightness-[1.02]"} onClick={onConfirm}
+        dangerouslySetInnerHTML={hasPinyin ? undefined : { __html: ENTER_ICON }}>{hasPinyin ? "确认" : null}</button>
     </div>
   );
 }
@@ -326,7 +329,7 @@ export function NineKeys({ toolButtons, editor, keyHints, aiRerank,
           <Grid keyHints={keyHints} scheme={scheme} onKey={onKey9} />
           <FuncCol keyHints={keyHints} scheme={scheme} onKey={onKey9} onBackspace={backspace} onClear={clearAll} />
         </div>
-        <Bottom onNum={onNum} onToggleKb={onToggleKb} onSpace={space} onConfirm={confirmPinyin} onSymbols={onSymbols} />
+        <Bottom onNum={onNum} onToggleKb={onToggleKb} onSpace={space} onConfirm={confirmPinyin} onSymbols={onSymbols} hasPinyin={hasPinyin > 0} />
       </>}
     </>
   );

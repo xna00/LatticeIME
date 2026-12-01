@@ -270,6 +270,13 @@ mars 逐像素验证：背景/灰键/普通键/确认键/字母/数字全部与�
 箭头 bbox x1324–1356/w33 中心 x=1340（与百度重合）、核心色 #5C5C5C（百度 #5E5E5F）。
 web 同步：`CandRow` `text-[21.4px]`/`font-normal`+`font-light`、`CHEVRON_RIGHT` SVG、`--color-chevron:#5C5C5C`。
 
+**拼音串展开仍显示**（本轮）：`PinyinBubble` 原在 `candExpanded` 时隐藏；百度展开候选面板顶部仍显示拼音串
+（实拍 bd_c10 顶部「wo」），故移除该条件（仅 `hasPinyin` 时渲染）。web 侧本就始终显示。
+
+**右下确认键随态切换**（本轮）：百度九键右下键**无输入=回车箭头、有拼音=「确认」**（实拍 bd_c8 ↔ bd_c9）。
+晶格原恒为「确认」；改为 `hasPinyin ? 确认 : bd_enter 箭头`（`bd_enter.png` 即百度 `db_sym_keyboard_done`，
+Qwerty 已复用）。`confirmPinyin()` 已两态：有拼音提交、无拼音 `commit("\n")`。
+
 ## 6. 相关文件（晶格侧）
 
 - `android/app/src/main/java/com/xna/lattice/ui/Const.kt`：分数系数 `INPUT_H_FRAC`/`CAND_H_FRAC`/`GAP_Y_FRAC`/
