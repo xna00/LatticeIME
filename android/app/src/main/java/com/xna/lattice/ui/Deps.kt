@@ -173,6 +173,8 @@ fun LatticeImeRoot(
                     host, controller,
                     onSymbols = { panelFrom = KbPanel.Num; panel = KbPanel.Symbols },
                     onBack = { panel = panelFrom },
+                    // 从 123 进 emoji：不改 panelFrom（返回回来源 Nine/Qwerty，不回 123，用户要求）。
+                    onEmoji = { panel = KbPanel.Emoji },
                     onHideKb = onHideKb,
                 )
                 KbPanel.Symbols -> SymbolKeyboard(host, onClose = { panel = panelFrom })

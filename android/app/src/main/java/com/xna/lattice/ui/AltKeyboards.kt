@@ -114,7 +114,7 @@ fun QwertyKeyboard(
     }
     val cycleShift = { shift = when (shift) { ShiftMode.Off -> ShiftMode.Once; ShiftMode.Once -> ShiftMode.Lock; ShiftMode.Lock -> ShiftMode.Off } }
     PanelShell {
-        Box(Modifier.fillMaxWidth().height(m.candH.dp)) { ToolButtons(onHideKb) }
+        Box(Modifier.fillMaxWidth().height(m.candH.dp)) { ToolButtons(onHideKb, onEmoji) }
         Spacer(Modifier.height(m.candGap.dp))
         // 键区 3 行
         Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(m.gapY.dp)) {
@@ -209,12 +209,13 @@ fun NumKeyboard(
     controller: NineKeyController,
     onSymbols: () -> Unit,
     onBack: () -> Unit,
+    onEmoji: () -> Unit = {},
     onHideKb: () -> Unit = {},
 ) {
     val m = kbMetrics()
     val gapX = m.gapX.dp
     PanelShell {
-        Box(Modifier.fillMaxWidth().height(m.candH.dp)) { ToolButtons(onHideKb) }
+        Box(Modifier.fillMaxWidth().height(m.candH.dp)) { ToolButtons(onHideKb, onEmoji) }
         Spacer(Modifier.height(m.candGap.dp))
         Row(Modifier.fillMaxWidth().weight(1f).padding(horizontal = gapX), horizontalArrangement = Arrangement.spacedBy(gapX)) {
             // 数字网格 3x3
