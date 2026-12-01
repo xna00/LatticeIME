@@ -419,32 +419,33 @@ fun GridKey(d: String, controller: NineKeyController, modifier: Modifier) {
             },
         contentAlignment = Alignment.Center,
     ) {
-        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(d, fontSize = fixedSp(9.75f), color = KbColors.Sub, modifier = Modifier.padding(top = 6.dp))
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                GridKeyContent(d, controller)
+        val h = keyHint(controller.scheme, d)
+        if (controller.keyHints && h != null) {
+            // 声韵提示：声母上 / 数字中 / 韵母下。
+            val parts = h.split("|")
+            val ini = parts.getOrElse(0) { "" }
+            val fin = parts.getOrElse(1) { "" }
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                // 三连槽：声母(20dp) / 数字(weight) / 韵母(18dp)，槽高固定 → 各键数字中线对齐且声韵完整不被截断。
+                Box(Modifier.height(20.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    if (ini.isNotEmpty()) Text(ini, fontSize = fixedSp(11f), color = KbColors.CandBlue)
+                }
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Text(d, fontSize = fixedSp(18f), color = KbColors.Text)
+                }
+                Box(Modifier.height(18.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    if (fin.isNotEmpty()) Text(fin, fontSize = fixedSp(11f), color = KbColors.Text)
+                }
             }
-        }
-    }
-}
-
-/** 键面内容：声韵 hint（声母蓝/韵母灰）或字母标签（无 hint）。 */
-@Composable
-fun GridKeyContent(d: String, controller: NineKeyController) {
-    val h = keyHint(controller.scheme, d)
-    if (!controller.keyHints || h == null) {
-        val label = GRID_LABELS[d]
-        if (label != null) Text(label, fontSize = fixedSp(18f), color = KbColors.Text)
-    } else {
-        val parts = h.split("|")
-        val ini = parts.getOrElse(0) { "" }
-        val fin = parts.getOrElse(1) { "" }
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(1.dp),
-        ) {
-            if (ini.isNotEmpty()) Text(ini, fontSize = fixedSp(10.125f), color = KbColors.CandBlue)
-            if (fin.isNotEmpty()) Text(fin, fontSize = fixedSp(10.125f), color = KbColors.Sub)
+        } else {
+            // 无声韵提示：数字上 / 字母标签中。
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(d, fontSize = fixedSp(9.75f), color = KbColors.Sub, modifier = Modifier.padding(top = 6.dp))
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    val label = GRID_LABELS[d]
+                    if (label != null) Text(label, fontSize = fixedSp(18f), color = KbColors.Text)
+                }
+            }
         }
     }
 }
@@ -460,12 +461,26 @@ fun FuncCol(controller: NineKeyController, modifier: Modifier) {
             Text("重输", fontSize = fixedSp(16.125f), color = KbColors.CandText)
         }
         KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onClick = { controller.onKey("0") }) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("0", fontSize = fixedSp(16.125f), color = KbColors.CandText)
-                val h = keyHint(controller.scheme, "0")
-                if (controller.keyHints && h != null) {
-                    val parts = h.split("|")
-                    Text(parts.getOrElse(0) { "" } + parts.getOrElse(1) { "" }, fontSize = fixedSp(7.5f), color = KbColors.Sub)
+            val h = keyHint(controller.scheme, "0")
+            if (controller.keyHints && h != null) {
+                // 与网格键同款三连槽（声母上/数字中/韵母下）：数字居中不偏上；0 键窄，声韵用 7.5f。
+                val parts = h.split("|")
+                val ini = parts.getOrElse(0) { "" }
+                val fin = parts.getOrElse(1) { "" }
+                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.height(20.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        if (ini.isNotEmpty()) Text(ini, fontSize = fixedSp(7.5f), color = KbColors.CandBlue)
+                    }
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Text("0", fontSize = fixedSp(16.125f), color = KbColors.CandText)
+                    }
+                    Box(Modifier.height(18.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        if (fin.isNotEmpty()) Text(fin, fontSize = fixedSp(7.5f), color = KbColors.Text)
+                    }
+                }
+            } else {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("0", fontSize = fixedSp(16.125f), color = KbColors.CandText)
                 }
             }
         }
