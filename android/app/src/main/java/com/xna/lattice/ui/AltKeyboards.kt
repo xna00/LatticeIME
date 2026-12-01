@@ -9,7 +9,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -78,8 +77,8 @@ fun PanelShell(content: @Composable ColumnScope.() -> Unit) {
     val m = kbMetrics()
     Column(
         Modifier.fillMaxWidth().background(KbColors.Bg)
-            .height(m.totalH.dp)
-            .padding(PaddingValues(horizontal = m.gapX.dp, vertical = 0.dp)),
+            .height(m.totalH.dp),
+        // 横向 padding 已下放到各键区（根容器不 pad，避免共享全宽工具条受键区间隙影响而抖动）。
         // 间距由各面板显式 Spacer 控制：候选栏→键区用 candGap（百度贴键区），键区→底行用 gapY。
         content = content,
     )
@@ -117,7 +116,7 @@ fun QwertyKeyboard(
             QwertyRow(QWERTY_ROWS[1], QWERTY_SUP_ROW1, letter, pressKey, indent = true, gapX)
             // 行3：⇧ zxcvbnm ⌫。Shift/⌫ 加宽（weight SHIFT_WEIGHT ≈ 行2 缩进比），使 7 个字母与行2 等宽、
             // z/x/c… 中线对齐 s/d/f…（标准 QWERTY 阶梯错位，z 在 s 正下方）。
-            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gapX)) {
+            Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = gapX), horizontalArrangement = Arrangement.spacedBy(gapX)) {
                 ShiftKey(shift, { host.vibrate(); cycleShift() }, Modifier.weight(SHIFT_WEIGHT).fillMaxHeight())
                 QWERTY_ROWS[2].forEach { ch ->
                     QwertyKey(ch, null, letter(ch), { pressKey(letter(ch)) }, Modifier.weight(1f).fillMaxHeight())
@@ -129,7 +128,7 @@ fun QwertyKeyboard(
         }
         Spacer(Modifier.height(m.gapY.dp))
         // 底行：符 123 , 空格(麦) . 中/英 ⏎（蓝），按 reference/qwerty.svg
-        Row(Modifier.fillMaxWidth().height(m.keyH.dp), horizontalArrangement = Arrangement.spacedBy(gapX)) {
+        Row(Modifier.fillMaxWidth().height(m.keyH.dp).padding(horizontal = gapX), horizontalArrangement = Arrangement.spacedBy(gapX)) {
             KeySurface(Modifier.weight(146f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); onSymbols() }) { Text("符", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
             KeySurface(Modifier.weight(146f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); onNum() }) { Text("123", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
             KeySurface(Modifier.weight(93f).fillMaxHeight(), KbColors.Key, onClick = { pressKey(",") }) { Text(",", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
@@ -157,7 +156,8 @@ private fun ColumnScope.QwertyRow(
     Row(
         Modifier.weight(1f).fillMaxWidth()
             // 行2 缩进随横隙等比：使行2 键宽 = 行1 键宽 → s 落在 w/e 中线（标准 QWERTY 阶梯错位，s=(w+e)/2）。
-            .padding(horizontal = if (indent) gapX * ROW2_INDENT_GX else 0.dp),
+            // 基础横向 padding = gapX（原根 PanelShell 提供，现已下放本行）。
+            .padding(horizontal = gapX + (if (indent) gapX * ROW2_INDENT_GX else 0.dp)),
         horizontalArrangement = Arrangement.spacedBy(gapX),
     ) {
         chars.forEachIndexed { i, ch ->
@@ -210,7 +210,7 @@ fun NumKeyboard(
     PanelShell {
         Box(Modifier.fillMaxWidth().height(m.candH.dp)) { ToolButtons(onHideKb) }
         Spacer(Modifier.height(m.candGap.dp))
-        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(gapX)) {
+        Row(Modifier.fillMaxWidth().weight(1f).padding(horizontal = gapX), horizontalArrangement = Arrangement.spacedBy(gapX)) {
             // 数字网格 3x3
             Column(Modifier.weight(0.85f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(m.gapY.dp)) {
                 for (row in 0..2) {
@@ -239,7 +239,7 @@ fun NumKeyboard(
         }
         Spacer(Modifier.height(m.gapY.dp))
         // 底行：符 返回 0 空格 确认
-        Row(Modifier.fillMaxWidth().height(m.keyH.dp), horizontalArrangement = Arrangement.spacedBy(gapX)) {
+        Row(Modifier.fillMaxWidth().height(m.keyH.dp).padding(horizontal = gapX), horizontalArrangement = Arrangement.spacedBy(gapX)) {
             KeySurface(Modifier.weight(160f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); onSymbols() }) { Text("符", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
             KeySurface(Modifier.weight(160f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); onBack() }) { Text("返回", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
             KeySurface(Modifier.weight(349f).fillMaxHeight(), KbColors.Key, onClick = { host.vibrate(); host.commitText("0") }) { Text("0", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
@@ -261,7 +261,7 @@ fun SymbolKeyboard(host: NineKeyHost, onClose: () -> Unit) {
     val m = kbMetrics()
     val gapX = m.gapX.dp
     PanelShell {
-        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(gapX)) {
+        Row(Modifier.fillMaxWidth().weight(1f).padding(horizontal = gapX), horizontalArrangement = Arrangement.spacedBy(gapX)) {
             // 左列：分类选择器（对齐候选展开面板的拼音区：灰底圆角卡 + 1/4 高文本项、可滚）+ 返回。
             Column(Modifier.weight(0.15f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(m.gapY.dp)) {
                 LazyColumn(

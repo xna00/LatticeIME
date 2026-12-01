@@ -290,6 +290,13 @@ AnnotatedString 多字号 span 同一基线——Row 底对齐对不同字号盒
 大「中」h49/小「英」h18，对齐百度 48/17）。九键 `activeCn=true`、Qwerty `activeCn=false`；web 同步（`NineKeys.tsx`/
 `Qwerty.tsx` 双 span：`text-[14.7px]`/`text-[5.2px]`、`#666768`）。
 
+**横向 padding 下放键区**（本轮）：原晶格根容器统一 `padding(horizontal)`（九键 `gapX9`≈16.8px、Qwerty/Num/Symbol
+`PanelShell` 用 `gapX`≈20px），导致共享的**全宽空态工具条**随面板切换横移 3.2px（首图标 Nine x101 ↔ Qwerty x104，
+肉眼可见抖动）；百度两态工具条首图标恒 x≈96px。修复：根容器去横向 padding，各**键区行/底行自设**
+`padding(horizontal = gapX/gapX9)`（含 Qwerty 行2 缩进叠加、Num/Symbol 各行），候选行/联想行保留 `gapX9` 缩进；
+`ToolButtons` 改全宽、内边距 `22dp→25.2dp`（mars 实测两态首图标恒 x95，对齐百度 96）。web 端 `.kb-shell`
+`padding-inline` 本就两态共用，无此问题，未改。
+
 ## 6. 相关文件（晶格侧）
 
 - `android/app/src/main/java/com/xna/lattice/ui/Const.kt`：分数系数 `INPUT_H_FRAC`/`CAND_H_FRAC`/`GAP_Y_FRAC`/

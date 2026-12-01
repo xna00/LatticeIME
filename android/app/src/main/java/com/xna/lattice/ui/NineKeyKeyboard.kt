@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -84,9 +83,9 @@ fun NineKeyKeyboard(
     Box(Modifier.fillMaxWidth()) {
         Column(
             Modifier.fillMaxWidth().background(KbColors.Bg)
-                .height(m.totalH.dp)
-                .padding(PaddingValues(horizontal = gapX, vertical = 0.dp)),
+                .height(m.totalH.dp),
             // 候选栏→键区间距用 candGap（百度候选栏几乎贴键区 4px），键区上缘与 26 键对齐。
+            // 横向 padding 已下放到各键区（根容器不 pad，避免共享全宽工具条受键区间隙影响而抖动）。
             verticalArrangement = Arrangement.spacedBy(m.candGap.dp),
         ) {
             val candModifier = if (controller.candExpanded) {
@@ -102,7 +101,7 @@ fun NineKeyKeyboard(
                     verticalArrangement = Arrangement.spacedBy(m.gapY9.dp),
                 ) {
                     Row(
-                        Modifier.fillMaxWidth().weight(1f),
+                        Modifier.fillMaxWidth().weight(1f).padding(horizontal = gapX),
                         horizontalArrangement = Arrangement.spacedBy(gapX),
                     ) {
                         PinyinCol(controller, Modifier.weight(0.15f).fillMaxHeight())
@@ -110,7 +109,7 @@ fun NineKeyKeyboard(
                         FuncCol(controller, Modifier.weight(0.15f).fillMaxHeight())
                     }
                     // 底行与网格行同高（百度数字行高 rowH9，非 QWERTY 行高 keyH）。
-                    Bottom(controller, onNum, onToggleKb, onSymbols, Modifier.fillMaxWidth().height(m.rowH9.dp))
+                    Bottom(controller, onNum, onToggleKb, onSymbols, Modifier.fillMaxWidth().height(m.rowH9.dp).padding(horizontal = gapX))
                 }
             }
         }
@@ -121,9 +120,10 @@ fun NineKeyKeyboard(
 
 @Composable
 fun CandArea(controller: NineKeyController, modifier: Modifier, onHideKb: () -> Unit = {}) {
+    val gapX9 = kbMetrics().gapX9.dp
     if (controller.hasPinyin) {
         // 拼音串已移到悬浮气泡（键盘根 Box），候选行/面板独占候选栏，不占流。
-        Box(modifier) {
+        Box(modifier.padding(horizontal = gapX9)) {
             when {
                 controller.es.cands.isEmpty() -> Box(
                     Modifier.fillMaxSize().padding(horizontal = 4.dp),
@@ -134,9 +134,9 @@ fun CandArea(controller: NineKeyController, modifier: Modifier, onHideKb: () -> 
             }
         }
     } else if (controller.suggestions.isNotEmpty()) {
-        Box(modifier) { AssocRow(controller) }
+        Box(modifier.padding(horizontal = gapX9)) { AssocRow(controller) }
     } else {
-        Box(modifier) { ToolButtons(onHideKb) }
+        Box(modifier) { ToolButtons(onHideKb) } // 工具条全宽（自定内边距，不受键区间隙影响）
     }
 }
 
@@ -272,7 +272,7 @@ fun AssocRow(controller: NineKeyController) {
 @Composable
 fun ToolButtons(onHideKb: () -> Unit = {}) {
     Row(
-        Modifier.fillMaxSize().padding(horizontal = 22.dp),
+        Modifier.fillMaxSize().padding(horizontal = 25.2.dp), // 根容器不再加键区间隙，工具条自定内边距使首图标对齐百度 x≈96px
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
