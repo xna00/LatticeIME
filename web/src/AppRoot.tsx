@@ -1,7 +1,7 @@
 // AppRoot.tsx — React 全量 UI 根组件：状态 + 事件处理器 + 布局。
 //   状态 = 各 useState（editor / keyboard / UI 各字段），子组件只收自己用到的字段。
 //   es（EngineState）已下沉到 NineKeys（九键内部闭环：组合/候选/上屏/持久化/AI 重排/状态栏）。
-//   keyboard: "9keys" | "qwerty" | "num" | "symbols"（num/symbols 为覆盖键盘，keyboardFrom ref 记来源）。
+//   keyboard: "9keys" | "qwerty" | "num" | "symbols" | "emoji"（num/symbols/emoji 为覆盖键盘，keyboardFrom ref 记来源）。
 //   其他键盘（Qwerty/Num/Symbol）纯 editor 上屏，不碰 es。
 //   子组件按用途拆分到 ui/（顶栏/候选区/各键盘），常量与纯函数在 ui/const.ts、ui/helpers.ts。
 import { Component, Suspense, useCallback, useRef, useState, type ReactNode } from "react";
@@ -13,6 +13,7 @@ import { NineKeys } from "./ui/NineKeys.js";
 import { NumKeyboard } from "./ui/NumKeyboard.js";
 import { Qwerty } from "./ui/Qwerty.js";
 import { SymbolKeyboard } from "./ui/SymbolKeyboard.js";
+import { EmojiKeyboard } from "./ui/EmojiKeyboard.js";
 import { Toolbar } from "./ui/Toolbar.js";
 
 // depsPromise reject 时 use() 抛错 → 键盘区显示加载失败（替代 Boot 的 setErr 门控）。
@@ -52,15 +53,21 @@ export function AppRoot() {
   const onStatusChange = useCallback((s: string) => { statusRef.current = s; }, []);
 
   // ---- 键盘切换 ----
-  /** 进入覆盖键盘（num/symbols）：从九键/QWERTY 进入时记下来源，供「返回」回去。 */
-  const openOverlay = (kb: "num" | "symbols") => {
+  /** 进入覆盖键盘（num/symbols/emoji）：从九键/QWERTY 进入时记下来源，供「返回」回去。 */
+  const openOverlay = (kb: "num" | "symbols" | "emoji") => {
     if (keyboard === "9keys" || keyboard === "qwerty") keyboardFrom.current = keyboard;
     setKeyboard(kb);
   };
   /** 中/英切换：九键 ↔ QWERTY（es 随 NineKeys 卸载复位）。 */
   const toggleKeyboard = () => setKeyboard(keyboard === "qwerty" ? "9keys" : "qwerty");
 
+  // 九键/QWERTY 工具条含 emoji 入口；数字面板不接（对齐 android，用户要求）。
   const toolButtons = <ToolButtons keyHints={keyHints} aiRerank={aiRerank}
+    onHints={() => { setKeyHints(!keyHints); localStorage.setItem(KEY_HINTS_STORE, keyHints ? "0" : "1"); }}
+    onAi={() => { setAiRerank(!aiRerank); localStorage.setItem("lattice.aiRerank", aiRerank ? "0" : "1"); }}
+    onEmoji={() => openOverlay("emoji")}
+  />
+  const toolButtonsPlain = <ToolButtons keyHints={keyHints} aiRerank={aiRerank}
     onHints={() => { setKeyHints(!keyHints); localStorage.setItem(KEY_HINTS_STORE, keyHints ? "0" : "1"); }}
     onAi={() => { setAiRerank(!aiRerank); localStorage.setItem("lattice.aiRerank", aiRerank ? "0" : "1"); }}
   />
@@ -80,6 +87,8 @@ export function AppRoot() {
       <div className="kb-shell">
         {keyboard === "symbols" ? (
           <SymbolKeyboard onSymbol={commitText} onClose={() => setKeyboard(keyboardFrom.current)} />
+        ) : keyboard === "emoji" ? (
+          <EmojiKeyboard onSymbol={commitText} onClose={() => setKeyboard(keyboardFrom.current)} />
         ) : keyboard === "qwerty" ? (
           <Qwerty
             candArea={toolButtons}
@@ -88,7 +97,7 @@ export function AppRoot() {
           />
         ) : keyboard === "num" ? (
           <NumKeyboard
-            candArea={toolButtons} onKey={commitText} onBackspace={backspaceChar} onSpace={() => commitText(" ")}
+            candArea={toolButtonsPlain} onKey={commitText} onBackspace={backspaceChar} onSpace={() => commitText(" ")}
             onConfirm={() => commitText("\n")} onSymbols={() => openOverlay("symbols")}
             onBack={() => setKeyboard(keyboardFrom.current)}
           />

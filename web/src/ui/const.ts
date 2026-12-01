@@ -4,25 +4,7 @@ export const GRID_LABELS: Readonly<Record<string, string>> = {
   "1": "分词", "2": "ABC", "3": "DEF", "4": "GHI", "5": "JKL",
   "6": "MNO", "7": "PQRS", "8": "TUV", "9": "WXYZ",
 };
-/** 符号键盘分类（左列各分类一个按钮，label 为词；右列网格滚动当前类符号）。 */
-export const SYMBOL_CATEGORIES: readonly { label: string; symbols: readonly string[] }[] = [
-  {
-    label: "中文",
-    symbols: ["，", "。", "、", "？", "！", "：", "；", "·", "…", "—", "～", "《", "》", "「", "」", "『", "』", "【", "】", "（", "）"],
-  },
-  {
-    label: "英文",
-    symbols: [",", ".", "?", "!", ";", ":", "'", "\"", "(", ")", "[", "]", "{", "}", "<", ">", "/", "\\", "|", "-", "_", "=", "+", "*", "&", "%", "@", "#", "$", "~", "^", "`"],
-  },
-  {
-    label: "数学",
-    symbols: ["＋", "－", "×", "÷", "＝", "±", "＜", "＞", "≤", "≥", "％", "‰", "°", "√", "π", "∞", "∫", "∑", "≠", "≈", "≡", "∴", "∵"],
-  },
-  {
-    label: "序号",
-    symbols: ["①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩", "⑴", "⑵", "⑶", "⑷", "⑸", "⑹", "⑺", "⑻", "⑼", "⑽", "㈠", "㈡", "㈢", "㈣", "㈤", "㈥", "㈦", "㈧", "㈨", "㈩", "Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ", "Ⅵ", "Ⅶ", "Ⅷ", "Ⅸ", "Ⅹ"],
-  },
-];
+/** 符号分类数据已改为运行时生成（data/symbols.rules.json + symbolData.ts buildSymbolCats），不再枚举。 */
 /** 未输入拼音时，9 键拼音区（左列）显示的常用符号，点按直接上屏。 */
 export const COMMON_SYMBOLS: readonly string[] = ["，", "。", "、", "？", "！", "："];
 /** 候选区顶栏（ToolButtons：声韵/AI/图标排）高度 px；九键收起态容器高度 = 此值。 */
@@ -37,9 +19,11 @@ export const MIC_ICON = `<svg class="mic" viewBox="-24 -28 48 60" fill="none" st
 export const BACKSPACE_ICON = `<svg class="icon" viewBox="-28 -16 52 32" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M -24 -11 L 4 -11 L 17 0 L 4 11 L -24 11 Z"/><path d="M -8 -5 L 4 5 M 4 -5 L -8 5"/></svg>`;
 export const KB_ICON = `<svg class="icon" viewBox="-42 -28 84 56" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><rect x="-38" y="-24" width="76" height="48" rx="11"/><path d="M -24 -9 h 6 M -11 -9 h 6 M 2 -9 h 6 M 15 -9 h 6 M -24 2 h 6 M -11 2 h 6 M 2 2 h 6 M 15 2 h 6 M -17 13 h 34"/></svg>`;
 export const CLIP_ICON = `<svg class="icon" viewBox="-36 -30 72 58" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><rect x="-24" y="-15" width="48" height="40" rx="7"/><rect x="-31" y="-25" width="48" height="40" rx="7"/><path d="M -20 -10 h 26 M -20 0 h 18"/></svg>`;
+/** 笑脸（emoji 入口）：百度 bd_toolbar_emoji 的 SVG 复刻（圆脸 + 双眼 + 微笑弧线）。 */
+export const SMILE_ICON = `<svg class="icon" viewBox="-30 -30 60 60" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"><circle r="26"/><circle cx="-9" cy="-4" r="2.2" fill="currentColor" stroke="none"/><circle cx="9" cy="-4" r="2.2" fill="currentColor" stroke="none"/><path d="M -13 10 Q 0 21 13 10"/></svg>`;
 
 /** 当前键盘：九键中文 / 英文 QWERTY / 数字面板 / 符号键盘。 */
-export type Keyboard = "9keys" | "qwerty" | "num" | "symbols";
+export type Keyboard = "9keys" | "qwerty" | "num" | "symbols" | "emoji";
 export type RerankerState = "loading" | "ready" | "failed";
 export type ShiftMode = "off" | "once" | "lock";
 

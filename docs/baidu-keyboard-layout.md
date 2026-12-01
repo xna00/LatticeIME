@@ -322,7 +322,7 @@ IME `commitText(text, cursorBack)` 先提交整对，再 `setSelection` 回退�
 **符号面板分类扩充**（本轮，接上）：左列 6 类等分（1/6 视高可滚）——「最近」置首（SharedPreferences 持久化，
 LRU 上限 24，空回退默认常用 12 项）+ 中文/英文/数学/序号 +「表情」（颜文字 `kaomoji` 手写清单，2 列、
 长条目 Ellipsis、整条上屏、不过滤字形——组合串含生僻字符会误杀）。mars 实测：6 类渲染、表情点击上屏
-（如 `(●—●)`）、最近 LRU 置顶且杀 IME 进程后仍在（prefs `recent=["(●—●)"]`）。web 端未同步（const.ts 仍枚举）。
+（如 `(●—●)`）、最近 LRU 置顶且杀 IME 进程后仍在（prefs `recent=["(●—●)"]`）。
 
 **emoji 面板**（本轮）：独立 `KbPanel.Emoji`，入口 = 工具条第 3 图标笑脸（`bd_toolbar_emoji` 已有、接
 `onEmoji`；仅九键/QWERTY 接入，数字面板不接）。左列 9 类（最近 + 常用/笑脸/手势/动物/食物/活动/物品/
@@ -331,7 +331,16 @@ LRU 上限 24，空回退默认常用 12 项）+ 中文/英文/数学/序号 +�
 `Symbols.kt` `buildEmojiCats()` 遍历生成，**不做字形过滤**（彩色 emoji 在 NotoColorEmoji，`Paint.hasGlyph`
 恒 false，Compose `Text` 渲染系统自动 fallback；minSdk 29 内置）。「最近」独立 key `emoji_recent`（LRU 24，
 空回退常用）。mars 实测：笑脸图标进面板、8 类 + 最近渲染、`😀` 点击上屏、`emoji_recent=["😀"]` 持久化、
-动物分类切换正常。web 端未同步。
+动物分类切换正常。
+
+**web 同步符号/emoji 面板**（本轮）：`web/src/ui/symbolData.ts` 新增（`buildSymbolCats`/`buildEmojiCats` 与
+android `Symbols.kt` 同构；`\p{...}` 属性正则替代 `Character.getType`；web 不做字形过滤——浏览器字体齐全、
+tofu 极少；最近 localStorage LRU 24 + 快照）。`SymbolKeyboard.tsx` 重写为运行时生成 + 最近快照 + 表情 2 列 +
+圆角细线网格 + 左列 1/4 滚动；新增 `EmojiKeyboard.tsx`（9 分类、8 列彩色、最近快照）；`const.ts` 删
+`SYMBOL_CATEGORIES` 枚举、`Keyboard` 加 `"emoji"`、加 `SMILE_ICON`；`ToolButtons` 加 `onEmoji`（数字面板
+不接）；`AppRoot` 加 emoji 分支 + 工具条入口。无头 chrome 实测：九键工具条笑脸图标、符号面板（最近 12 项/
+成对整对/细线圆角）、emoji 8 列彩色、表情 2 列颜文字均正常；生成数量与 android 一致（中文 20/英文 29/
+数学 119/序号 94/表情 69）。web 端成对键仅上屏整对（编辑器无选区，无光标回退）。
 
 ## 6. 相关文件（晶格侧）
 

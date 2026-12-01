@@ -4,7 +4,7 @@
 import { enginePicks, engineRest, type Engine } from "../engine.js";
 import type { Scheme } from "../scheme.js";
 import { restDisplay } from "./helpers.js";
-import { CHEVRON_RIGHT, KB_ICON, CLIP_ICON, CAND_BAR_H } from "./const.js";
+import { CHEVRON_RIGHT, KB_ICON, CLIP_ICON, SMILE_ICON, CAND_BAR_H } from "./const.js";
 import { PinyinCol } from "./PinyinCol.js";
 
 export function PinyinBar({ es, scheme, rerankedOrder }: { es: Engine; scheme: Scheme; rerankedOrder: readonly number[] | null }) {
@@ -97,13 +97,21 @@ export function CandRow({ es, rerankedOrder, candExpanded, onCommit, onExpand }:
   );
 }
 
-export function ToolButtons({ keyHints, aiRerank, onHints, onAi }: { keyHints: boolean; aiRerank: boolean; onHints: () => void; onAi: () => void }) {
+export function ToolButtons({ keyHints, aiRerank, onHints, onAi, onEmoji }: {
+  keyHints: boolean;
+  aiRerank: boolean;
+  onHints: () => void;
+  onAi: () => void;
+  /** emoji 入口（笑脸）；undefined 不渲染（数字面板不接，对齐 android）。 */
+  onEmoji?: () => void;
+}) {
   const iconBase = "border-none bg-transparent text-[#5B5F66] cursor-pointer p-0.5 touch-manipulation select-none";
   return (
     <div className="min-w-0 flex items-center justify-between px-2.5" style={{ height: CAND_BAR_H }}>
       <button type="button" className={iconBase} dangerouslySetInnerHTML={{ __html: KB_ICON }} />
       <button type="button" className={iconBase + " text-[11.25px] text-[#9E9EA6] px-1.5 py-0.5" + (keyHints ? " text-blue font-semibold" : "")} aria-pressed={keyHints} onClick={onHints}>声韵</button>
       <button type="button" className={iconBase + " text-[11.25px] text-[#9E9EA6] px-1.5 py-0.5" + (aiRerank ? " text-blue font-semibold" : "")} aria-pressed={aiRerank} onClick={onAi}>AI</button>
+      {onEmoji && <button type="button" className={iconBase} aria-label="表情" title="表情" onClick={onEmoji} dangerouslySetInnerHTML={{ __html: SMILE_ICON }} />}
       <button type="button" className={iconBase} dangerouslySetInnerHTML={{ __html: CLIP_ICON }} />
     </div>
   );
