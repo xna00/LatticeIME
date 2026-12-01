@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -421,20 +422,23 @@ fun GridKey(d: String, controller: NineKeyController, modifier: Modifier) {
     ) {
         val h = keyHint(controller.scheme, d)
         if (controller.keyHints && h != null) {
-            // 声韵提示：声母上 / 数字中 / 韵母下。
+            // 声韵提示：声母上 / 数字中 / 韵母下。键分 3 等份 + 字号随键高缩放（声韵 0.22、数字 0.21，数字灰）
+            // → 小屏/高密度（keyH 小）也不截断，且数字较小、以声韵母为主。
             val parts = h.split("|")
             val ini = parts.getOrElse(0) { "" }
             val fin = parts.getOrElse(1) { "" }
-            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                // 三连槽：声母(20dp) / 数字(weight) / 韵母(18dp)，槽高固定 → 各键数字中线对齐且声韵完整不被截断。
-                Box(Modifier.height(20.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    if (ini.isNotEmpty()) Text(ini, fontSize = fixedSp(11f), color = KbColors.CandBlue)
-                }
-                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text(d, fontSize = fixedSp(18f), color = KbColors.Text)
-                }
-                Box(Modifier.height(18.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    if (fin.isNotEmpty()) Text(fin, fontSize = fixedSp(11f), color = KbColors.Text)
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val kh = maxHeight.value
+                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        if (ini.isNotEmpty()) Text(ini, fontSize = fixedSp(kh * 0.22f), color = KbColors.CandBlue)
+                    }
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Text(d, fontSize = fixedSp(kh * 0.21f), color = KbColors.Sub)
+                    }
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        if (fin.isNotEmpty()) Text(fin, fontSize = fixedSp(kh * 0.22f), color = KbColors.Text)
+                    }
                 }
             }
         } else {
@@ -463,19 +467,22 @@ fun FuncCol(controller: NineKeyController, modifier: Modifier) {
         KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onClick = { controller.onKey("0") }) {
             val h = keyHint(controller.scheme, "0")
             if (controller.keyHints && h != null) {
-                // 与网格键同款三连槽（声母上/数字中/韵母下）：数字居中不偏上；0 键窄，声韵用 7.5f。
+                // 与网格键同款：键分 3 等份 + 字号随键高缩放（数字 0.20 灰、声韵 0.17，窄键更小）→ 居中不偏上、小屏不截断。
                 val parts = h.split("|")
                 val ini = parts.getOrElse(0) { "" }
                 val fin = parts.getOrElse(1) { "" }
-                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.height(20.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        if (ini.isNotEmpty()) Text(ini, fontSize = fixedSp(7.5f), color = KbColors.CandBlue)
-                    }
-                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        Text("0", fontSize = fixedSp(16.125f), color = KbColors.CandText)
-                    }
-                    Box(Modifier.height(18.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        if (fin.isNotEmpty()) Text(fin, fontSize = fixedSp(7.5f), color = KbColors.Text)
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val kh = maxHeight.value
+                    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            if (ini.isNotEmpty()) Text(ini, fontSize = fixedSp(kh * 0.17f), color = KbColors.CandBlue)
+                        }
+                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            Text("0", fontSize = fixedSp(kh * 0.20f), color = KbColors.Sub)
+                        }
+                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            if (fin.isNotEmpty()) Text(fin, fontSize = fixedSp(kh * 0.17f), color = KbColors.Text)
+                        }
                     }
                 }
             } else {
