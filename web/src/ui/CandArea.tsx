@@ -127,8 +127,8 @@ export function AssocRow({ words, onPick, onClose }: {
     <div className="flex items-center gap-1 px-1 min-w-0 shrink-0" style={{ height: CAND_BAR_H }}>
       <span className="flex-none text-[11.25px] text-[#9E9EA6] px-0.5 select-none">联</span>
       <div className="cand-scroll">
-        {words.map((w) => (
-          <button key={w} type="button" className="flex-none px-1 text-[16.5px] text-candtext whitespace-nowrap text-center cursor-pointer touch-manipulation select-none rounded hover:bg-gray/60" onClick={() => onPick(w)}>{w}</button>
+        {words.map((w, i) => (
+          <button key={w} type="button" className={"flex-none px-0.5 text-[21.4px] whitespace-nowrap overflow-visible text-center cursor-pointer touch-manipulation select-none rounded hover:bg-gray/60" + (i === 0 ? " text-candblue font-normal" : " text-candtext font-light")} onClick={() => onPick(w)}>{w}</button>
         ))}
       </div>
       <button type="button" className="flex-none border-none bg-transparent text-[#9E9EA6] text-[18px] leading-none px-1.5 cursor-pointer touch-manipulation select-none" aria-label="收起联想" onClick={onClose}>×</button>

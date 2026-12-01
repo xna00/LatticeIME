@@ -278,13 +278,16 @@ fun AssocRow(controller: NineKeyController) {
             Modifier.weight(1f).horizontalScroll(rememberScrollState()),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // 无 gap：词对称内边距 4+4=8（等价原 spacedBy8），整行高可点；视觉不变。
-            controller.suggestions.forEach { w ->
+            // 与候选栏词样式对齐：字号 21.4f、首词 CandBlue+Normal 其余 CandText+Light、间距 5+5=10（无 gap）、
+            // 整行高可点；「联」前缀 + × 收起为联想行特有。
+            controller.suggestions.forEachIndexed { i, w ->
                 Box(
-                    Modifier.fillMaxHeight().clickable { controller.commitAssoc(w) }.padding(horizontal = 4.dp),
+                    Modifier.fillMaxHeight().clickable { controller.commitAssoc(w) }.padding(horizontal = 5.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(w, fontSize = fixedSp(16.5f), color = KbColors.CandText)
+                    Text(w, fontSize = fixedSp(21.4f),
+                        color = if (i == 0) KbColors.CandBlue else KbColors.CandText,
+                        fontWeight = if (i == 0) FontWeight.Normal else FontWeight.Light)
                 }
             }
         }
