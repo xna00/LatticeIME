@@ -3,6 +3,7 @@
 package com.xna.lattice
 
 import androidx.compose.runtime.mutableStateOf
+import com.xna.lattice.ui.EditorActions
 
 object ImeStatusBus {
     /** 当前状态栏文本（九键引擎状态；空 = 无输入/非九键/键盘收起）。 */
@@ -22,4 +23,7 @@ object ImeStatusBus {
 
     /** AI 候选重排开关（MainActivity 设置 ↔ 九键候选；持久化见 ImeSettings）。 */
     val aiRerank = mutableStateOf(false)
+
+    /** 当前输入框的编辑器动作（EditorInfo 动作码；NONE=回车换行）。回车键据此换文案与行为。 */
+    val imeAction = mutableStateOf(EditorActions.NONE)
 }

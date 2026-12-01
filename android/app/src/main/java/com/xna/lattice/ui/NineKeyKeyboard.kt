@@ -63,6 +63,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 
 import com.xna.lattice.R
+import com.xna.lattice.ImeStatusBus
 import com.xna.lattice.core.engineCurrentChunk
 import com.xna.lattice.core.engineCurrentInit
 import com.xna.lattice.core.enginePicks
@@ -568,15 +569,20 @@ fun Bottom(
         KeySurface(Modifier.weight(1.6f).fillMaxHeight(), KbColors.Gray, onClick = { controller.tap(); openPanel(KbPanel.Qwerty) }) {
             LangToggleLabel(activeCn = true) // 九键=中文态：中 激活
         }
-        // 右下键随态切换（百度）：无输入=回车箭头、有拼音=确认；confirmPinyin 已处理两态。
+        // 右下键随态切换（百度）：有拼音=确认；无拼音=输入框动作（搜索/发送/前往…），无动作则回车箭头。
+        val imeAction by ImeStatusBus.imeAction
+        val actionLabel = if (controller.hasPinyin) null else editorActionLabel(imeAction)
         KeySurface(Modifier.weight(1.61f).fillMaxHeight(), KbColors.Blue, onClick = { controller.confirmPinyin() }) {
-            if (controller.hasPinyin) {
-                Text("确认", fontSize = fixedSp(16.5f), color = Color.White, fontWeight = FontWeight.SemiBold)
-            } else {
-                Image(
-                    painterResource(R.drawable.bd_enter), contentDescription = null,
-                    modifier = Modifier.size(22.dp), colorFilter = ColorFilter.tint(Color.White),
-                )
+            when {
+                controller.hasPinyin ->
+                    Text("确认", fontSize = fixedSp(16.5f), color = Color.White, fontWeight = FontWeight.SemiBold)
+                actionLabel != null ->
+                    Text(actionLabel, fontSize = fixedSp(16.5f), color = Color.White, fontWeight = FontWeight.SemiBold)
+                else ->
+                    Image(
+                        painterResource(R.drawable.bd_enter), contentDescription = null,
+                        modifier = Modifier.size(22.dp), colorFilter = ColorFilter.tint(Color.White),
+                    )
             }
         }
     }

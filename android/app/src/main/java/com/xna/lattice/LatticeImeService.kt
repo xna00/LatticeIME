@@ -11,6 +11,7 @@ import android.inputmethodservice.InputMethodService
 import com.xna.lattice.ui.BUBBLE_ZONE_DP
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
+import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.Lifecycle
@@ -22,10 +23,12 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import com.xna.lattice.core.UserCounts
+import com.xna.lattice.ui.EditorActions
 import com.xna.lattice.ui.LatticeImeRoot
 import com.xna.lattice.ui.NineKeyController
 import com.xna.lattice.ui.NineKeyHost
 import com.xna.lattice.ui.UserStore
+import com.xna.lattice.ui.editorAction
 
 class LatticeImeService : InputMethodService(), NineKeyHost,
     LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner {
@@ -111,16 +114,28 @@ class LatticeImeService : InputMethodService(), NineKeyHost,
         outInsets.touchableInsets = 1
     }
 
+    override fun onStartInput(info: EditorInfo?, restarting: Boolean) {
+        super.onStartInput(info, restarting)
+        updateImeAction(info)
+    }
+
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         lifecycleRegistry.currentState = Lifecycle.State.RESUMED
+        updateImeAction(info)
         // 新输入会话：清空上一会话残留的组合（partial pinyin 不跨字段）。
         controller?.clearAll()
+    }
+
+    /** 输入框动作（搜索/发送/前往…）发布到总线：回车键文案与行为随输入框切换。 */
+    private fun updateImeAction(info: EditorInfo?) {
+        ImeStatusBus.imeAction.value = editorAction(info?.imeOptions ?: 0, info?.inputType ?: 0)
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
         lifecycleRegistry.currentState = Lifecycle.State.CREATED
         ImeStatusBus.text.value = "" // 键盘收起：清 app 状态栏
+        ImeStatusBus.imeAction.value = EditorActions.NONE
         super.onFinishInputView(finishingInput)
     }
 
@@ -158,6 +173,21 @@ class LatticeImeService : InputMethodService(), NineKeyHost,
 
     override fun backspaceChar() {
         currentInputConnection?.deleteSurroundingText(1, 0)
+    }
+
+    /**
+     * 回车键动作：输入框声明了动作（搜索/发送/前往…）→ performEditorAction；
+     * 否则（含多行框 / NO_ENTER_ACTION）→ 发 KEYCODE_ENTER 键事件（比 commitText("\n") 更标准：
+     * 不往单行框塞非法换行，且兼容自己监听回车的 App）。点击时重读 currentInputEditorInfo，
+     * 防 App 中途改 imeOptions 后键面文案与实际行为不一致。
+     */
+    override fun performImeAction() {
+        val ic = currentInputConnection ?: return
+        val info = currentInputEditorInfo
+        val action = editorAction(info?.imeOptions ?: 0, info?.inputType ?: 0)
+        if (action != EditorActions.NONE && ic.performEditorAction(action)) return
+        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
+        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
     }
 
     override fun vibrate() {

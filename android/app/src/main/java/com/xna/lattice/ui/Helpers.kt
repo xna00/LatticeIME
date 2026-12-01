@@ -117,3 +117,47 @@ fun statusText(
         "  码=${codeCount(lex)} 词=${wordCount(lex)}" +
         (rerankerState?.let { " 重排=${if (it == RerankerStatus.Ready) "ready" else if (it == RerankerStatus.Loading) "loading" else "failed"}" } ?: "")
 }
+
+// ---- 编辑器动作（EditorInfo.imeOptions/inputType → 回车键形态） ----
+//   常量值对齐 android.view.inputmethod.EditorInfo / android.text.InputType；
+//   此处自持以保持 ui 层纯 Kotlin（单测无需 android 桩）。
+
+/** IME_ACTION_* 动作码。 */
+object EditorActions {
+    const val NONE = 0x1
+    const val GO = 0x2
+    const val SEARCH = 0x3
+    const val SEND = 0x4
+    const val NEXT = 0x5
+    const val DONE = 0x6
+    const val PREVIOUS = 0x7
+}
+
+private const val IME_MASK_ACTION = 0xff
+private const val IME_FLAG_NO_ENTER_ACTION = 0x40000000
+private const val TYPE_MASK_CLASS = 0xf
+private const val TYPE_CLASS_TEXT = 0x1
+private const val TYPE_TEXT_FLAG_MULTI_LINE = 0x20000
+
+/**
+ * imeOptions/inputType → 动作码：NO_ENTER_ACTION 或多行文本 → NONE（回车 = 换行）。
+ * 微信/企业微信聊天框即 DONE|NO_ENTER_ACTION 的多行框（实测 0x40000006），必须保持换行。
+ */
+fun editorAction(imeOptions: Int, inputType: Int): Int {
+    if ((imeOptions and IME_FLAG_NO_ENTER_ACTION) != 0) return EditorActions.NONE
+    val text = (inputType and TYPE_MASK_CLASS) == TYPE_CLASS_TEXT
+    if (text && (inputType and TYPE_TEXT_FLAG_MULTI_LINE) != 0) return EditorActions.NONE
+    val a = imeOptions and IME_MASK_ACTION
+    return if (a == 0) EditorActions.NONE else a
+}
+
+/** 动作码 → 回车键文案（null = 保持 ⏎ 图标）。 */
+fun editorActionLabel(action: Int): String? = when (action) {
+    EditorActions.SEARCH -> "搜索"
+    EditorActions.SEND -> "发送"
+    EditorActions.GO -> "前往"
+    EditorActions.DONE -> "完成"
+    EditorActions.NEXT -> "下一项"
+    EditorActions.PREVIOUS -> "上一项"
+    else -> null
+}

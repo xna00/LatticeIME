@@ -42,6 +42,10 @@ interface NineKeyHost {
     fun vibrate()
     /** 已上屏上文（光标前文本；AI 重排上下文 + 门控③ 空上文不重排）。 */
     fun contextText(): String
+    /** 回车键：触发输入框的编辑器动作（搜索/发送/前往…）；无动作时换行。默认实现仅换行。 */
+    fun performImeAction() {
+        commitText("\n")
+    }
 }
 
 /** 用户词频持久化（IME 层用 SharedPreferences；测试用 in-memory）。 */
@@ -214,7 +218,9 @@ class NineKeyController(
             clearAll()
             commit(py)
         } else {
-            commit("\n")
+            // 无组合 → 回车键：搜索/发送/前往…（随输入框），无动作时换行。
+            host.performImeAction()
+            suggestions = emptyList()
         }
     }
 

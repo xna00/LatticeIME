@@ -111,6 +111,8 @@ fun QwertyKeyboard(
 ) {
     val m = kbMetrics()
     val gapX = m.gapX.dp
+    val imeAction by ImeStatusBus.imeAction
+    val actionLabel = editorActionLabel(imeAction)
     var shift by remember { mutableStateOf(ShiftMode.Off) }
     val upper = shift != ShiftMode.Off
     val letter: (String) -> String = { if (upper) it.uppercase() else it }
@@ -150,9 +152,13 @@ fun QwertyKeyboard(
             KeySurface(Modifier.weight(265f).fillMaxHeight(), KbColors.Key, onClick = { pressKey(" ") }) { MicIcon() }
             KeySurface(Modifier.weight(93f).fillMaxHeight(), KbColors.Key, onClick = { pressKey(".") }) { Text(".", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
             KeySurface(Modifier.weight(108f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); setPanel(KbPanel.Nine) }) { LangToggleLabel(activeCn = false) } // Qwerty=英文态：英 激活
-            KeySurface(Modifier.weight(147f).fillMaxHeight(), KbColors.Blue, onClick = { host.vibrate(); host.commitText("\n") }) {
-                Image(painterResource(R.drawable.bd_enter), contentDescription = null,
-                    modifier = Modifier.size(22.dp), colorFilter = ColorFilter.tint(Color.White))
+            KeySurface(Modifier.weight(147f).fillMaxHeight(), KbColors.Blue, onClick = { host.vibrate(); host.performImeAction() }) {
+                if (actionLabel != null) {
+                    Text(actionLabel, fontSize = fixedSp(15f), color = Color.White, fontWeight = FontWeight.SemiBold)
+                } else {
+                    Image(painterResource(R.drawable.bd_enter), contentDescription = null,
+                        modifier = Modifier.size(22.dp), colorFilter = ColorFilter.tint(Color.White))
+                }
             }
         }
     }
@@ -269,6 +275,8 @@ fun NumKeyboard(
 ) {
     val m = kbMetrics()
     val gapX = m.gapX.dp
+    val imeAction by ImeStatusBus.imeAction
+    val actionLabel = editorActionLabel(imeAction)
     PanelShell {
         Box(Modifier.fillMaxWidth().height(m.candH.dp)) { ToolButtons(onHideKb, onEmoji = { setPanel(KbPanel.Emoji) }, onSettings = { setPanel(KbPanel.Settings) }) }
         Spacer(Modifier.height(m.candGap.dp))
@@ -306,8 +314,8 @@ fun NumKeyboard(
             KeySurface(Modifier.weight(160f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); onBack() }) { Text("返回", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
             KeySurface(Modifier.weight(349f).fillMaxHeight(), KbColors.Key, onClick = { host.vibrate(); host.commitText("0") }) { Text("0", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
             KeySurface(Modifier.weight(160f).fillMaxHeight(), KbColors.Key, onClick = { host.vibrate(); host.commitText(" ") }) { Text("空格", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
-            KeySurface(Modifier.weight(161f).fillMaxHeight(), KbColors.Blue, onClick = { host.vibrate(); host.commitText("\n") }) {
-                Text("确认", fontSize = fixedSp(16.5f), color = Color.White, fontWeight = FontWeight.SemiBold)
+            KeySurface(Modifier.weight(161f).fillMaxHeight(), KbColors.Blue, onClick = { host.vibrate(); host.performImeAction() }) {
+                Text(actionLabel ?: "确认", fontSize = fixedSp(16.5f), color = Color.White, fontWeight = FontWeight.SemiBold)
             }
         }
     }

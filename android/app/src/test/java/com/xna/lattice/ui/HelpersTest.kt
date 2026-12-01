@@ -85,4 +85,57 @@ class HelpersTest {
         val c = controller()
         assertNull(c.rerankedOrder)
     }
+
+    // ---- 编辑器动作（EditorInfo → 回车键形态） ----
+
+    @Test
+    fun `editorAction 设置搜索框 SEARCH`() {
+        // 实测 mars 设置搜索框：inputType=0x90001 imeOptions=0x10000003
+        assertEquals(EditorActions.SEARCH, editorAction(0x10000003, 0x90001))
+    }
+
+    @Test
+    fun `editorAction 短信会话 SEND 但 NO_ENTER_ACTION 换行`() {
+        // 实测 mars 短信会话：inputType=0x2c041 imeOptions=0x50000004（SEND|NO_ENTER_ACTION）
+        assertEquals(EditorActions.NONE, editorAction(0x50000004, 0x2c041))
+    }
+
+    @Test
+    fun `editorAction 企业微信聊天 DONE 但 NO_ENTER_ACTION 换行`() {
+        // 实测 mars 企业微信聊天框：inputType=0x20001 imeOptions=0x40000006（DONE|NO_ENTER_ACTION）
+        assertEquals(EditorActions.NONE, editorAction(0x40000006, 0x20001))
+    }
+
+    @Test
+    fun `editorAction 多行文本无 flag 也换行`() {
+        // 多行 + 无 NO_ENTER_ACTION（漏设 flag 的 App 兜底）：仍换行
+        assertEquals(EditorActions.NONE, editorAction(EditorActions.SEARCH, 0x20001))
+    }
+
+    @Test
+    fun `editorAction 各动作码透传`() {
+        assertEquals(EditorActions.GO, editorAction(EditorActions.GO, 0x1))
+        assertEquals(EditorActions.SEND, editorAction(EditorActions.SEND, 0x1))
+        assertEquals(EditorActions.NEXT, editorAction(EditorActions.NEXT, 0x1))
+        assertEquals(EditorActions.DONE, editorAction(EditorActions.DONE, 0x1))
+        assertEquals(EditorActions.PREVIOUS, editorAction(EditorActions.PREVIOUS, 0x1))
+    }
+
+    @Test
+    fun `editorAction 无动作位为 NONE`() {
+        assertEquals(EditorActions.NONE, editorAction(0, 0x1))
+        assertEquals(EditorActions.NONE, editorAction(0x10000000, 0x1))
+    }
+
+    @Test
+    fun `editorActionLabel 全动作映射与未知为 null`() {
+        assertEquals("搜索", editorActionLabel(EditorActions.SEARCH))
+        assertEquals("发送", editorActionLabel(EditorActions.SEND))
+        assertEquals("前往", editorActionLabel(EditorActions.GO))
+        assertEquals("完成", editorActionLabel(EditorActions.DONE))
+        assertEquals("下一项", editorActionLabel(EditorActions.NEXT))
+        assertEquals("上一项", editorActionLabel(EditorActions.PREVIOUS))
+        assertNull(editorActionLabel(EditorActions.NONE))
+        assertNull(editorActionLabel(0))
+    }
 }
