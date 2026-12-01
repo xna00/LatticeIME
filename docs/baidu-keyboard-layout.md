@@ -197,6 +197,30 @@ assets/1080/res/*.png          # 九宫格切图（btn/main/enter1/ybtn… 含�
 - **圆角**：实拍键左上角 `dy=0` 白色缩进 20px（radius_end_dy≈16）→ 键圆角 ≈20px（≈5.7dp @3.5x）。
   Compose `RoundedCornerShape` 抗锯齿使同值实测偏小，晶格调 `KEY_RADIUS_DP=7.14dp` 后实测 dy0≈21px 对齐。
 
+### 3.9 候选栏文字与展开箭头（字体/字重/大小逆向）
+
+候选栏由皮肤 `.cnd` 布局 + `default.css` 样式驱动（非代码硬编码）：
+
+```
+assets/1080/port/cand1.cnd / cand2.cnd   # [CAND]：BACK_STYLE=117（背景 E5E6E7）、FORE_STYLE=160（候选文字）、
+                                         # FIRST_FORE=210（首候选高亮）、CELL_W=60、PADDING=13,0,97,0、FIRST_GAP=30
+      ↓
+assets/1080/port/default.css             # [STYLE160]/[STYLE210]：FONT_SIZE/颜色/字重
+assets/1080/port/font.json               # 静态文字样式（如 中/英、符、123、重输 fontSize=44）
+```
+
+- **候选文字样式**（`default.css`）：
+  - `[STYLE160]`（普通候选）：`FONT_SIZE=57`、`FONT_WEIGHT=300`（Light）、`NM_COLOR=000000`、`HL_COLOR=3482FF`。
+  - `[STYLE210]`（首候选，cand1.cnd `FIRST_FORE=210`）：`FONT_SIZE=57`、`NM_COLOR=3482FF`（无字重→默认 400）。
+- **字号缩放（关键发现）**：皮肤 `FONT_SIZE`（px）→ 设备 sp 的换算**不是**几何缩放（键宽实测皮肤 352 →
+  设备 301px ≈ 0.85；而字体约 ×1.31）。字体有**独立缩放**。以底行已标定值锚定：底行「符/123/中英/重输」
+  `fontSize=44`（font.json）对应晶格 16.5sp（实拍吻合）→ 缩放 ≈ 16.5/44 = **0.375 sp / FONT_SIZE 单位**。
+  故候选 `57` → **57 × 0.375 ≈ 21.4sp**（晶格原 16.5sp 偏小 ≈30%）。
+- **展开箭头**：候选栏最右是**右向 `›`**（查看更多/展开候选），**非向下 `⌄`**。`res/arrow.png`（173×50）
+  实为 `< > × × ✧` 图标集，**不是**候选箭头；候选箭头无专用 PNG（皮肤运行时绘制）。实拍 33×60px
+  （≈9.4×17dp）、描边≈9px（≈2.4dp）、圆头、核心色 ≈`#5C5C5C`（与工具条图标同灰）。点按展开候选面板
+  （左侧拼音列+返回、右侧「拼音/笔画/英文/表情」标签 + 候选网格）。
+
 ## 4. 设备实测（1440px / 3.5x，与分数互证）
 
 | 项 | 实测 | 分数推算 |
@@ -239,6 +263,12 @@ mars 实测 QWERTY + 九键图标形状对齐百度；shift 三态 off/once/lock
 网格数字 `40000000`（25%黑，白键上≈BFBFBF）、网格字母/候选/底行文字 `000000`、主候选 `3482FF`；
 `KEY_RADIUS_DP` 6.375→7.14dp（Compose 抗锯齿使同值偏小，实测 dy0≈21px 对齐百度 20px）。
 mars 逐像素验证：背景/灰键/普通键/确认键/字母/数字全部与百度一致。
+
+**候选栏文字与展开箭头**（本轮，见 3.9）：候选行文字 `16.5sp/SemiBold+Normal` → **`21.4sp/Normal+Light`**
+（百度 STYLE160/210 FONT_SIZE=57、首候选无字重=400、其余 300）；展开箭头由文本 `⌄` 改为 Canvas 右向 `›`
+（9.4×17dp、描边 2.4dp、圆头、`#5C5C5C`），右侧留白 `8.5dp`。mars 实测：候选字形 68–71px（百度 69–71px）、
+箭头 bbox x1324–1356/w33 中心 x=1340（与百度重合）、核心色 #5C5C5C（百度 #5E5E5F）。
+web 同步：`CandRow` `text-[21.4px]`/`font-normal`+`font-light`、`CHEVRON_RIGHT` SVG、`--color-chevron:#5C5C5C`。
 
 ## 6. 相关文件（晶格侧）
 

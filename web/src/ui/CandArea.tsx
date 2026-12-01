@@ -4,7 +4,7 @@
 import { enginePicks, engineRest, type Engine } from "../engine.js";
 import type { Scheme } from "../scheme.js";
 import { restDisplay } from "./helpers.js";
-import { CHEVRON_DOWN, CHEVRON_UP, KB_ICON, CLIP_ICON, CAND_BAR_H } from "./const.js";
+import { CHEVRON_RIGHT, KB_ICON, CLIP_ICON, CAND_BAR_H } from "./const.js";
 import { PinyinCol } from "./PinyinCol.js";
 
 export function PinyinBar({ es, scheme, rerankedOrder }: { es: Engine; scheme: Scheme; rerankedOrder: readonly number[] | null }) {
@@ -85,13 +85,14 @@ export function CandRow({ es, rerankedOrder, candExpanded, onCommit, onExpand }:
           return (
             // 文字色唯一：首选 text-candblue、其余 text-candtext（Tailwind v4 类按字母序排，
             //   同屏多个 text- 时后定义的赢，靠「基底 text-candtext + 覆盖 text-candblue」不可靠——首选曾因此失效）。
-            <button key={i} type="button" className={"flex-none px-0.5 text-[16.5px] whitespace-nowrap overflow-visible text-center cursor-pointer touch-manipulation select-none" + (i === 0 ? " text-candblue font-semibold" : " text-candtext")} onClick={() => onCommit(idx)}>
+            // 字号/字重对齐百度：21.4px；首候选 font-normal(400)、其余 font-light(300)（见 docs §3.9）。
+            <button key={i} type="button" className={"flex-none px-0.5 text-[21.4px] whitespace-nowrap overflow-visible text-center cursor-pointer touch-manipulation select-none" + (i === 0 ? " text-candblue font-normal" : " text-candtext font-light")} onClick={() => onCommit(idx)}>
               {c.text}
             </button>
           );
         })}
       </div>
-      <button type="button" className="border-none bg-transparent flex-[0_0_30px] h-full flex items-center justify-center cursor-pointer text-chevron touch-manipulation select-none" aria-expanded={candExpanded} onClick={onExpand} dangerouslySetInnerHTML={{ __html: candExpanded ? CHEVRON_UP : CHEVRON_DOWN }} />
+      <button type="button" className="border-none bg-transparent flex-[0_0_30px] h-full mr-2 flex items-center justify-center cursor-pointer text-chevron touch-manipulation select-none" aria-expanded={candExpanded} onClick={onExpand} dangerouslySetInnerHTML={{ __html: CHEVRON_RIGHT }} />
     </div>
   );
 }

@@ -21,7 +21,7 @@ object KbColors {
     val Sub = Color(0xFF40000000)
     val CandBlue = Color(0xFF3482FF)
     val CandText = Color(0xFF000000)
-    val Chevron = Color(0xFF8A8A90)
+    val Chevron = Color(0xFF5C5C5C) // 候选展开右箭头（百度实拍核心灰 ≈#5C5C5C）
 }
 
 // ---- 尺寸（百度弹性分数，随屏动态；见 docs/baidu-keyboard-layout.md §3）----

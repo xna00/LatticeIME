@@ -29,8 +29,8 @@ export const COMMON_SYMBOLS: readonly string[] = ["，", "。", "、", "？", "�
 export const CAND_BAR_H = 42;
 export const KEY_HINTS_STORE = "lattice.keyHints";
 
-export const CHEVRON_DOWN = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9 L12 15 L18 9"/></svg>`;
-export const CHEVRON_UP = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15 L12 9 L18 15"/></svg>`;
+/** 候选展开箭头：右向 ›（对齐百度实拍 9.4×17dp、描边 2.4dp、圆头）。 */
+export const CHEVRON_RIGHT = `<svg width="11" height="19" viewBox="0 0 11 19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2 L9 9.5 L2 17"/></svg>`;
 export const MIC_ICON = `<svg class="mic" viewBox="-24 -28 48 60" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><rect x="-12" y="-24" width="24" height="30" rx="12"/><path d="M -19 2 Q -19 19 0 19 Q 19 19 19 2"/><path d="M 0 19 L 0 26 M -11 26 L 11 26"/></svg>`;
 export const BACKSPACE_ICON = `<svg class="icon" viewBox="-28 -16 52 32" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M -24 -11 L 4 -11 L 17 0 L 4 11 L -24 11 Z"/><path d="M -8 -5 L 4 5 M 4 -5 L -8 5"/></svg>`;
 export const KB_ICON = `<svg class="icon" viewBox="-42 -28 84 56" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><rect x="-38" y="-24" width="76" height="48" rx="11"/><path d="M -24 -9 h 6 M -11 -9 h 6 M 2 -9 h 6 M 15 -9 h 6 M -24 2 h 6 M -11 2 h 6 M 2 2 h 6 M 15 2 h 6 M -17 13 h 34"/></svg>`;

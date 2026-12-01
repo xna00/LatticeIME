@@ -2,6 +2,7 @@
 //   AI 重排生效时按 rerankedOrder 渲染（displayCands），点击映射真实索引；AI 按钮开/关。
 package com.xna.lattice.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -39,7 +40,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -165,7 +168,8 @@ fun PinyinBubble(controller: NineKeyController, modifier: Modifier) {
 /** 收起态候选行：横向滚动候选 + 展开箭头。 */
 @Composable
 fun CollapsedCand(controller: NineKeyController, modifier: Modifier) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+    // 展开箭头右侧留白对齐百度（30dp 触控盒 + 8.5dp 外边距，实拍 › 中心 x≈1340 与百度对齐）。
+    Row(modifier.padding(end = 8.5.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(
             Modifier.weight(1f).fillMaxHeight().horizontalScroll(rememberScrollState())
                 .padding(horizontal = 6.dp),
@@ -173,22 +177,35 @@ fun CollapsedCand(controller: NineKeyController, modifier: Modifier) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // 重排生效时按 rerankedOrder 渲染（显示序）；点击映射回真实候选索引。
+            // 字号/字重对齐百度（cand1.cnd STYLE160/210：FONT_SIZE=57→21.4sp；首候选无字重=400、其余 300）。
             val shown = displayCands(controller.es, controller.rerankedOrder)
             shown.forEachIndexed { i, c ->
                 val realIdx = controller.rerankedOrder?.get(i) ?: i
                 Text(
                     c.text,
-                    fontSize = 16.5.sp,
+                    fontSize = 21.4.sp,
                     color = if (i == 0) KbColors.CandBlue else KbColors.CandText,
-                    fontWeight = if (i == 0) FontWeight.SemiBold else FontWeight.Normal,
+                    fontWeight = if (i == 0) FontWeight.Normal else FontWeight.Light,
                     modifier = Modifier.clickable { controller.commitAt(realIdx) },
                 )
             }
         }
         Box(
-            Modifier.width(30.dp).fillMaxHeight().clickable { controller.tap(); controller.expandCandidates(true) },
+            Modifier.width(30.dp).fillMaxHeight().clickable { controller.tap(); controller.expandCandidates(true) }
+                .semantics { contentDescription = "展开候选" },
             contentAlignment = Alignment.Center,
-        ) { Text("⌄", fontSize = 14.sp, color = KbColors.Chevron) }
+        ) {
+            // 展开箭头：右向 › （对齐百度），实拍 33×60px≈9.4×17dp、描边≈2.4dp、圆头。
+            Canvas(Modifier.size(11.dp, 19.dp)) {
+                val sw = 2.4.dp.toPx()
+                val inset = 2.dp.toPx()
+                val midY = size.height / 2f
+                val xl = inset
+                val xr = size.width - inset
+                drawLine(KbColors.Chevron, Offset(xl, inset), Offset(xr, midY), sw, StrokeCap.Round)
+                drawLine(KbColors.Chevron, Offset(xr, midY), Offset(xl, size.height - inset), sw, StrokeCap.Round)
+            }
+        }
     }
 }
 
