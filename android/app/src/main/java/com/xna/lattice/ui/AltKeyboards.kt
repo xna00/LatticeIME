@@ -7,6 +7,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -38,6 +41,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -49,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import com.xna.lattice.ImeStatusBus
 import com.xna.lattice.ImeSettings
 import com.xna.lattice.R
+import kotlin.math.abs
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -112,20 +119,22 @@ fun QwertyKeyboard(
         host.commitText(ch)
         if (shift == ShiftMode.Once) shift = ShiftMode.Off
     }
+    // 上划输入上标符号：直接上屏（符号无大小写，不受 shift 影响；不触发 once 回退）。
+    val swipeSup: (String) -> Unit = { s -> host.vibrate(); host.commitText(s) }
     val cycleShift = { shift = when (shift) { ShiftMode.Off -> ShiftMode.Once; ShiftMode.Once -> ShiftMode.Lock; ShiftMode.Lock -> ShiftMode.Off } }
     PanelShell {
         Box(Modifier.fillMaxWidth().height(m.candH.dp)) { ToolButtons(onHideKb, onEmoji = { setPanel(KbPanel.Emoji) }, onSettings = { setPanel(KbPanel.Settings) }) }
         Spacer(Modifier.height(m.candGap.dp))
         // 键区 3 行
         Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(m.gapY.dp)) {
-            QwertyRow(QWERTY_ROWS[0], QWERTY_SUP_ROW0, letter, pressKey, indent = false, gapX)
-            QwertyRow(QWERTY_ROWS[1], QWERTY_SUP_ROW1, letter, pressKey, indent = true, gapX)
+            QwertyRow(QWERTY_ROWS[0], QWERTY_SUP_ROW0, letter, pressKey, swipeSup, indent = false, gapX)
+            QwertyRow(QWERTY_ROWS[1], QWERTY_SUP_ROW1, letter, pressKey, swipeSup, indent = true, gapX)
             // 行3：⇧ zxcvbnm ⌫。Shift/⌫ 加宽（weight SHIFT_WEIGHT ≈ 行2 缩进比），使 7 个字母与行2 等宽、
             // z/x/c… 中线对齐 s/d/f…（标准 QWERTY 阶梯错位，z 在 s 正下方）。
             Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = gapX), horizontalArrangement = Arrangement.spacedBy(gapX)) {
                 ShiftKey(shift, { host.vibrate(); cycleShift() }, Modifier.weight(SHIFT_WEIGHT).fillMaxHeight())
-                QWERTY_ROWS[2].forEach { ch ->
-                    QwertyKey(ch, null, letter(ch), { pressKey(letter(ch)) }, Modifier.weight(1f).fillMaxHeight())
+                QWERTY_ROWS[2].forEachIndexed { i, ch ->
+                    QwertyKey(ch, QWERTY_SUP_ROW2.getOrNull(i), letter(ch), { pressKey(letter(ch)) }, swipeSup, Modifier.weight(1f).fillMaxHeight())
                 }
                 RepeatKeySurface(Modifier.weight(SHIFT_WEIGHT).fillMaxHeight(), KbColors.Gray, onPress = { host.vibrate(); host.backspaceChar() }) {
                     BackspaceIcon()
@@ -156,6 +165,7 @@ private fun ColumnScope.QwertyRow(
     sups: List<String>?,
     letter: (String) -> String,
     pressKey: (String) -> Unit,
+    onSwipe: (String) -> Unit,
     indent: Boolean,
     gapX: Dp,
 ) {
@@ -167,20 +177,65 @@ private fun ColumnScope.QwertyRow(
         horizontalArrangement = Arrangement.spacedBy(gapX),
     ) {
         chars.forEachIndexed { i, ch ->
-            QwertyKey(ch, sups?.getOrNull(i), letter(ch), { pressKey(letter(ch)) }, Modifier.weight(1f).fillMaxHeight())
+            QwertyKey(ch, sups?.getOrNull(i), letter(ch), { pressKey(letter(ch)) }, onSwipe, Modifier.weight(1f).fillMaxHeight())
         }
     }
 }
 
-/** QWERTY 字母键（主字母居中 + 可选右上角上标提示）。 */
+/** QWERTY 字母键（主字母居中 + 可选右上角上标提示；有上标 → 上划输入上标符号）。
+ *  上划手势：press → 上滑超过阈值（垂直主导）→ 输入上标；否则松手 → 点按字母。 */
 @Composable
-private fun QwertyKey(ch: String, sup: String?, display: String, onClick: () -> Unit, modifier: Modifier) {
-    KeySurface(modifier, KbColors.Key, onClick) {
-        if (sup != null) {
-            Text(sup, fontSize = fixedSp(9.75f), color = KbColors.Sub,
-                modifier = Modifier.align(Alignment.TopStart).padding(start = 5.dp, top = 2.dp))
+private fun QwertyKey(ch: String, sup: String?, display: String, onClick: () -> Unit, onSwipe: (String) -> Unit, modifier: Modifier) {
+    // 行3（无上标）：简单点击，不引入上划手势。
+    if (sup == null) {
+        KeySurface(modifier, KbColors.Key, onClick) {
+            Text(display, fontSize = fixedSp(17.25f), color = KbColors.CandText, modifier = Modifier.align(Alignment.Center))
         }
-        Text(display, fontSize = fixedSp(17.25f), color = KbColors.CandText, modifier = Modifier.align(Alignment.Center))
+        return
+    }
+    var pressed by remember { mutableStateOf(false) }
+    // 上划阈值 ≈ 1/4 键高（约 12dp），上滑 + 垂直主导才触发（避免横滑/抖动误触）。
+    val swipeThresh = with(LocalDensity.current) { 12.dp.toPx() }
+    Box(
+        modifier.clip(shape).background(if (pressed) darken(KbColors.Key) else KbColors.Key)
+            .pointerInput(sup) {
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    pressed = true
+                    var swiped = false
+                    var totalDy = 0f
+                    var totalDx = 0f
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.first { it.id == down.id }
+                        if (change.changedToUp()) {
+                            if (!swiped) onClick() // 未上划 → 点按字母
+                            pressed = false
+                            break
+                        }
+                        totalDy += change.positionChange().y
+                        totalDx += change.positionChange().x
+                        if (!swiped && totalDy < -swipeThresh && abs(totalDy) > abs(totalDx)) {
+                            swiped = true
+                            onSwipe(sup)
+                            pressed = false
+                        }
+                        if (swiped) change.consume()
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        // 上标/字母均居中（百度实测上标≈15-19%、字母≈55-61%；weight 1:4 + 内容 offset 微调：
+        // 上标下移 3dp、字母上移 3dp → 上标≈16%、字母≈54%）。
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text(sup, fontSize = fixedSp(9.75f), color = KbColors.Sub, modifier = Modifier.offset(y = 3.dp))
+            }
+            Box(Modifier.weight(4f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text(display, fontSize = fixedSp(17.25f), color = KbColors.CandText, modifier = Modifier.offset(y = (-3).dp))
+            }
+        }
     }
 }
 

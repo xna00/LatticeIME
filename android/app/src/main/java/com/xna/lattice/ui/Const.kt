@@ -126,6 +126,8 @@ val QWERTY_ROWS = listOf(
 )
 val QWERTY_SUP_ROW0 = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
 val QWERTY_SUP_ROW1 = listOf("~", "@", "#", "!", "%", "&", "*", "(", ")")
+// 行3 上标（实拍百度中文皮肤：z' x/ c- v_ b: n; m?；逆向内置 XML 为 *"':;!? 但皮肤覆盖，按实拍）。
+val QWERTY_SUP_ROW2 = listOf("'", "/", "-", "_", ":", ";", "?")
 
 
 // ---- 符号分类（运行时生成：data/symbols.rules.json + Symbols.kt buildSymbolCats） ----

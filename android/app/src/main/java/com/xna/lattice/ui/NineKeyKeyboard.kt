@@ -66,7 +66,7 @@ import com.xna.lattice.core.syllablesOf
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
-private val shape = RoundedCornerShape(KEY_RADIUS_DP.dp)
+internal val shape = RoundedCornerShape(KEY_RADIUS_DP.dp)
 
 /** 九键键盘根：候选区（可展开成面板）+ 键区 + 底行（纯 285dp 内容；底部 nav 留白由 LatticeImeRoot 统一加）。 */
 @Composable
@@ -571,7 +571,7 @@ fun RepeatKeySurface(
     ) { content() }
 }
 
-private fun darken(c: Color): Color = Color(
+internal fun darken(c: Color): Color = Color(
     (c.red * 0.94f).coerceIn(0f, 1f),
     (c.green * 0.94f).coerceIn(0f, 1f),
     (c.blue * 0.94f).coerceIn(0f, 1f),
