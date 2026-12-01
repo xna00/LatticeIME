@@ -250,6 +250,13 @@ class NineKeyController(
         commit(ch)
     }
 
+    /** 上划直接上屏数字（有拼音缓冲先上屏首候选再追加数字，同 symbol 语义）。 */
+    fun digit(d: String) {
+        host.vibrate()
+        if (buffer.isNotEmpty()) space()
+        commit(d)
+    }
+
     /** 上屏后联想（点词直接上屏并链式联想）；联想上屏也计入用户词频。 */
     fun commitAssoc(word: String) {
         host.vibrate()
