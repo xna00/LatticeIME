@@ -9,6 +9,7 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  actions: read # deploy 等待探针读 run 的 artifact 列表
 
 jobs:
   web:
@@ -92,22 +93,21 @@ jobs:
             android/metadata.json
           if-no-files-found: error
 
-  deploy:
-    name: deploy（GitHub Pages + Release）
+  # 站点打包上传：与 deploy 分 job（deploy-pages 按名解析 artifact，该查找最终一致；
+  #   同 job 里 upload 后立即 deploy 会间歇性找不到刚上传的 artifact（deploy-pages#451）。
+  #   job 边界给 artifact 存储稳定时间消除竞态；且「Re-run failed jobs」只重跑 deploy job，
+  #   不会再向同 run 加第二个 github-pages（否则 "Multiple artifacts ... count is 2"，#338）。
+  pages:
+    name: pages（站点打包上传）
     runs-on: ubuntu-latest
-    needs: [web, android] # APK 随站点发布，android 全绿才部署
+    needs: [web, android] # APK 随站点发布，android 全绿才打包
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    # Pages 部署需要 pages/id-token；发布 Release 需要 contents 写。
-    # job 级 permissions 覆盖 workflow 级，三个都要列全。
+    # 站点上传需要 pages/id-token；job 级 permissions 覆盖 workflow 级。
     permissions:
-      contents: write
       pages: write
       id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      # 不重复 checkout/build：web job 已产出 web-dist，android 已产出 apk，deploy 只做组装。
+      # 不重复 checkout/build：web job 已产出 web-dist，android 已产出 apk，pages 只做组装。
       - name: Download web dist
         uses: actions/download-artifact@v7
         with:
@@ -128,6 +128,52 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: web/dist
+
+  deploy:
+    name: deploy（GitHub Pages + Release）
+    runs-on: ubuntu-latest
+    needs: pages # 站点打包成功才部署（继承 pages 的 push-main 门控）
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # Pages 部署需要 pages/id-token；发布 Release 需要 contents 写；等待探针需 actions 读。
+    # job 级 permissions 覆盖 workflow 级，四个都要列全。
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+      actions: read
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      # Release 用：取回 apk artifact 的 metadata.json + APK（站点已在 pages job 上传，不重复下载 web-dist）。
+      - name: Download APK + metadata
+        uses: actions/download-artifact@v7
+        with:
+          name: apk
+          path: release
+      - name: Layout（APK 平铺 + metadata.json 到 release/）
+        run: |
+          for f in $(find release -type f \( -name 'lattice-*.apk' -o -name 'metadata.json' \)); do
+            [ "$(dirname "$f")" = "release" ] || mv "$f" release/
+          done
+          ls -la release/
+      # deploy-pages 按名解析 artifact，其查找最终一致：upload 完成后需片刻才可见（deploy-pages#451）。
+      #   等待列出而非竞态；尽力而为、不致命（deploy-pages 仍是发布权威）。
+      - name: Wait for the uploaded artifact to be listed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          api="${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?name=github-pages"
+          for attempt in $(seq 1 30); do
+            count=$(curl -sS --fail-with-body -H "Authorization: Bearer ${GH_TOKEN}" \
+              -H "Accept: application/vnd.github+json" "$api" | jq -r '.total_count // 0' 2>/dev/null || echo 0)
+            if [ "${count:-0}" -gt 0 ]; then
+              echo "The github-pages artifact is listed (probe ${attempt})."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::warning::The github-pages artifact was not listed after 60s of probing; deploying anyway."
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v5
@@ -143,12 +189,12 @@ jobs:
           command -v brotli >/dev/null || sudo apt-get install -y brotli
           # deploy job 无 checkout，gh 需显式 --repo（否则会找本地 git 仓库）。
           REPO="$GITHUB_REPOSITORY"
-          CODE=$(python3 -c "import json;print(json.load(open('web/dist/metadata.json'))['versionCode'])")
+          CODE=$(python3 -c "import json;print(json.load(open('release/metadata.json'))['versionCode'])")
           TAG="v$CODE"
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
             echo "release $TAG 已存在，跳过"
           else
-            APK=$(ls web/dist/downloads/lattice-*.apk)
+            APK=$(ls release/lattice-*.apk)
             brotli -f -q 7 "$APK" # 产出 $APK.br（q7 27.2MiB/3.6s，q11 仅再省 2.8MiB 但 146s）
             ls -l "$APK" "$APK.br"
             gh release create "$TAG" "$APK.br" \
