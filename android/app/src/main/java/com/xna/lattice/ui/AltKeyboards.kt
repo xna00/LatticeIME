@@ -265,15 +265,17 @@ fun SymbolKeyboard(host: NineKeyHost, onClose: () -> Unit) {
     val context = LocalContext.current
     var category by remember { mutableStateOf(0) }
     var recent by remember { mutableStateOf(loadRecentSymbols(context)) }
+    // 「最近」显示快照：点击只更新 LRU（持久化），不即时重排；切回「最近」tab 时才刷新。
+    var recentShown by remember { mutableStateOf<List<SymItem>>(recentDefault(recent)) }
     val baseCats = rememberSymbolCats()
     // 「最近」置首：空时回退默认常用（百度同款）。持久化上限 24，LRU 置顶。
-    val cats = remember(recent, baseCats) {
-        listOf(SymbolCat("最近", 4, recentDefault(recent))) + baseCats
+    val cats = remember(recentShown, baseCats) {
+        listOf(SymbolCat("最近", 4, recentShown)) + baseCats
     }
     val cat = cats.getOrNull(category)
     val m = kbMetrics()
     val gapX = m.gapX.dp
-    // 点击上屏 + 记录最近（去重置顶）。成对键记录整对文本。
+    // 点击上屏 + 记录最近（去重置顶、持久化）。显示由 recentShown 快照决定，界面不乱跳。
     fun tap(item: SymItem) {
         host.vibrate()
         host.commitText(item.text, item.cursorBack)
@@ -294,7 +296,10 @@ fun SymbolKeyboard(host: NineKeyHost, onClose: () -> Unit) {
                     itemsIndexed(cats) { i, c ->
                         val sel = i == category
                         Box(
-                            Modifier.fillParentMaxHeight(0.25f).fillMaxWidth().clickable { host.vibrate(); category = i },
+                            Modifier.fillParentMaxHeight(0.25f).fillMaxWidth().clickable {
+                                host.vibrate(); category = i
+                                if (i == 0) recentShown = recentDefault(recent) // 切回最近：刷新快照
+                            },
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(c.label, fontSize = fixedSp(14.625f),
@@ -383,12 +388,15 @@ fun EmojiKeyboard(host: NineKeyHost, onClose: () -> Unit) {
     var category by remember { mutableStateOf(0) }
     var recent by remember { mutableStateOf(loadEmojiRecent(context)) }
     val baseCats = rememberEmojiCats()
-    val cats = remember(recent, baseCats) {
-        listOf(SymbolCat("最近", 8, emojiRecentDefault(recent, baseCats))) + baseCats
+    // 「最近」显示快照：点击只更新 LRU（持久化），不即时重排；切回「最近」tab 时才刷新。
+    var recentShown by remember { mutableStateOf<List<SymItem>>(emojiRecentDefault(recent, baseCats)) }
+    val cats = remember(recentShown, baseCats) {
+        listOf(SymbolCat("最近", 8, recentShown)) + baseCats
     }
     val cat = cats.getOrNull(category)
     val m = kbMetrics()
     val gapX = m.gapX.dp
+    // 点击上屏 + 记录最近（去重置顶、持久化）。显示由 recentShown 快照决定，界面不乱跳。
     fun tap(item: SymItem) {
         host.vibrate()
         host.commitText(item.text)
@@ -407,7 +415,10 @@ fun EmojiKeyboard(host: NineKeyHost, onClose: () -> Unit) {
                     itemsIndexed(cats) { i, c ->
                         val sel = i == category
                         Box(
-                            Modifier.fillParentMaxHeight(0.25f).fillMaxWidth().clickable { host.vibrate(); category = i },
+                            Modifier.fillParentMaxHeight(0.25f).fillMaxWidth().clickable {
+                                host.vibrate(); category = i
+                                if (i == 0) recentShown = emojiRecentDefault(recent, baseCats) // 切回最近：刷新快照
+                            },
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(c.label, fontSize = fixedSp(14.625f),
