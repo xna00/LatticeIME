@@ -277,6 +277,12 @@ web 同步：`CandRow` `text-[21.4px]`/`font-normal`+`font-light`、`CHEVRON_RIG
 晶格原恒为「确认」；改为 `hasPinyin ? 确认 : bd_enter 箭头`（`bd_enter.png` 即百度 `db_sym_keyboard_done`，
 Qwerty 已复用）。`confirmPinyin()` 已两态：有拼音提交、无拼音 `commit("\n")`。
 
+**系统字体缩放**（本轮）：百度键盘文字**不随系统字体缩放**（实测 `font_scale=1.0→1.3`，候选字形恒 70px、
+键字母恒 50px；`setTextSize` 虽默认 SP，但实测不缩放）；晶格原全用 `sp` → 随系统缩放（同场景候选 69→79px）。
+为对齐百度：新增 `fixedSp(v)`（`ui/Const.kt`，`with(LocalDensity.current){ v.dp.toSp() }`，dp 锚定→不随字体缩放），
+替换 IME 键盘（`NineKeyKeyboard.kt` 23 处 + `AltKeyboards.kt` 18 处）所有 `X.sp`。mars 实测 1.3 下候选字形仍
+67–71px（与 1.0 一致）。`MainActivity.kt`（app 启动页，非 IME）保留 `sp` 正常缩放；web 端本就 `px`（不缩放）。
+
 ## 6. 相关文件（晶格侧）
 
 - `android/app/src/main/java/com/xna/lattice/ui/Const.kt`：分数系数 `INPUT_H_FRAC`/`CAND_H_FRAC`/`GAP_Y_FRAC`/

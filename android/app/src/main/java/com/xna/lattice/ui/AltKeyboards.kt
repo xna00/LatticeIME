@@ -43,7 +43,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
 import com.xna.lattice.ImeStatusBus
 import com.xna.lattice.R
@@ -131,12 +130,12 @@ fun QwertyKeyboard(
         Spacer(Modifier.height(m.gapY.dp))
         // 底行：符 123 , 空格(麦) . 中/英 ⏎（蓝），按 reference/qwerty.svg
         Row(Modifier.fillMaxWidth().height(m.keyH.dp), horizontalArrangement = Arrangement.spacedBy(gapX)) {
-            KeySurface(Modifier.weight(146f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); onSymbols() }) { Text("符", fontSize = 16.5.sp, color = KbColors.CandText) }
-            KeySurface(Modifier.weight(146f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); onNum() }) { Text("123", fontSize = 16.5.sp, color = KbColors.CandText) }
-            KeySurface(Modifier.weight(93f).fillMaxHeight(), KbColors.Key, onClick = { pressKey(",") }) { Text(",", fontSize = 16.5.sp, color = KbColors.CandText) }
+            KeySurface(Modifier.weight(146f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); onSymbols() }) { Text("符", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
+            KeySurface(Modifier.weight(146f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); onNum() }) { Text("123", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
+            KeySurface(Modifier.weight(93f).fillMaxHeight(), KbColors.Key, onClick = { pressKey(",") }) { Text(",", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
             KeySurface(Modifier.weight(265f).fillMaxHeight(), KbColors.Key, onClick = { pressKey(" ") }) { MicIcon() }
-            KeySurface(Modifier.weight(93f).fillMaxHeight(), KbColors.Key, onClick = { pressKey(".") }) { Text(".", fontSize = 16.5.sp, color = KbColors.CandText) }
-            KeySurface(Modifier.weight(108f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); onToggleKb() }) { Text("中/英", fontSize = 15.sp, color = KbColors.CandText) }
+            KeySurface(Modifier.weight(93f).fillMaxHeight(), KbColors.Key, onClick = { pressKey(".") }) { Text(".", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
+            KeySurface(Modifier.weight(108f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); onToggleKb() }) { Text("中/英", fontSize = fixedSp(15f), color = KbColors.CandText) }
             KeySurface(Modifier.weight(147f).fillMaxHeight(), KbColors.Blue, onClick = { host.vibrate(); host.commitText("\n") }) {
                 Image(painterResource(R.drawable.bd_enter), contentDescription = null,
                     modifier = Modifier.size(22.dp), colorFilter = ColorFilter.tint(Color.White))
@@ -172,10 +171,10 @@ private fun ColumnScope.QwertyRow(
 private fun QwertyKey(ch: String, sup: String?, display: String, onClick: () -> Unit, modifier: Modifier) {
     KeySurface(modifier, KbColors.Key, onClick) {
         if (sup != null) {
-            Text(sup, fontSize = 9.75.sp, color = KbColors.Sub,
+            Text(sup, fontSize = fixedSp(9.75f), color = KbColors.Sub,
                 modifier = Modifier.align(Alignment.TopStart).padding(start = 5.dp, top = 2.dp))
         }
-        Text(display, fontSize = 17.25.sp, color = KbColors.CandText, modifier = Modifier.align(Alignment.Center))
+        Text(display, fontSize = fixedSp(17.25f), color = KbColors.CandText, modifier = Modifier.align(Alignment.Center))
     }
 }
 
@@ -219,7 +218,7 @@ fun NumKeyboard(
                         for (col in 0..2) {
                             val d = (row * 3 + col + 1).toString()
                             KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Key, onClick = { host.vibrate(); host.commitText(d) }) {
-                                Text(d, fontSize = 18.75.sp, color = KbColors.CandText)
+                                Text(d, fontSize = fixedSp(18.75f), color = KbColors.CandText)
                             }
                         }
                     }
@@ -231,22 +230,22 @@ fun NumKeyboard(
                     BackspaceIcon()
                 }
                 KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onClick = { host.vibrate(); host.commitText(".") }) {
-                    Text(".", fontSize = 16.125.sp, color = KbColors.CandText)
+                    Text(".", fontSize = fixedSp(16.125f), color = KbColors.CandText)
                 }
                 KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onClick = { host.vibrate(); host.commitText("@") }) {
-                    Text("@", fontSize = 16.125.sp, color = KbColors.CandText)
+                    Text("@", fontSize = fixedSp(16.125f), color = KbColors.CandText)
                 }
             }
         }
         Spacer(Modifier.height(m.gapY.dp))
         // 底行：符 返回 0 空格 确认
         Row(Modifier.fillMaxWidth().height(m.keyH.dp), horizontalArrangement = Arrangement.spacedBy(gapX)) {
-            KeySurface(Modifier.weight(160f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); onSymbols() }) { Text("符", fontSize = 16.5.sp, color = KbColors.CandText) }
-            KeySurface(Modifier.weight(160f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); onBack() }) { Text("返回", fontSize = 16.5.sp, color = KbColors.CandText) }
-            KeySurface(Modifier.weight(349f).fillMaxHeight(), KbColors.Key, onClick = { host.vibrate(); host.commitText("0") }) { Text("0", fontSize = 16.5.sp, color = KbColors.CandText) }
-            KeySurface(Modifier.weight(160f).fillMaxHeight(), KbColors.Key, onClick = { host.vibrate(); host.commitText(" ") }) { Text("空格", fontSize = 16.5.sp, color = KbColors.CandText) }
+            KeySurface(Modifier.weight(160f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); onSymbols() }) { Text("符", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
+            KeySurface(Modifier.weight(160f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); onBack() }) { Text("返回", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
+            KeySurface(Modifier.weight(349f).fillMaxHeight(), KbColors.Key, onClick = { host.vibrate(); host.commitText("0") }) { Text("0", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
+            KeySurface(Modifier.weight(160f).fillMaxHeight(), KbColors.Key, onClick = { host.vibrate(); host.commitText(" ") }) { Text("空格", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
             KeySurface(Modifier.weight(161f).fillMaxHeight(), KbColors.Blue, onClick = { host.vibrate(); host.commitText("\n") }) {
-                Text("确认", fontSize = 16.5.sp, color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text("确认", fontSize = fixedSp(16.5f), color = Color.White, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -274,14 +273,14 @@ fun SymbolKeyboard(host: NineKeyHost, onClose: () -> Unit) {
                             Modifier.fillParentMaxHeight(0.25f).fillMaxWidth().clickable { host.vibrate(); category = i },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(c.label, fontSize = 14.625.sp,
+                            Text(c.label, fontSize = fixedSp(14.625f),
                                 color = if (sel) KbColors.Blue else KbColors.CandText,
                                 fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal)
                         }
                     }
                 }
                 KeySurface(Modifier.fillMaxWidth().height((m.keyH * 0.85f).dp), KbColors.Gray, onClick = { host.vibrate(); onClose() }) {
-                    Text("返回", fontSize = 15.sp, color = KbColors.CandText)
+                    Text("返回", fontSize = fixedSp(15f), color = KbColors.CandText)
                 }
             }
             // 右列：符号网格 4 列白底格 + 共享 1px 细灰分隔线（对齐百度：一条共享细线，非每格 0.5dp 边框叠加）。
@@ -305,7 +304,7 @@ fun SymbolKeyboard(host: NineKeyHost, onClose: () -> Unit) {
                                     rowChars.getOrNull(ci)?.let { ch ->
                                         Text(
                                             ch,
-                                            fontSize = 21.sp,
+                                            fontSize = fixedSp(21f),
                                             color = KbColors.CandText,
                                             modifier = Modifier.clickable { host.vibrate(); host.commitText(ch) },
                                         )

@@ -4,7 +4,9 @@ package com.xna.lattice.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 
 /** 设计 token（web @theme 颜色）。 */
@@ -137,3 +139,7 @@ val SYMBOL_CATEGORIES = listOf(
     SymbolCat("数学", listOf("＋", "－", "×", "÷", "＝", "±", "＜", "＞", "≤", "≥", "％", "‰", "°", "√", "π", "∞", "∫", "∑", "≠", "≈", "≡", "∴", "∵")),
     SymbolCat("序号", listOf("①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩", "⑴", "⑵", "⑶", "⑷", "⑸", "⑹", "⑺", "⑻", "⑼", "⑽", "㈠", "㈡", "㈢", "㈣", "㈤", "㈥", "㈦", "㈧", "㈨", "㈩", "Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ", "Ⅵ", "Ⅶ", "Ⅷ", "Ⅸ", "Ⅹ")),
 )
+
+/** 系统字体固定字号：以 dp 锚定 → 不随系统字体缩放（对齐百度，实测 font_scale=1.3 下候选/键字母不缩放）。 */
+@Composable
+fun fixedSp(v: Float): TextUnit = with(LocalDensity.current) { v.dp.toSp() }

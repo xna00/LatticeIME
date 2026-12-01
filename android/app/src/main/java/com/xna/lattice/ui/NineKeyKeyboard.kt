@@ -51,7 +51,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
 import com.xna.lattice.R
 import com.xna.lattice.core.engineCurrentChunk
@@ -126,7 +125,7 @@ fun CandArea(controller: NineKeyController, modifier: Modifier, onHideKb: () -> 
                 controller.es.cands.isEmpty() -> Box(
                     Modifier.fillMaxSize().padding(horizontal = 4.dp),
                     contentAlignment = Alignment.CenterStart,
-                ) { Text("（无匹配）", fontSize = 14.sp, color = Color(0xFFAAAAAA)) }
+                ) { Text("（无匹配）", fontSize = fixedSp(14f), color = Color(0xFFAAAAAA)) }
                 controller.candExpanded -> ExpandedPanel(controller, Modifier.fillMaxSize())
                 else -> CollapsedCand(controller, Modifier.fillMaxSize())
             }
@@ -151,15 +150,15 @@ fun PinyinBubble(controller: NineKeyController, modifier: Modifier) {
     ) {
         val picks = enginePicks(controller.es)
         picks.forEachIndexed { idx, p ->
-            if (idx > 0) Text("'", color = KbColors.CandText, fontSize = 12.sp)
-            Text(p.hanzi ?: p.syl, color = KbColors.CandBlue, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+            if (idx > 0) Text("'", color = KbColors.CandText, fontSize = fixedSp(12f))
+            Text(p.hanzi ?: p.syl, color = KbColors.CandBlue, fontWeight = FontWeight.SemiBold, fontSize = fixedSp(12f))
         }
         val rest = engineRest(controller.es)
         if (rest.isNotEmpty()) {
-            if (picks.isNotEmpty()) Text("'", color = KbColors.CandText, fontSize = 12.sp)
+            if (picks.isNotEmpty()) Text("'", color = KbColors.CandText, fontSize = fixedSp(12f))
             Text(
                 restDisplay(controller.es, controller.scheme, controller.rerankedOrder).replace(" ", "'"),
-                color = KbColors.CandText, fontSize = 12.sp, maxLines = 1,
+                color = KbColors.CandText, fontSize = fixedSp(12f), maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -184,7 +183,7 @@ fun CollapsedCand(controller: NineKeyController, modifier: Modifier) {
                 val realIdx = controller.rerankedOrder?.get(i) ?: i
                 Text(
                     c.text,
-                    fontSize = 21.4.sp,
+                    fontSize = fixedSp(21.4f),
                     color = if (i == 0) KbColors.CandBlue else KbColors.CandText,
                     fontWeight = if (i == 0) FontWeight.Normal else FontWeight.Light,
                     modifier = Modifier.clickable { controller.commitAt(realIdx) },
@@ -222,7 +221,7 @@ fun ExpandedPanel(controller: NineKeyController, modifier: Modifier) {
             // 返回 = 拼音格的 1 格高（拼音列 4 格 + 返回 1 格 = 5 等分）。
             PinyinCol(controller, Modifier.weight(4f).fillMaxWidth())
             KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onClick = { controller.tap(); controller.expandCandidates(false) }) {
-                Text("返回", fontSize = 14.625.sp, color = KbColors.CandText)
+                Text("返回", fontSize = fixedSp(14.625f), color = KbColors.CandText)
             }
         }
         FlowRow(
@@ -235,7 +234,7 @@ fun ExpandedPanel(controller: NineKeyController, modifier: Modifier) {
                 val realIdx = controller.rerankedOrder?.get(i) ?: i
                 Text(
                     c.text,
-                    fontSize = 16.5.sp,
+                    fontSize = fixedSp(16.5f),
                     color = KbColors.CandText,
                     modifier = Modifier.clickable { controller.commitAt(realIdx) }.padding(horizontal = 4.dp, vertical = 2.dp),
                 )
@@ -251,17 +250,17 @@ fun AssocRow(controller: NineKeyController) {
         Modifier.fillMaxSize().padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("联", fontSize = 11.25.sp, color = Color(0xFF9E9EA6), modifier = Modifier.padding(horizontal = 2.dp))
+        Text("联", fontSize = fixedSp(11.25f), color = Color(0xFF9E9EA6), modifier = Modifier.padding(horizontal = 2.dp))
         Row(
             Modifier.weight(1f).horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             controller.suggestions.forEach { w ->
-                Text(w, fontSize = 16.5.sp, color = KbColors.CandText, modifier = Modifier.clickable { controller.commitAssoc(w) })
+                Text(w, fontSize = fixedSp(16.5f), color = KbColors.CandText, modifier = Modifier.clickable { controller.commitAssoc(w) })
             }
         }
-        Text("×", fontSize = 18.sp, color = Color(0xFF9E9EA6), modifier = Modifier.clickable { controller.tap(); controller.closeSuggestions() })
+        Text("×", fontSize = fixedSp(18f), color = Color(0xFF9E9EA6), modifier = Modifier.clickable { controller.tap(); controller.closeSuggestions() })
     }
 }
 
@@ -327,7 +326,7 @@ fun Grid(controller: NineKeyController, modifier: Modifier) {
 fun GridKey(d: String, controller: NineKeyController, modifier: Modifier) {
     KeySurface(modifier, KbColors.Key, onClick = { controller.onKey(d) }) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(d, fontSize = 9.75.sp, color = KbColors.Sub, modifier = Modifier.padding(top = 6.dp))
+            Text(d, fontSize = fixedSp(9.75f), color = KbColors.Sub, modifier = Modifier.padding(top = 6.dp))
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 GridKeyContent(d, controller)
             }
@@ -341,7 +340,7 @@ fun GridKeyContent(d: String, controller: NineKeyController) {
     val h = keyHint(controller.scheme, d)
     if (!controller.keyHints || h == null) {
         val label = GRID_LABELS[d]
-        if (label != null) Text(label, fontSize = 18.sp, color = KbColors.Text)
+        if (label != null) Text(label, fontSize = fixedSp(18f), color = KbColors.Text)
     } else {
         val parts = h.split("|")
         val ini = parts.getOrElse(0) { "" }
@@ -350,8 +349,8 @@ fun GridKeyContent(d: String, controller: NineKeyController) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(1.dp),
         ) {
-            if (ini.isNotEmpty()) Text(ini, fontSize = 10.125.sp, color = KbColors.CandBlue)
-            if (fin.isNotEmpty()) Text(fin, fontSize = 10.125.sp, color = KbColors.Sub)
+            if (ini.isNotEmpty()) Text(ini, fontSize = fixedSp(10.125f), color = KbColors.CandBlue)
+            if (fin.isNotEmpty()) Text(fin, fontSize = fixedSp(10.125f), color = KbColors.Sub)
         }
     }
 }
@@ -364,15 +363,15 @@ fun FuncCol(controller: NineKeyController, modifier: Modifier) {
             BackspaceIcon()
         }
         KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onClick = { controller.tap(); controller.clearAll() }) {
-            Text("重输", fontSize = 16.125.sp, color = KbColors.CandText)
+            Text("重输", fontSize = fixedSp(16.125f), color = KbColors.CandText)
         }
         KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onClick = { controller.onKey("0") }) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("0", fontSize = 16.125.sp, color = KbColors.CandText)
+                Text("0", fontSize = fixedSp(16.125f), color = KbColors.CandText)
                 val h = keyHint(controller.scheme, "0")
                 if (controller.keyHints && h != null) {
                     val parts = h.split("|")
-                    Text(parts.getOrElse(0) { "" } + parts.getOrElse(1) { "" }, fontSize = 7.5.sp, color = KbColors.Sub)
+                    Text(parts.getOrElse(0) { "" } + parts.getOrElse(1) { "" }, fontSize = fixedSp(7.5f), color = KbColors.Sub)
                 }
             }
         }
@@ -409,7 +408,7 @@ fun PinyinCol(controller: NineKeyController, modifier: Modifier) {
             ) {
                 // 全角标点墨迹在 em 格左半（排版惯例），容器居中后视觉偏左 ~12px，右移补偿。
                 val shift = if (label in COMMON_SYMBOLS) Modifier.offset(x = 3.5.dp) else Modifier
-                Text(label, fontSize = 14.625.sp, color = KbColors.CandText, modifier = shift)
+                Text(label, fontSize = fixedSp(14.625f), color = KbColors.CandText, modifier = shift)
             }
         }
     }
@@ -427,21 +426,21 @@ fun Bottom(
     val gapX = kbMetrics().gapX9.dp
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(gapX)) {
         KeySurface(Modifier.weight(1.6f).fillMaxHeight(), KbColors.Gray, onClick = { controller.tap(); onSymbols() }) {
-            Text("符", fontSize = 16.5.sp, color = KbColors.CandText)
+            Text("符", fontSize = fixedSp(16.5f), color = KbColors.CandText)
         }
         KeySurface(Modifier.weight(1.6f).fillMaxHeight(), KbColors.Gray, onClick = { controller.tap(); onNum() }) {
-            Text("123", fontSize = 16.5.sp, color = KbColors.CandText)
+            Text("123", fontSize = fixedSp(16.5f), color = KbColors.CandText)
         }
         KeySurface(Modifier.weight(3.49f).fillMaxHeight(), KbColors.Key, onClick = { controller.space() }) {
             MicIcon()
         }
         KeySurface(Modifier.weight(1.6f).fillMaxHeight(), KbColors.Gray, onClick = { controller.tap(); onToggleKb() }) {
-            Text("中/英", fontSize = 16.5.sp, color = KbColors.CandText)
+            Text("中/英", fontSize = fixedSp(16.5f), color = KbColors.CandText)
         }
         // 右下键随态切换（百度）：无输入=回车箭头、有拼音=确认；confirmPinyin 已处理两态。
         KeySurface(Modifier.weight(1.61f).fillMaxHeight(), KbColors.Blue, onClick = { controller.confirmPinyin() }) {
             if (controller.hasPinyin) {
-                Text("确认", fontSize = 16.5.sp, color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text("确认", fontSize = fixedSp(16.5f), color = Color.White, fontWeight = FontWeight.SemiBold)
             } else {
                 Image(
                     painterResource(R.drawable.bd_enter), contentDescription = null,
