@@ -119,22 +119,22 @@ fun QwertyKeyboard(
         host.commitText(ch)
         if (shift == ShiftMode.Once) shift = ShiftMode.Off
     }
-    // 上划输入上标符号：直接上屏（符号无大小写，不受 shift 影响；不触发 once 回退）。
-    val swipeSup: (String) -> Unit = { s -> host.vibrate(); host.commitText(s) }
+    // 上划输入上标符号、下划输入大写字母：均直接上屏（不触发 shift once 回退）。
+    val swipeChar: (String) -> Unit = { s -> host.vibrate(); host.commitText(s) }
     val cycleShift = { shift = when (shift) { ShiftMode.Off -> ShiftMode.Once; ShiftMode.Once -> ShiftMode.Lock; ShiftMode.Lock -> ShiftMode.Off } }
     PanelShell {
         Box(Modifier.fillMaxWidth().height(m.candH.dp)) { ToolButtons(onHideKb, onEmoji = { setPanel(KbPanel.Emoji) }, onSettings = { setPanel(KbPanel.Settings) }) }
         Spacer(Modifier.height(m.candGap.dp))
         // 键区 3 行
         Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(m.gapY.dp)) {
-            QwertyRow(QWERTY_ROWS[0], QWERTY_SUP_ROW0, letter, pressKey, swipeSup, indent = false, gapX)
-            QwertyRow(QWERTY_ROWS[1], QWERTY_SUP_ROW1, letter, pressKey, swipeSup, indent = true, gapX)
+            QwertyRow(QWERTY_ROWS[0], QWERTY_SUP_ROW0, letter, pressKey, swipeChar, indent = false, gapX)
+            QwertyRow(QWERTY_ROWS[1], QWERTY_SUP_ROW1, letter, pressKey, swipeChar, indent = true, gapX)
             // 行3：⇧ zxcvbnm ⌫。Shift/⌫ 加宽（weight SHIFT_WEIGHT ≈ 行2 缩进比），使 7 个字母与行2 等宽、
             // z/x/c… 中线对齐 s/d/f…（标准 QWERTY 阶梯错位，z 在 s 正下方）。
             Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = gapX), horizontalArrangement = Arrangement.spacedBy(gapX)) {
                 ShiftKey(shift, { host.vibrate(); cycleShift() }, Modifier.weight(SHIFT_WEIGHT).fillMaxHeight())
                 QWERTY_ROWS[2].forEachIndexed { i, ch ->
-                    QwertyKey(ch, QWERTY_SUP_ROW2.getOrNull(i), letter(ch), { pressKey(letter(ch)) }, swipeSup, Modifier.weight(1f).fillMaxHeight())
+                    QwertyKey(ch, QWERTY_SUP_ROW2.getOrNull(i), letter(ch), { pressKey(letter(ch)) }, swipeChar, Modifier.weight(1f).fillMaxHeight())
                 }
                 RepeatKeySurface(Modifier.weight(SHIFT_WEIGHT).fillMaxHeight(), KbColors.Gray, onPress = { host.vibrate(); host.backspaceChar() }) {
                     BackspaceIcon()
@@ -182,11 +182,11 @@ private fun ColumnScope.QwertyRow(
     }
 }
 
-/** QWERTY 字母键（主字母居中 + 可选右上角上标提示；有上标 → 上划输入上标符号）。
- *  上划手势：press → 上滑超过阈值（垂直主导）→ 输入上标；否则松手 → 点按字母。 */
+/** QWERTY 字母键（主字母居中 + 可选上标提示；上划输入上标符号、下划输入大写字母）。
+ *  手势：press → 上/下滑超阈值（垂直主导）→ 上标/大写；否则松手 → 点按字母。 */
 @Composable
 private fun QwertyKey(ch: String, sup: String?, display: String, onClick: () -> Unit, onSwipe: (String) -> Unit, modifier: Modifier) {
-    // 行3（无上标）：简单点击，不引入上划手势。
+    // 无上标兜底分支（当前三行均有上标，实际不走此路径）：简单点击，不含划动手势。
     if (sup == null) {
         KeySurface(modifier, KbColors.Key, onClick) {
             Text(display, fontSize = fixedSp(17.25f), color = KbColors.CandText, modifier = Modifier.align(Alignment.Center))
@@ -194,7 +194,7 @@ private fun QwertyKey(ch: String, sup: String?, display: String, onClick: () -> 
         return
     }
     var pressed by remember { mutableStateOf(false) }
-    // 上划阈值 ≈ 1/4 键高（约 12dp），上滑 + 垂直主导才触发（避免横滑/抖动误触）。
+    // 上/下划阈值 ≈ 1/4 键高（约 12dp），垂直主导才触发（避免横滑/抖动误触）。
     val swipeThresh = with(LocalDensity.current) { 12.dp.toPx() }
     Box(
         modifier.clip(shape).background(if (pressed) darken(KbColors.Key) else KbColors.Key)
@@ -209,16 +209,15 @@ private fun QwertyKey(ch: String, sup: String?, display: String, onClick: () -> 
                         val event = awaitPointerEvent()
                         val change = event.changes.first { it.id == down.id }
                         if (change.changedToUp()) {
-                            if (!swiped) onClick() // 未上划 → 点按字母
+                            if (!swiped) onClick() // 未划动 → 点按字母
                             pressed = false
                             break
                         }
                         totalDy += change.positionChange().y
                         totalDx += change.positionChange().x
-                        if (!swiped && totalDy < -swipeThresh && abs(totalDy) > abs(totalDx)) {
-                            swiped = true
-                            onSwipe(sup)
-                            pressed = false
+                        if (!swiped && abs(totalDy) > abs(totalDx)) {
+                            if (totalDy < -swipeThresh) { swiped = true; onSwipe(sup); pressed = false } // 上划 → 上标符号
+                            else if (totalDy > swipeThresh) { swiped = true; onSwipe(ch.uppercase()); pressed = false } // 下划 → 大写字母
                         }
                         if (swiped) change.consume()
                     }
