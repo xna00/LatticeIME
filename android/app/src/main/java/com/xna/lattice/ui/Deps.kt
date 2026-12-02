@@ -164,10 +164,11 @@ fun LatticeImeRoot(
         var panel by remember { mutableStateOf(KbPanel.Nine) }
         val panelStack = remember { mutableListOf<KbPanel>() }
         // 集中式切面板：覆盖面板（数字/符号/emoji/设置）压栈来源；emoji 从 123 进不入栈（返回回 123 的来源，
-        // 用户要求「123 不用返回 emoji 面板」）。九键切走的 clearAll 在 NineKeyKeyboard 内部（九键的事九键管）。
+        // 用户要求「123 不用返回 emoji 面板」）。剪贴板从光标面板进也 replaceState：光标面板只是入口，
+        // 剪贴板返回直接回来源（不回光标面板）。九键切走的 clearAll 在 NineKeyKeyboard 内部（九键的事九键管）。
         val openPanel: (KbPanel) -> Unit = { p ->
             val isOverlay = p == KbPanel.Num || p == KbPanel.Symbols || p == KbPanel.Emoji || p == KbPanel.Settings || p == KbPanel.Cursor || p == KbPanel.Clip
-            if (isOverlay && !(p == KbPanel.Emoji && panel == KbPanel.Num)) panelStack.add(panel)
+            if (isOverlay && !(p == KbPanel.Emoji && panel == KbPanel.Num) && !(p == KbPanel.Clip && panel == KbPanel.Cursor)) panelStack.add(panel)
             panel = p
         }
         // 覆盖面板「返回/关闭」：弹栈回源（栈空兜底回九键）。
