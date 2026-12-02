@@ -32,15 +32,15 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import com.xna.lattice.core.UserCounts
 import com.xna.lattice.ui.CursorDir
+import com.xna.lattice.ui.CursorHost
 import com.xna.lattice.ui.EditorActions
 import com.xna.lattice.ui.LatticeImeRoot
 import com.xna.lattice.ui.NineKeyController
-import com.xna.lattice.ui.NineKeyHost
 import com.xna.lattice.ui.UserStore
 import com.xna.lattice.ui.editorAction
 import java.io.File
 
-class LatticeImeService : InputMethodService(), NineKeyHost,
+class LatticeImeService : InputMethodService(), CursorHost,
     LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner {
 
     private val userStore: UserStore by lazy { PrefsUserStore(this) }

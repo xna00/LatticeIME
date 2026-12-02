@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.dp
 /** 剪贴板面板（光标面板「剪贴板」按钮进入）：header + 历史条目列表 + 底部清空。
  *  条目白底圆角卡：点卡=粘贴（文本 commitText；图片 commitContent/降级）；右侧 ✕ 删单条。历史存 ClipboardStore（持久化）。 */
 @Composable
-fun ClipboardPanel(host: NineKeyHost, store: ClipboardStore, onClose: () -> Unit) {
+fun ClipboardPanel(host: CursorHost, store: ClipboardStore, onClose: () -> Unit) {
     val m = kbMetrics()
     val gapX = m.gapX.dp
     PanelShell {
@@ -70,7 +70,7 @@ fun ClipboardPanel(host: NineKeyHost, store: ClipboardStore, onClose: () -> Unit
 
 /** 文本条目卡：点=粘贴上屏（面板不关），右 ✕ 删除。 */
 @Composable
-private fun ClipTextRow(host: NineKeyHost, store: ClipboardStore, item: ClipItem.Text) {
+private fun ClipTextRow(host: CursorHost, store: ClipboardStore, item: ClipItem.Text) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp)).background(Color.White)
             .clickable { host.vibrate(); host.cursorPasteText(item.text) }
@@ -88,7 +88,7 @@ private fun ClipTextRow(host: NineKeyHost, store: ClipboardStore, item: ClipItem
 
 /** 图片条目卡：缩略图（高 96dp，宽按比例，圆角），点=粘贴图片（commitContent/降级），右 ✕ 删除。 */
 @Composable
-private fun ClipImageRow(host: NineKeyHost, store: ClipboardStore, item: ClipItem.Image) {
+private fun ClipImageRow(host: CursorHost, store: ClipboardStore, item: ClipItem.Image) {
     val file = remember(item.id) { store.imageFile(item.id) }
     val bmp = remember(item.id) {
         runCatching { android.graphics.BitmapFactory.decodeFile(file.absolutePath) }.getOrNull()

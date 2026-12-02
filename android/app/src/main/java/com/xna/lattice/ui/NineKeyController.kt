@@ -2,6 +2,7 @@
 //   持有 es（不可变 Engine）+ 组合级撤销栈（外部快照）+ 上屏联想 + 声韵hint开关。
 //   AI 重排：maybeRerank 在 engineDispatch/backspace 尾部闭环（异步打分，过期 key 丢弃）。
 //   宿主回调（上屏/退格/振动）与用户词频持久化经接口注入，JVM 可测。
+//   光标控制面板（选择模式/分发）拆到 CursorController.kt（独立关注点）；本类只做引擎编排 + 重排。
 package com.xna.lattice.ui
 
 import androidx.compose.runtime.getValue
@@ -31,10 +32,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 // 注意：pinyinRaw 在本包 Helpers.kt（ui 层展示函数），非 core
 
-/** 光标控制面板方向盘方向（工具栏 `‹I›` 面板）。 */
-enum class CursorDir { Up, Down, Left, Right }
-
-/** IME 宿主：上屏/退格/振动 + 上文读取（LatticeImeService 实现；测试用 fake）。 */
+/** IME 宿主：上屏/退格/振动 + 上文读取（LatticeImeService 实现；测试用 fake）。光标面板见 CursorHost。 */
 interface NineKeyHost {
     fun commitText(text: String)
     /** 成对插入：插入 text 后光标回退 cursorBack（如「《》」插完光标在中间）；默认实现忽略回退。 */
@@ -51,27 +49,6 @@ interface NineKeyHost {
     fun performImeAction() {
         commitText("\n")
     }
-
-    // ---- 光标控制面板（工具栏 `‹I›`；默认 no-op，IME 层实现走 InputConnection/系统剪贴板）----
-
-    /** 移动光标一格（extend=选择模式：扩展选区）。 */
-    fun cursorMove(dir: CursorDir, extend: Boolean) {}
-    /** 选择模式开关同步（「开始选择」toggle；IME 层据此重置选区锚点）。 */
-    fun cursorSelectingChanged(selecting: Boolean) {}
-    /** 跳到光标所在行行首。 */
-    fun cursorHome() {}
-    /** 跳到光标所在行行尾。 */
-    fun cursorEnd() {}
-    /** 全选当前输入框文本。 */
-    fun cursorSelectAll() {}
-    /** 复制：选区（无选区→光标所在行）写入系统剪贴板；返回复制文本（面板剪贴板历史用），失败返回 null。 */
-    fun cursorCopy(): String? = null
-    /** 粘贴系统剪贴板（替换当前选区）。 */
-    fun cursorPaste() {}
-    /** 粘贴指定文本（剪贴板历史条目；替换当前选区）。 */
-    fun cursorPasteText(text: String) {}
-    /** 粘贴剪贴板图片条目（id=store 落盘 id）：编辑器支持 commitContent image 用之；否则图写回系统剪贴板并提示。 */
-    fun pasteImage(id: String) {}
 }
 
 /** 用户词频持久化（IME 层用 SharedPreferences；测试用 in-memory）。 */
@@ -84,11 +61,14 @@ class NineKeyController(
     val scheme: Scheme,
     val decoder: Decoder,
     private val assoc: Assoc,
-    private val host: NineKeyHost,
+    private val host: CursorHost,
     private val userStore: UserStore,
     private val scope: CoroutineScope? = null,
 ) {
     private val engine = createEngine(scheme, decoder)
+
+    /** 光标控制面板（状态 + 分发）——独立关注点，从本类拆出（CursorController.kt）。 */
+    val cursor = CursorController(host)
 
     var es by mutableStateOf(engine.empty(userStore.loadCounts()))
         private set
@@ -309,49 +289,9 @@ class NineKeyController(
     /** 纯 UI 动作（面板切换/候选展开等）的按键反馈：统一在这里震动。 */
     fun tap() { host.vibrate() }
 
-    // ---- 光标控制面板（KbPanel.Cursor 分发：方向盘 + 选择 + 剪贴板；仅 IME 编辑态，不碰候选/联想） ----
-
-    /** 选择模式：「开始选择」toggle；开启后方向键扩展选区（再次点击取消）。 */
-    var cursorSelecting by mutableStateOf(false)
-        private set
-
     /** 进入/离开光标控制面板统一复位：清拼音组合 + 复位选择模式（面板自管状态）。 */
     fun resetCursorPanel() {
         clearAll()
-        cursorSelecting = false
-    }
-
-    /** 「开始选择」toggle：进入/退出选择模式（后续方向键扩展选区）；同步 IME 层选区锚点。 */
-    fun toggleCursorSelect() {
-        tap()
-        cursorSelecting = !cursorSelecting
-        host.cursorSelectingChanged(cursorSelecting)
-    }
-
-    /** 方向盘移动光标：选择模式下扩展选区（extend 由 host 侧实现）。 */
-    fun cursorMove(dir: CursorDir) { tap(); host.cursorMove(dir, cursorSelecting) }
-
-    /** 跳到光标所在行行首。 */
-    fun cursorHome() { tap(); host.cursorHome() }
-
-    /** 跳到光标所在行行尾。 */
-    fun cursorEnd() { tap(); host.cursorEnd() }
-
-    /** 全选当前输入框文本。 */
-    fun cursorSelectAll() { tap(); host.cursorSelectAll() }
-
-    /** 粘贴系统剪贴板（替换当前选区）。 */
-    fun cursorPaste() { tap(); host.cursorPaste() }
-
-    /** 面板退格：删光标前一字符（编辑态，不经拼音组合撤销栈）。 */
-    fun cursorBackspace() { tap(); host.backspaceChar() }
-
-    /** 面板回车：编辑器动作（无动作换行），同键盘回车键。 */
-    fun cursorEnter() { tap(); host.performImeAction() }
-
-    /** 复制（host 写系统剪贴板）；历史入 ClipboardStore（系统剪贴板监听自动收录，此处不重复记）。 */
-    fun cursorCopy() {
-        tap()
-        host.cursorCopy()
+        cursor.reset()
     }
 }

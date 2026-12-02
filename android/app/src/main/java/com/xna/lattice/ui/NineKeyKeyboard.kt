@@ -725,9 +725,10 @@ fun MicIcon(modifier: Modifier = Modifier.size(20.dp)) {
 
 /** 光标控制面板（KbPanel.Cursor 分发）：header（标题+返回）+ 内容（方向盘 + 选择 + 剪贴板入口）。
  *  打开/关闭自动复位面板状态（DisposableEffect）：清拼音组合 + 复位选择态，无需调用方/openPanel 处理。
+ *  光标状态/分发经 cursor（CursorController）；controller 仅用于进入复位（resetCursorPanel）与退格上划清空输入框。
  *  「剪贴板」按钮 → onOpenClip（打开剪贴板面板 KbPanel.Clip）。 */
 @Composable
-fun CursorPanel(controller: NineKeyController, onClose: () -> Unit, onOpenClip: () -> Unit) {
+fun CursorPanel(cursor: CursorController, controller: NineKeyController, onClose: () -> Unit, onOpenClip: () -> Unit) {
     val m = kbMetrics()
     val gapX = m.gapX9.dp
     // 面板自管状态：进入/离开自动复位（下次打开干净；不残留上次选择态）。
@@ -745,12 +746,12 @@ fun CursorPanel(controller: NineKeyController, onClose: () -> Unit, onOpenClip: 
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gapX)) {
                 // 左半：方向盘 + 底部行首/行尾（左半 ≈ 2/3 宽，对齐百度 0.67:0.33）。
                 Column(Modifier.weight(2f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gapX)) {
-                    WheelPad(controller, Modifier.weight(3.8f).fillMaxWidth())
+                    WheelPad(cursor, Modifier.weight(3.8f).fillMaxWidth())
                     Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(gapX)) {
-                        KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Key, onClick = { controller.cursorHome() }, desc = "行首") {
+                        KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Key, onClick = { cursor.home() }, desc = "行首") {
                             LineEndIcon(leading = true)
                         }
-                        KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Key, onClick = { controller.cursorEnd() }, desc = "行尾") {
+                        KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Key, onClick = { cursor.end() }, desc = "行尾") {
                             LineEndIcon(leading = false)
                         }
                     }
@@ -758,18 +759,18 @@ fun CursorPanel(controller: NineKeyController, onClose: () -> Unit, onOpenClip: 
                 // 右半：3×2 网格（全选/退格、复制/回车、粘贴/剪贴板），灰底。
                 Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gapX)) {
                     Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gapX)) {
-                        KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onClick = { controller.cursorSelectAll() }) {
+                        KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onClick = { cursor.selectAll() }) {
                             Text("全选", fontSize = fixedSp(14.625f), color = KbColors.CandText)
                         }
-                        RepeatKeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onPress = { controller.cursorBackspace() }, onSwipeUp = { controller.clearInputField() }, desc = "退格") {
+                        RepeatKeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onPress = { cursor.backspace() }, onSwipeUp = { controller.clearInputField() }, desc = "退格") {
                             BackspaceIcon()
                         }
                     }
                     Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gapX)) {
-                        KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onClick = { controller.cursorCopy() }) {
+                        KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onClick = { cursor.copy() }) {
                             Text("复制", fontSize = fixedSp(14.625f), color = KbColors.CandText)
                         }
-                        KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onClick = { controller.cursorEnter() }, desc = "回车") {
+                        KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onClick = { cursor.enter() }, desc = "回车") {
                             Image(
                                 painterResource(R.drawable.bd_enter), contentDescription = null,
                                 modifier = Modifier.size(20.dp), colorFilter = ColorFilter.tint(KbColors.CandText),
@@ -777,7 +778,7 @@ fun CursorPanel(controller: NineKeyController, onClose: () -> Unit, onOpenClip: 
                         }
                     }
                     Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gapX)) {
-                        KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onClick = { controller.cursorPaste() }) {
+                        KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onClick = { cursor.paste() }) {
                             Text("粘贴", fontSize = fixedSp(14.625f), color = KbColors.CandText)
                         }
                         KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onClick = { onOpenClip() }) {
@@ -792,26 +793,26 @@ fun CursorPanel(controller: NineKeyController, onClose: () -> Unit, onOpenClip: 
 
 /** 方向盘：大圆 + ∧∨‹› 移光标 + 圆心「开始选择」（选择模式 toggle）。 */
 @Composable
-fun WheelPad(controller: NineKeyController, modifier: Modifier) {
+fun WheelPad(cursor: CursorController, modifier: Modifier) {
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val dia = minOf(maxWidth.value, maxHeight.value) * 0.82f
         val circle = dia.dp
         Box(Modifier.size(circle).clip(CircleShape).background(Color(0xFFF4F4F4)), contentAlignment = Alignment.Center) {
-            CursorArrow(CursorDir.Up, { controller.cursorMove(CursorDir.Up) },
+            CursorArrow(CursorDir.Up, { cursor.move(CursorDir.Up) },
                 Modifier.align(Alignment.TopCenter).padding(top = (dia * 0.07f).dp))
-            CursorArrow(CursorDir.Down, { controller.cursorMove(CursorDir.Down) },
+            CursorArrow(CursorDir.Down, { cursor.move(CursorDir.Down) },
                 Modifier.align(Alignment.BottomCenter).padding(bottom = (dia * 0.07f).dp))
-            CursorArrow(CursorDir.Left, { controller.cursorMove(CursorDir.Left) },
+            CursorArrow(CursorDir.Left, { cursor.move(CursorDir.Left) },
                 Modifier.align(Alignment.CenterStart).padding(start = (dia * 0.07f).dp))
-            CursorArrow(CursorDir.Right, { controller.cursorMove(CursorDir.Right) },
+            CursorArrow(CursorDir.Right, { cursor.move(CursorDir.Right) },
                 Modifier.align(Alignment.CenterEnd).padding(end = (dia * 0.07f).dp))
             // 圆心「开始选择」按钮：选择模式高亮（蓝底白字）。
-            val sel = controller.cursorSelecting
+            val sel = cursor.cursorSelecting
             Box(
                 Modifier.size(circle * 0.46f).clip(CircleShape)
                     .background(if (sel) KbColors.Blue else Color.White)
                     .border(1.dp, if (sel) KbColors.Blue else Color(0xFFD8D8D8), CircleShape)
-                    .clickable { controller.toggleCursorSelect() },
+                    .clickable { cursor.toggleSelect() },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(

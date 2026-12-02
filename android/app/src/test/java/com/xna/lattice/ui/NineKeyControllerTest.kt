@@ -13,7 +13,7 @@ import java.io.File
 
 class NineKeyControllerTest {
 
-    class FakeHost : NineKeyHost {
+    class FakeHost : CursorHost {
         val committed = mutableListOf<String>()
         var backspaces = 0
         var vibrations = 0
@@ -166,29 +166,29 @@ class NineKeyControllerTest {
         val (c, _) = controller()
         c.onKey("6")
         assertTrue(c.buffer.isNotEmpty())
-        c.toggleCursorSelect() // 先有残留选择态
+        c.cursor.toggleSelect() // 先有残留选择态
         c.resetCursorPanel()
         assertTrue("复位应清空拼音组合", c.buffer.isEmpty())
-        assertTrue("复位应复位选择模式", !c.cursorSelecting)
+        assertTrue("复位应复位选择模式", !c.cursor.cursorSelecting)
     }
 
     @Test
     fun `开始选择 toggle；方向键移动带不带选择标志`() {
         val (c, host) = controller()
-        c.toggleCursorSelect()
-        assertTrue(c.cursorSelecting)
-        c.cursorMove(CursorDir.Left)
+        c.cursor.toggleSelect()
+        assertTrue(c.cursor.cursorSelecting)
+        c.cursor.move(CursorDir.Left)
         assertEquals(listOf(CursorDir.Left to true), host.cursorMoves)
-        c.toggleCursorSelect()
-        assertTrue(!c.cursorSelecting)
-        c.cursorMove(CursorDir.Right)
+        c.cursor.toggleSelect()
+        assertTrue(!c.cursor.cursorSelecting)
+        c.cursor.move(CursorDir.Right)
         assertEquals(CursorDir.Right to false, host.cursorMoves.last())
     }
 
     @Test
     fun `行首行尾全选粘贴转发宿主`() {
         val (c, host) = controller()
-        c.cursorHome(); c.cursorEnd(); c.cursorSelectAll(); c.cursorPaste(); c.cursorBackspace()
+        c.cursor.home(); c.cursor.end(); c.cursor.selectAll(); c.cursor.paste(); c.cursor.backspace()
         assertEquals(1, host.homes)
         assertEquals(1, host.ends)
         assertEquals(1, host.selectAlls)
@@ -200,7 +200,7 @@ class NineKeyControllerTest {
     fun `复制走 host 写系统剪贴板（历史由 ClipboardStore 经系统监听收录）`() {
         val (c, host) = controller()
         host.copied = "甲"
-        c.cursorCopy()
+        c.cursor.copy()
         assertEquals("甲", host.copyCalls.lastOrNull())
     }
 }

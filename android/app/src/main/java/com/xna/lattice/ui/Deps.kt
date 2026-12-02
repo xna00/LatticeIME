@@ -86,7 +86,7 @@ private fun loadRerankerAsset(context: Context) {
 /** IME 顶层 Composable：加载依赖（后台）→ 建控制器 → 面板切换（九键/QWERTY/数字/符号）。 */
 @Composable
 fun LatticeImeRoot(
-    host: NineKeyHost,
+    host: CursorHost,
     userStore: UserStore,
     onControllerReady: (NineKeyController) -> Unit = {},
     /** 左下角「切换输入法」按钮动作（由 IME 服务实现；不进面板/宿主接口，仅根组件使用）。 */
@@ -221,7 +221,7 @@ fun LatticeImeRoot(
                 KbPanel.Symbols -> SymbolKeyboard(host, onClose = closeOverlay)
                 KbPanel.Emoji -> EmojiKeyboard(host, onClose = closeOverlay)
                 KbPanel.Settings -> SettingsPanel(host, onClose = closeOverlay)
-                KbPanel.Cursor -> CursorPanel(controller, onClose = closeOverlay, onOpenClip = { openPanel(KbPanel.Clip) })
+                KbPanel.Cursor -> CursorPanel(controller.cursor, controller, onClose = closeOverlay, onOpenClip = { openPanel(KbPanel.Clip) })
                 KbPanel.Clip -> ClipboardPanel(host, clipStore, onClose = closeOverlay)
                 }
                 // 底部 nav 空白盒（高度 = 导航栏）：原由各面板 padding 占位，改为统一空白盒，
