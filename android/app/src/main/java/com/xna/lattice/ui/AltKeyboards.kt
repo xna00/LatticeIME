@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -245,6 +246,10 @@ private fun QwertyKey(ch: String, sup: String?, display: String, onClick: () -> 
         return
     }
     var pressed by remember { mutableStateOf(false) }
+    // 手势闭包经 rememberUpdatedState 引用最新值：shift 切换（onClick/onSwipe 换新 lambda）时
+    // pointerInput(sup) 不重启，但上/下划与点按仍走当前 shift 态的字符，避免捕获旧闭包（如大写锁定关闭后仍出大写）。
+    val curOnClick by rememberUpdatedState(onClick)
+    val curOnSwipe by rememberUpdatedState(onSwipe)
     // 上/下划阈值 ≈ 1/4 键高（约 12dp），垂直主导才触发（避免横滑/抖动误触）。
     val swipeThresh = with(LocalDensity.current) { 12.dp.toPx() }
     Box(
@@ -260,15 +265,15 @@ private fun QwertyKey(ch: String, sup: String?, display: String, onClick: () -> 
                         val event = awaitPointerEvent()
                         val change = event.changes.first { it.id == down.id }
                         if (change.changedToUp()) {
-                            if (!swiped) onClick() // 未划动 → 点按字母
+                            if (!swiped) curOnClick() // 未划动 → 点按字母
                             pressed = false
                             break
                         }
                         totalDy += change.positionChange().y
                         totalDx += change.positionChange().x
                         if (!swiped && abs(totalDy) > abs(totalDx)) {
-                            if (totalDy < -swipeThresh) { swiped = true; onSwipe(sup); pressed = false } // 上划 → 上标符号
-                            else if (totalDy > swipeThresh) { swiped = true; onSwipe(ch.uppercase()); pressed = false } // 下划 → 大写字母
+                            if (totalDy < -swipeThresh) { swiped = true; curOnSwipe(sup); pressed = false } // 上划 → 上标符号
+                            else if (totalDy > swipeThresh) { swiped = true; curOnSwipe(ch.uppercase()); pressed = false } // 下划 → 大写字母
                         }
                         if (swiped) change.consume()
                     }
