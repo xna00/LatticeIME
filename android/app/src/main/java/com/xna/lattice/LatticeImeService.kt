@@ -16,7 +16,6 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
-import android.os.Build
 import android.widget.Toast
 import androidx.core.content.FileProvider
 import androidx.core.view.inputmethod.EditorInfoCompat
@@ -339,24 +338,30 @@ class LatticeImeService : InputMethodService(), NineKeyHost,
         currentInputConnection?.commitText(text, 1)
     }
 
-    /** 粘贴剪贴板图片条目：编辑器支持 commitContent image 则直插；否则图写回系统剪贴板 + 提示长按粘贴。 */
+    /** 粘贴剪贴板图片条目：编辑器支持 commitContent image 则直插；不支持/插入失败仅 Toast（不写回系统剪贴板——这类编辑器贴图片基本无效，且 setPrimaryClip 会触发监听重复入库）。 */
     override fun pasteImage(id: String) {
         val file = File(filesDir, "clipboard_imgs/$id.png")
         if (!file.exists()) return
-        val mime = "image/png"
         val ic = currentInputConnection ?: return
         val editorInfo = currentInputEditorInfo
         val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
-        if (editorInfo != null && Build.VERSION.SDK_INT >= 25) {
-            val supported = EditorInfoCompat.getContentMimeTypes(editorInfo).any { ClipDescription.compareMimeTypes(it, mime) }
+        if (editorInfo != null) {
+            val supported = EditorInfoCompat.getContentMimeTypes(editorInfo).any { it.startsWith("image/") }
             if (supported) {
-                val info = InputContentInfoCompat(uri, ClipDescription("剪贴板图片", arrayOf(mime)), null)
-                if (InputConnectionCompat.commitContent(ic, editorInfo, info, InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null)) return
+                val info = InputContentInfoCompat(
+                    uri, ClipDescription("image", arrayOf("image/png", "image/jpeg", "image/gif")), null,
+                )
+                // 发送方侧先授予 URI 读权限（微信收到 commitContent 后要读 URI；不先 grant 会 SecurityException → 编辑器拒收）。
+                // 异常时 flags=0 重试；仍失败才走提示。
+                try {
+                    info.requestPermission()
+                    if (InputConnectionCompat.commitContent(ic, editorInfo, info, InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null)) return
+                } catch (e: Exception) {
+                    if (InputConnectionCompat.commitContent(ic, editorInfo, info, 0, null)) return
+                }
             }
         }
-        // 降级：uri 写系统剪贴板（长按输入框粘贴），并提示。
-        clipboard()?.setPrimaryClip(ClipData.newUri(contentResolver, "lattice", uri))
-        Toast.makeText(this, "已复制图片，请长按输入框粘贴", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "当前输入框不支持图片", Toast.LENGTH_SHORT).show()
     }
 
     private fun clipboard(): ClipboardManager? =
