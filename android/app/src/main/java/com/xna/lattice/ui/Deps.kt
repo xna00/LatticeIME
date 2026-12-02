@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -104,6 +105,17 @@ fun LatticeImeRoot(
     } else {
         val scope = rememberCoroutineScope()
         val controller = remember(d) { NineKeyController(d.scheme, d.decoder, d.assoc, host, userStore, scope = scope) }
+        // 剪贴板历史（Service 级持久化 store）+ 系统剪贴板监听：任何 App 复制文本自动入历史。
+        val clipStore = remember { ClipboardStore.create(context.applicationContext) }
+        DisposableEffect(clipStore) {
+            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            val listener = android.content.ClipboardManager.OnPrimaryClipChangedListener {
+                val clip = cm.primaryClip?.takeIf { it.itemCount > 0 } ?: return@OnPrimaryClipChangedListener
+                clip.getItemAt(0).coerceToText(context)?.toString()?.let { clipStore.add(it) }
+            }
+            cm.addPrimaryClipChangedListener(listener)
+            onDispose { cm.removePrimaryClipChangedListener(listener) }
+        }
         LaunchedEffect(controller) { onControllerReady(controller) }
         // AI 重排器：后台加载（8MB 模型）；失败降级（保持原序，不崩溃）。
         //   deps 就绪后启动（controller 已建）：加载完成同步 rerankerState，避免构造时竞态。
@@ -130,7 +142,7 @@ fun LatticeImeRoot(
         // 集中式切面板：覆盖面板（数字/符号/emoji/设置）压栈来源；emoji 从 123 进不入栈（返回回 123 的来源，
         // 用户要求「123 不用返回 emoji 面板」）。九键切走的 clearAll 在 NineKeyKeyboard 内部（九键的事九键管）。
         val openPanel: (KbPanel) -> Unit = { p ->
-            val isOverlay = p == KbPanel.Num || p == KbPanel.Symbols || p == KbPanel.Emoji || p == KbPanel.Settings || p == KbPanel.Cursor
+            val isOverlay = p == KbPanel.Num || p == KbPanel.Symbols || p == KbPanel.Emoji || p == KbPanel.Settings || p == KbPanel.Cursor || p == KbPanel.Clip
             if (isOverlay && !(p == KbPanel.Emoji && panel == KbPanel.Num)) panelStack.add(panel)
             panel = p
         }
@@ -181,7 +193,8 @@ fun LatticeImeRoot(
                 KbPanel.Symbols -> SymbolKeyboard(host, onClose = closeOverlay)
                 KbPanel.Emoji -> EmojiKeyboard(host, onClose = closeOverlay)
                 KbPanel.Settings -> SettingsPanel(host, onClose = closeOverlay)
-                KbPanel.Cursor -> CursorPanel(controller, onClose = closeOverlay)
+                KbPanel.Cursor -> CursorPanel(controller, onClose = closeOverlay, onOpenClip = { openPanel(KbPanel.Clip) })
+                KbPanel.Clip -> ClipboardPanel(host, clipStore, onClose = closeOverlay)
                 }
                 // 底部 nav 空白盒（高度 = 导航栏）：原由各面板 padding 占位，改为统一空白盒，
                 //   空白区左下角放「切换输入法」图标（开关控制）。

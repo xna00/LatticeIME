@@ -312,18 +312,11 @@ class NineKeyController(
     /** 选择模式：「开始选择」toggle；开启后方向键扩展选区（再次点击取消）。 */
     var cursorSelecting by mutableStateOf(false)
         private set
-    /** 剪贴板历史（本会话复制内容，去重置顶、上限 MAX_CLIP_HISTORY；「剪贴板」按钮弹出）。 */
-    var clipHistory by mutableStateOf<List<String>>(emptyList())
-        private set
-    /** 剪贴板历史行是否展开（「剪贴板」按钮 toggle）。 */
-    var clipHistoryOpen by mutableStateOf(false)
-        private set
 
-    /** 进入/离开光标控制面板统一复位：清拼音组合 + 复位选择模式 + 复位剪贴板历史展开（面板自管状态）。 */
+    /** 进入/离开光标控制面板统一复位：清拼音组合 + 复位选择模式（面板自管状态）。 */
     fun resetCursorPanel() {
         clearAll()
         cursorSelecting = false
-        clipHistoryOpen = false
     }
 
     /** 「开始选择」toggle：进入/退出选择模式（后续方向键扩展选区）；同步 IME 层选区锚点。 */
@@ -354,23 +347,9 @@ class NineKeyController(
     /** 面板回车：编辑器动作（无动作换行），同键盘回车键。 */
     fun cursorEnter() { tap(); host.performImeAction() }
 
-    /** 复制（host 写系统剪贴板）；复制结果入本会话剪贴板历史（去重置顶）。 */
+    /** 复制（host 写系统剪贴板）；历史入 ClipboardStore（系统剪贴板监听自动收录，此处不重复记）。 */
     fun cursorCopy() {
         tap()
-        val t = host.cursorCopy() ?: return
-        if (t.isNotEmpty()) clipHistory = (listOf(t) + clipHistory.filter { it != t }).take(MAX_CLIP_HISTORY)
-    }
-
-    /** 粘贴剪贴板历史条目（直接上屏该文本）。 */
-    fun cursorPasteHistory(text: String) { tap(); host.cursorPasteText(text) }
-
-    /** 「剪贴板」按钮 toggle：展开/收起剪贴板历史行。 */
-    fun toggleClipHistory() { tap(); clipHistoryOpen = !clipHistoryOpen }
-
-    fun closeClipHistory() { clipHistoryOpen = false }
-
-    companion object {
-        /** 剪贴板历史上限（本会话；去重置顶）。 */
-        const val MAX_CLIP_HISTORY = 20
+        host.cursorCopy()
     }
 }

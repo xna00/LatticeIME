@@ -343,7 +343,7 @@ fun ToolButtons(
         ) {
             ToolIcon(R.drawable.bd_toolbar_menu)
         }
-        ToolIcon(R.drawable.bd_toolbar_keyboard)
+        ToolIcon(R.drawable.bd_toolbar_keyboard, desc = "键盘")
         // emoji 入口（百度工具条第 3 图标笑脸；28dp 触控盒）。
         Box(
             Modifier.size(28.dp)
@@ -365,8 +365,8 @@ fun ToolButtons(
                 modifier = Modifier.size(21.dp),
             )
         }
-        ToolIcon(R.drawable.bd_toolbar_voice)
-        ToolIcon(R.drawable.bd_toolbar_read)
+        ToolIcon(R.drawable.bd_toolbar_voice, desc = "语音")
+        ToolIcon(R.drawable.bd_toolbar_read, desc = "朗读")
         // 收起键盘（百度工具条最右 chevron；功能保留）。
         Box(
             Modifier.size(28.dp)
@@ -381,9 +381,9 @@ fun ToolButtons(
 
 /** 工具条图标（百度 PNG 复用；先只放图标不接功能）。 */
 @Composable
-private fun ToolIcon(res: Int, modifier: Modifier = Modifier) {
+private fun ToolIcon(res: Int, modifier: Modifier = Modifier, desc: String? = null) {
     Image(
-        painterResource(res), contentDescription = null,
+        painterResource(res), contentDescription = desc,
         modifier = modifier.size(21.dp),
     )
 }
@@ -484,7 +484,7 @@ fun GridKey(d: String, controller: NineKeyController, modifier: Modifier) {
 @Composable
 fun FuncCol(controller: NineKeyController, modifier: Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(kbMetrics().gapY9.dp)) {
-        RepeatKeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onPress = { controller.backspace() }, onSwipeUp = { controller.clearInputField() }) {
+        RepeatKeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onPress = { controller.backspace() }, onSwipeUp = { controller.clearInputField() }, desc = "退格") {
             BackspaceIcon()
         }
         KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onClick = { controller.tap(); controller.clearAll() }) {
@@ -588,16 +588,16 @@ fun Bottom(
         KeySurface(Modifier.weight(1.6f).fillMaxHeight(), KbColors.Gray, onClick = { controller.tap(); openPanel(KbPanel.Num) }) {
             Text("123", fontSize = fixedSp(16.5f), color = KbColors.CandText)
         }
-        KeySurface(Modifier.weight(3.49f).fillMaxHeight(), KbColors.Key, onClick = { controller.space() }) {
+        KeySurface(Modifier.weight(3.49f).fillMaxHeight(), KbColors.Key, onClick = { controller.space() }, desc = "空格") {
             MicIcon()
         }
-        KeySurface(Modifier.weight(1.6f).fillMaxHeight(), KbColors.Gray, onClick = { controller.tap(); openPanel(KbPanel.Qwerty) }) {
+        KeySurface(Modifier.weight(1.6f).fillMaxHeight(), KbColors.Gray, onClick = { controller.tap(); openPanel(KbPanel.Qwerty) }, desc = "中英") {
             LangToggleLabel(activeCn = true) // 九键=中文态：中 激活
         }
         // 右下键随态切换（百度）：有拼音=确认；无拼音=输入框动作（搜索/发送/前往…），无动作则回车箭头。
         val imeAction by ImeStatusBus.imeAction
         val actionLabel = if (controller.hasPinyin) null else editorActionLabel(imeAction)
-        KeySurface(Modifier.weight(1.61f).fillMaxHeight(), KbColors.Blue, onClick = { controller.confirmPinyin() }) {
+        KeySurface(Modifier.weight(1.61f).fillMaxHeight(), KbColors.Blue, onClick = { controller.confirmPinyin() }, desc = actionLabel ?: "确认") {
             when {
                 controller.hasPinyin ->
                     Text("确认", fontSize = fixedSp(16.5f), color = Color.White, fontWeight = FontWeight.SemiBold)
@@ -620,12 +620,14 @@ fun KeySurface(
     modifier: Modifier,
     bg: Color,
     onClick: () -> Unit,
+    desc: String? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     Box(
-        modifier.clip(shape).background(if (pressed) darken(bg) else bg)
+        modifier.semantics { if (desc != null) contentDescription = desc }
+            .clip(shape).background(if (pressed) darken(bg) else bg)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { content() }
@@ -640,6 +642,7 @@ fun RepeatKeySurface(
     bg: Color,
     onPress: () -> Unit,
     onSwipeUp: (() -> Unit)? = null,
+    desc: String? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     var pressed by remember { mutableStateOf(false) }
@@ -660,7 +663,8 @@ fun RepeatKeySurface(
         }
     }
     Box(
-        modifier.clip(shape).background(if (pressed) darken(bg) else bg)
+        modifier.semantics { if (desc != null) contentDescription = desc }
+            .clip(shape).background(if (pressed) darken(bg) else bg)
             .pointerInput(onSwipeUp, onPress) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
@@ -718,13 +722,14 @@ fun MicIcon(modifier: Modifier = Modifier.size(20.dp)) {
 
 // ---- 光标控制面板（工具栏 `‹I›` toggle；百度光标面板复刻：方向盘 + 选择 + 剪贴板）----
 
-/** 光标控制面板（KbPanel.Cursor 分发）：header（标题+返回）+ 内容（方向盘 + 选择 + 剪贴板）。
- *  打开/关闭自动复位面板状态（DisposableEffect）：清拼音组合 + 复位选择/剪贴板态，无需调用方/openPanel 处理。 */
+/** 光标控制面板（KbPanel.Cursor 分发）：header（标题+返回）+ 内容（方向盘 + 选择 + 剪贴板入口）。
+ *  打开/关闭自动复位面板状态（DisposableEffect）：清拼音组合 + 复位选择态，无需调用方/openPanel 处理。
+ *  「剪贴板」按钮 → onOpenClip（打开剪贴板面板 KbPanel.Clip）。 */
 @Composable
-fun CursorPanel(controller: NineKeyController, onClose: () -> Unit) {
+fun CursorPanel(controller: NineKeyController, onClose: () -> Unit, onOpenClip: () -> Unit) {
     val m = kbMetrics()
     val gapX = m.gapX9.dp
-    // 面板自管状态：进入/离开自动复位（下次打开干净；不残留上次选择/剪贴板展开）。
+    // 面板自管状态：进入/离开自动复位（下次打开干净；不残留上次选择态）。
     DisposableEffect(Unit) {
         controller.resetCursorPanel()
         onDispose { controller.resetCursorPanel() }
@@ -736,19 +741,15 @@ fun CursorPanel(controller: NineKeyController, onClose: () -> Unit) {
             Modifier.fillMaxWidth().weight(1f).padding(horizontal = gapX),
             verticalArrangement = Arrangement.spacedBy(m.gapY9.dp),
         ) {
-            // 剪贴板历史行（「剪贴板」按钮展开；横向滚动候选 + × 关闭）。
-            if (controller.clipHistoryOpen && controller.clipHistory.isNotEmpty()) {
-                ClipHistoryRow(controller, Modifier.fillMaxWidth().height(m.candH.dp))
-            }
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gapX)) {
                 // 左半：方向盘 + 底部行首/行尾（左半 ≈ 2/3 宽，对齐百度 0.67:0.33）。
                 Column(Modifier.weight(2f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gapX)) {
                     WheelPad(controller, Modifier.weight(3.8f).fillMaxWidth())
                     Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(gapX)) {
-                        KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Key, onClick = { controller.cursorHome() }) {
+                        KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Key, onClick = { controller.cursorHome() }, desc = "行首") {
                             LineEndIcon(leading = true)
                         }
-                        KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Key, onClick = { controller.cursorEnd() }) {
+                        KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Key, onClick = { controller.cursorEnd() }, desc = "行尾") {
                             LineEndIcon(leading = false)
                         }
                     }
@@ -759,7 +760,7 @@ fun CursorPanel(controller: NineKeyController, onClose: () -> Unit) {
                         KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onClick = { controller.cursorSelectAll() }) {
                             Text("全选", fontSize = fixedSp(14.625f), color = KbColors.CandText)
                         }
-                        RepeatKeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onPress = { controller.cursorBackspace() }, onSwipeUp = { controller.clearInputField() }) {
+                        RepeatKeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onPress = { controller.cursorBackspace() }, onSwipeUp = { controller.clearInputField() }, desc = "退格") {
                             BackspaceIcon()
                         }
                     }
@@ -767,7 +768,7 @@ fun CursorPanel(controller: NineKeyController, onClose: () -> Unit) {
                         KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onClick = { controller.cursorCopy() }) {
                             Text("复制", fontSize = fixedSp(14.625f), color = KbColors.CandText)
                         }
-                        KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onClick = { controller.cursorEnter() }) {
+                        KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onClick = { controller.cursorEnter() }, desc = "回车") {
                             Image(
                                 painterResource(R.drawable.bd_enter), contentDescription = null,
                                 modifier = Modifier.size(20.dp), colorFilter = ColorFilter.tint(KbColors.CandText),
@@ -778,11 +779,8 @@ fun CursorPanel(controller: NineKeyController, onClose: () -> Unit) {
                         KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onClick = { controller.cursorPaste() }) {
                             Text("粘贴", fontSize = fixedSp(14.625f), color = KbColors.CandText)
                         }
-                        KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onClick = { controller.toggleClipHistory() }) {
-                            Text(
-                                "剪贴板", fontSize = fixedSp(14.625f),
-                                color = if (controller.clipHistoryOpen) KbColors.Blue else KbColors.CandText,
-                            )
+                        KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onClick = { onOpenClip() }) {
+                            Text("剪贴板", fontSize = fixedSp(14.625f), color = KbColors.CandText)
                         }
                     }
                 }
@@ -885,36 +883,6 @@ private fun LineEndIcon(leading: Boolean, modifier: Modifier = Modifier.size(30.
             drawLine(c, Offset(tipX, midY), Offset(tipX - wing, midY - wing * 0.72f), sw, StrokeCap.Round)
             drawLine(c, Offset(tipX, midY), Offset(tipX - wing, midY + wing * 0.72f), sw, StrokeCap.Round)
             drawLine(c, Offset(tipX, midY), Offset(tipX - wing * 1.5f, midY), sw, StrokeCap.Round)
-        }
-    }
-}
-
-/** 剪贴板历史行（「剪贴板」按钮展开）：横向滚动条目，点击粘贴该条；× 关闭。 */
-@Composable
-private fun ClipHistoryRow(controller: NineKeyController, modifier: Modifier) {
-    Row(
-        modifier.clip(shape).background(KbColors.Gray).padding(start = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(
-            Modifier.weight(1f).fillMaxHeight().horizontalScroll(rememberScrollState()),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            controller.clipHistory.forEach { t ->
-                Box(
-                    Modifier.fillMaxHeight().clickable { controller.cursorPasteHistory(t) }.padding(horizontal = 5.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(t, fontSize = fixedSp(16f), color = KbColors.CandText, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        }
-        Box(
-            Modifier.width(30.dp).fillMaxHeight().clickable { controller.closeClipHistory() }
-                .semantics { contentDescription = "关闭剪贴板" },
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("×", fontSize = fixedSp(18f), color = Color(0xFF9E9EA6))
         }
     }
 }

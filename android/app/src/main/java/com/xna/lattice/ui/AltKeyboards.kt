@@ -65,8 +65,8 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-/** 键盘面板类型（web Keyboard：9keys/qwerty/num/symbols/emoji/settings；光标控制为 IME 面板）。 */
-enum class KbPanel { Nine, Qwerty, Num, Symbols, Emoji, Settings, Cursor }
+/** 键盘面板类型（web Keyboard：9keys/qwerty/num/symbols/emoji/settings；光标控制/剪贴板为 IME 面板）。 */
+enum class KbPanel { Nine, Qwerty, Num, Symbols, Emoji, Settings, Cursor, Clip }
 
 /** QWERTY 行2 缩进 = 横隙 × 此系数：使行2 键宽 = 行1 键宽 → s 落在 w/e 中线（标准阶梯错位）。
  *  推导 indent=(W-GX)/20=3.5503·GX（W=屏宽、GX=横隙）；随宽度缩放保持 s=(w+e)/2。 */
@@ -183,7 +183,7 @@ fun QwertyKeyboard(
                 QWERTY_ROWS[2].forEachIndexed { i, ch ->
                     QwertyKey(ch, QWERTY_SUP_ROW2.getOrNull(i), letter(ch), { pressKey(letter(ch)) }, swipeChar, Modifier.weight(1f).fillMaxHeight())
                 }
-                RepeatKeySurface(Modifier.weight(SHIFT_WEIGHT).fillMaxHeight(), KbColors.Gray, onPress = { host.vibrate(); host.backspaceChar() }, onSwipeUp = { host.vibrate(); host.clearInput() }) {
+                RepeatKeySurface(Modifier.weight(SHIFT_WEIGHT).fillMaxHeight(), KbColors.Gray, onPress = { host.vibrate(); host.backspaceChar() }, onSwipeUp = { host.vibrate(); host.clearInput() }, desc = "退格") {
                     BackspaceIcon()
                 }
             }
@@ -194,10 +194,10 @@ fun QwertyKeyboard(
             KeySurface(Modifier.weight(146f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); setPanel(KbPanel.Symbols) }) { Text("符", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
             KeySurface(Modifier.weight(146f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); setPanel(KbPanel.Num) }) { Text("123", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
             KeySurface(Modifier.weight(93f).fillMaxHeight(), KbColors.Key, onClick = { pressKey(",") }) { Text(",", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
-            KeySurface(Modifier.weight(265f).fillMaxHeight(), KbColors.Key, onClick = { pressKey(" ") }) { MicIcon() }
+            KeySurface(Modifier.weight(265f).fillMaxHeight(), KbColors.Key, onClick = { pressKey(" ") }, desc = "空格") { MicIcon() }
             KeySurface(Modifier.weight(93f).fillMaxHeight(), KbColors.Key, onClick = { pressKey(".") }) { Text(".", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
-            KeySurface(Modifier.weight(108f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); setPanel(KbPanel.Nine) }) { LangToggleLabel(activeCn = false) } // Qwerty=英文态：英 激活
-            KeySurface(Modifier.weight(147f).fillMaxHeight(), KbColors.Blue, onClick = { host.vibrate(); host.performImeAction() }) {
+            KeySurface(Modifier.weight(108f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); setPanel(KbPanel.Nine) }, desc = "中英") { LangToggleLabel(activeCn = false) } // Qwerty=英文态：英 激活
+            KeySurface(Modifier.weight(147f).fillMaxHeight(), KbColors.Blue, onClick = { host.vibrate(); host.performImeAction() }, desc = "回车") {
                 if (actionLabel != null) {
                     Text(actionLabel, fontSize = fixedSp(15f), color = Color.White, fontWeight = FontWeight.SemiBold)
                 } else {
@@ -297,7 +297,7 @@ private fun ShiftKey(mode: ShiftMode, onClick: () -> Unit, modifier: Modifier) {
         ShiftMode.Off -> { bg = KbColors.Gray; icon = R.drawable.bd_shift_unshifted; tint = Color(0xFF232323) }
         ShiftMode.Lock -> { bg = KbColors.Blue; icon = R.drawable.bd_shift_active; tint = Color.White }
     }
-    KeySurface(modifier, bg, onClick) {
+    KeySurface(modifier, bg, onClick, desc = "Shift") {
         Image(painterResource(icon), contentDescription = null,
             modifier = Modifier.size(22.dp),
             colorFilter = tint?.let { ColorFilter.tint(it) })
@@ -370,14 +370,14 @@ fun NumKeyboard(
                     for (d in listOf("3", "6", "9")) {
                         KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Key, onClick = { host.vibrate(); host.commitText(d) }) { Text(d, fontSize = fixedSp(18.75f), color = KbColors.CandText) }
                     }
-                    KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Key, onClick = { host.vibrate(); host.commitText(" ") }) { Text("空格", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
+                    KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Key, onClick = { host.vibrate(); host.commitText(" ") }, desc = "空格") { Text("空格", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
                 }
                 // 列5：⌫ . @ 确认
                 Column(Modifier.weight(150f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gapX)) {
-                    RepeatKeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onPress = { host.vibrate(); host.backspaceChar() }, onSwipeUp = { host.vibrate(); host.clearInput() }) { BackspaceIcon() }
+                    RepeatKeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onPress = { host.vibrate(); host.backspaceChar() }, onSwipeUp = { host.vibrate(); host.clearInput() }, desc = "退格") { BackspaceIcon() }
                     KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onClick = { host.vibrate(); host.commitText(".") }) { Text(".", fontSize = fixedSp(16.125f), color = KbColors.CandText) }
                     KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onClick = { host.vibrate(); host.commitText("@") }) { Text("@", fontSize = fixedSp(16.125f), color = KbColors.CandText) }
-                    KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Blue, onClick = { host.vibrate(); host.performImeAction() }) {
+                    KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Blue, onClick = { host.vibrate(); host.performImeAction() }, desc = actionLabel ?: "确认") {
                         Text(actionLabel ?: "确认", fontSize = fixedSp(16.5f), color = Color.White, fontWeight = FontWeight.SemiBold)
                     }
                 }
@@ -628,6 +628,61 @@ fun SettingsPanel(host: NineKeyHost, onClose: () -> Unit) {
             SettingsRow("AI 重排", aiRerank, { ImeSettings.setAiRerank(context, it) })
             val showImeSwitch by ImeStatusBus.showImeSwitch
             SettingsRow("显示键盘切换按钮", showImeSwitch, { ImeSettings.setShowImeSwitch(context, it) })
+        }
+    }
+}
+
+// ---- 剪贴板 ----
+
+/** 剪贴板面板（光标面板「剪贴板」按钮进入）：header + 历史条目列表 + 底部清空。
+ *  条目白底圆角卡：点卡=粘贴上屏（面板不关，可连贴多条）；右侧 ✕ 删单条。历史存 ClipboardStore（持久化）。 */
+@Composable
+fun ClipboardPanel(host: NineKeyHost, store: ClipboardStore, onClose: () -> Unit) {
+    val m = kbMetrics()
+    val gapX = m.gapX.dp
+    PanelShell {
+        OverlayHeader("剪贴板", onClose)
+        Spacer(Modifier.height(m.candGap.dp))
+        if (store.history.isEmpty()) {
+            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                Text("暂无剪贴板内容", fontSize = fixedSp(14.625f), color = Color(0xFF9E9EA6))
+            }
+        } else {
+            LazyColumn(
+                Modifier.fillMaxWidth().weight(1f).padding(horizontal = gapX),
+                verticalArrangement = Arrangement.spacedBy(m.gapY.dp),
+            ) {
+                items(store.history.size) { i ->
+                    val t = store.history[i]
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp)).background(Color.White)
+                            .clickable { host.vibrate(); host.cursorPasteText(t) }
+                            .padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            t, Modifier.weight(1f),
+                            fontSize = fixedSp(14.625f), color = KbColors.CandText,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        )
+                        Box(
+                            Modifier.size(28.dp).clickable { host.vibrate(); store.remove(t) }
+                                .semantics { contentDescription = "删除" },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text("✕", fontSize = fixedSp(14f), color = Color(0xFF9E9EA6))
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(m.gapY.dp))
+            // 底部操作行：清空全部。
+            Row(Modifier.fillMaxWidth().height(m.keyH.dp).padding(horizontal = gapX)) {
+                KeySurface(Modifier.fillMaxWidth().fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); store.clear() }) {
+                    Text("清空", fontSize = fixedSp(16.5f), color = KbColors.CandText)
+                }
+            }
+            Spacer(Modifier.height(m.gapY.dp))
         }
     }
 }

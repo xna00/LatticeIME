@@ -24,6 +24,7 @@ class NineKeyControllerTest {
         var selectAlls = 0
         var pastes = 0
         var copied: String? = null
+        val copyCalls = mutableListOf<String?>()
         val pastedTexts = mutableListOf<String>()
         override fun commitText(text: String) { committed.add(text) }
         override fun backspaceChar() { backspaces++ }
@@ -33,7 +34,7 @@ class NineKeyControllerTest {
         override fun cursorHome() { homes++ }
         override fun cursorEnd() { ends++ }
         override fun cursorSelectAll() { selectAlls++ }
-        override fun cursorCopy(): String? = copied
+        override fun cursorCopy(): String? { copyCalls.add(copied); return copied }
         override fun cursorPaste() { pastes++ }
         override fun cursorPasteText(text: String) { pastedTexts.add(text) }
     }
@@ -161,17 +162,14 @@ class NineKeyControllerTest {
     // ---- 光标控制面板（工具栏 `‹I›`） ----
 
     @Test
-    fun `光标面板复位：清空拼音组合并复位选择历史态`() {
+    fun `光标面板复位：清空拼音组合并复位选择态`() {
         val (c, _) = controller()
         c.onKey("6")
         assertTrue(c.buffer.isNotEmpty())
         c.toggleCursorSelect() // 先有残留选择态
-        c.toggleClipHistory()
-        assertTrue(c.clipHistoryOpen)
         c.resetCursorPanel()
         assertTrue("复位应清空拼音组合", c.buffer.isEmpty())
         assertTrue("复位应复位选择模式", !c.cursorSelecting)
-        assertTrue("复位应收起剪贴板历史", !c.clipHistoryOpen)
     }
 
     @Test
@@ -199,33 +197,10 @@ class NineKeyControllerTest {
     }
 
     @Test
-    fun `复制结果入剪贴板历史（去重置顶）；点历史条粘贴该文本`() {
+    fun `复制走 host 写系统剪贴板（历史由 ClipboardStore 经系统监听收录）`() {
         val (c, host) = controller()
         host.copied = "甲"
         c.cursorCopy()
-        host.copied = "乙"
-        c.cursorCopy()
-        assertEquals(listOf("乙", "甲"), c.clipHistory)
-        host.copied = "甲" // 再复制甲 → 去重置顶（非追加重复）
-        c.cursorCopy()
-        assertEquals(listOf("甲", "乙"), c.clipHistory)
-        c.cursorPasteHistory("乙")
-        assertEquals(listOf("乙"), host.pastedTexts)
-    }
-
-    @Test
-    fun `复制为空不入历史；剪贴板按钮 toggle 历史行`() {
-        val (c, host) = controller()
-        host.copied = null
-        c.cursorCopy()
-        assertTrue(c.clipHistory.isEmpty())
-        host.copied = ""
-        c.cursorCopy()
-        assertTrue(c.clipHistory.isEmpty())
-        assertTrue(!c.clipHistoryOpen)
-        c.toggleClipHistory()
-        assertTrue(c.clipHistoryOpen)
-        c.closeClipHistory()
-        assertTrue(!c.clipHistoryOpen)
+        assertEquals("甲", host.copyCalls.lastOrNull())
     }
 }
