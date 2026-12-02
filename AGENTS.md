@@ -25,6 +25,7 @@ podman run --rm --entrypoint bash -v $PWD:/project:z \
 
 - 新功能先 **web 原型验证**，通过后移植 android（见「约定 · 同步」）。
 - 改动先建分支 `feat/xxx`，分支上可随意提交（WIP 允许）；验证后 `git switch master && git merge --squash <branch>` 单条提交，`git branch -d <branch>` 删分支。
+- **提交后自动 push**（用户约定，2026-12-02）：`git commit` 成功即 `git push origin main`，无需再问。
 
 ## 约定
 
