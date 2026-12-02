@@ -234,7 +234,9 @@ fun AssocRow(controller: NineKeyController) {
 
 /** 空态工具条：百度九键功能条复刻（图标集；emoji 图标接 onEmoji，其余功能暂缓，仅最右收起键生效）。
  *  声韵/AI 开关已移至 MainActivity（ImeSettings 总线，见 ImeStatusBus.keyHints/aiRerank）。
- *  onCursor = 光标控制面板开关（百度 `‹I›`），不传则不接（无操作）。 */
+ *  onCursor = 光标控制面板开关（百度 `‹I›`），不传则不接（无操作）。
+ *  左右各留 10dp 内边距（首图标左缘 ≈96px，对齐百度基准）、7 个等宽槽均分其余宽度；
+ *  图标在各槽内居中，与按压阴影同心（点击区/阴影都等于整槽，满行）。 */
 @Composable
 fun ToolButtons(
     onHideKb: () -> Unit = {},
@@ -242,54 +244,40 @@ fun ToolButtons(
     onSettings: () -> Unit = {},
     onCursor: (() -> Unit)? = null,
 ) {
-    Row(
-        Modifier.fillMaxSize().padding(horizontal = 25.2.dp), // 根容器不再加键区间隙，工具条自定内边距使首图标对齐百度 x≈96px
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        // 设置入口（百度工具条第 1 图标菜单；28dp 触控盒）。
-        Box(
-            Modifier.size(28.dp)
-                .clickable { onSettings() }
-                .semantics { contentDescription = "设置" },
-            contentAlignment = Alignment.Center,
-        ) {
-            ToolIcon(R.drawable.bd_toolbar_menu)
-        }
-        ToolIcon(R.drawable.bd_toolbar_keyboard, desc = "键盘")
-        // emoji 入口（百度工具条第 3 图标笑脸；28dp 触控盒）。
-        Box(
-            Modifier.size(28.dp)
-                .clickable { onEmoji() }
-                .semantics { contentDescription = "表情" },
-            contentAlignment = Alignment.Center,
-        ) {
-            ToolIcon(R.drawable.bd_toolbar_emoji)
-        }
-        // 光标控制面板开关（百度工具条第 4 图标 `‹I`；toggle 打开/关闭，进入态图标高亮）。
-        Box(
-            Modifier.size(28.dp)
-                .then(if (onCursor != null) Modifier.clickable { onCursor() } else Modifier)
-                .semantics { contentDescription = "光标控制" },
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                painterResource(R.drawable.bd_toolbar_cursor), contentDescription = null,
-                modifier = Modifier.size(21.dp),
-            )
-        }
-        ToolIcon(R.drawable.bd_toolbar_voice, desc = "语音")
-        ToolIcon(R.drawable.bd_toolbar_read, desc = "朗读")
-        // 收起键盘（百度工具条最右 chevron；功能保留）。
-        Box(
-            Modifier.size(28.dp)
-                .clickable { onHideKb() }
-                .semantics { contentDescription = "收起键盘" },
-            contentAlignment = Alignment.Center,
-        ) {
-            ToolIcon(R.drawable.bd_toolbar_collapse)
+    // 顺序即百度工具条顺序；未接功能的键传空动作（占槽但仍出按压反馈，7 个按钮观感一致）。
+    val tools = listOf(
+        Tool(R.drawable.bd_toolbar_menu, "设置", onSettings),
+        Tool(R.drawable.bd_toolbar_keyboard, "键盘"),
+        Tool(R.drawable.bd_toolbar_emoji, "表情", onEmoji),
+        Tool(R.drawable.bd_toolbar_cursor, "光标控制", onCursor ?: {}),
+        Tool(R.drawable.bd_toolbar_voice, "语音"),
+        Tool(R.drawable.bd_toolbar_read, "朗读"),
+        Tool(R.drawable.bd_toolbar_collapse, "收起键盘", onHideKb),
+    )
+    Row(Modifier.fillMaxSize().padding(horizontal = 10.dp)) {
+        tools.forEach { t ->
+            ToolSlot(Modifier.weight(1f), onClick = t.onClick, desc = t.desc) { ToolIcon(t.icon) }
         }
     }
+}
+
+/** 工具条一项：图标 + 无障碍描述 + 点击动作（未实现的功能给空动作，保留按压反馈）。 */
+private class Tool(val icon: Int, val desc: String?, val onClick: () -> Unit = {})
+
+/** 工具条按钮槽：等宽（weight 由调用方给）× 整行高，整槽可点（按压阴影=整槽，图标居中同心）。 */
+@Composable
+private fun ToolSlot(
+    modifier: Modifier,
+    onClick: () -> Unit,
+    desc: String? = null,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        modifier.fillMaxHeight()
+            .clickable { onClick() }
+            .semantics { if (desc != null) contentDescription = desc },
+        contentAlignment = Alignment.Center,
+    ) { content() }
 }
 
 /** 工具条图标（百度 PNG 复用；先只放图标不接功能）。 */
