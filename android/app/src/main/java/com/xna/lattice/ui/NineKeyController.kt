@@ -45,6 +45,8 @@ interface NineKeyHost {
     fun vibrate()
     /** 已上屏上文（光标前文本；AI 重排上下文 + 门控③ 空上文不重排）。 */
     fun contextText(): String
+    /** 清空当前输入框全部文本（退格上划手势；IME 层实现，默认空操作）。 */
+    fun clearInput() {}
     /** 回车键：触发输入框的编辑器动作（搜索/发送/前往…）；无动作时换行。默认实现仅换行。 */
     fun performImeAction() {
         commitText("\n")
@@ -216,6 +218,12 @@ class NineKeyController(
         if (r.cands.isEmpty()) candExpanded = false
         es = r
         maybeRerank(r)
+    }
+
+    /** 退格上划：清空当前输入框全部文本（九键退格键手势；直接走 host，不碰组合/撤销栈）。 */
+    fun clearInputField() {
+        host.vibrate()
+        host.clearInput()
     }
 
     fun space() {

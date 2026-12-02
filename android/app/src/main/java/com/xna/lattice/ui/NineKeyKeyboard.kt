@@ -4,11 +4,9 @@ package com.xna.lattice.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
@@ -492,7 +490,7 @@ fun GridKey(d: String, controller: NineKeyController, modifier: Modifier) {
 @Composable
 fun FuncCol(controller: NineKeyController, modifier: Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(kbMetrics().gapY9.dp)) {
-        RepeatKeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onPress = { controller.backspace() }) {
+        RepeatKeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onPress = { controller.backspace() }, onSwipeUp = { controller.clearInputField() }) {
             BackspaceIcon()
         }
         KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onClick = { controller.tap(); controller.clearAll() }) {
@@ -639,36 +637,65 @@ fun KeySurface(
     ) { content() }
 }
 
-/** 长按连续重复键面（退格）：单击立即删除一次；长按 500ms 后每 60ms 连续重复，松手取消。 */
-@OptIn(ExperimentalFoundationApi::class)
+/** 长按连续重复键面（退格）：单击立即删除一次；长按 500ms 后每 60ms 连续重复，松手取消。
+ *  onSwipeUp 非空时支持上划手势（垂直主导 + 向上超阈值）→ 触发回调（如退格上划清空输入框）；
+ *  上划不触发单击/长按重复。 */
 @Composable
 fun RepeatKeySurface(
     modifier: Modifier,
     bg: Color,
     onPress: () -> Unit,
+    onSwipeUp: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    // 单击由 onClick 立即处理（快速 tap 的 pressed 状态可能来不及触发协程）；
-    // 长按（>500ms）由 pressed 循环接管：每 60ms 连续重复。
+    var pressed by remember { mutableStateOf(false) }
+    var longPressed by remember { mutableStateOf(false) }
+    // 上划阈值 ≈ 16dp（约 1/4 键高）：垂直主导且向上超阈值才触发，避免横滑/抖动误触。
+    val swipeThresh = with(LocalDensity.current) { 16.dp.toPx() }
+    // 长按重复：pressed 期间 500ms 后每 60ms 一次；pressed 结束（松手/上划）自动取消。
     LaunchedEffect(pressed) {
         if (pressed) {
             delay(500)
+            longPressed = true
             while (isActive) {
                 onPress()
                 delay(60)
             }
+        } else {
+            longPressed = false
         }
     }
     Box(
         modifier.clip(shape).background(if (pressed) darken(bg) else bg)
-            .combinedClickable(
-                interactionSource = interaction,
-                indication = null,
-                onClick = { onPress() },
-                onLongClick = { },
-            ),
+            .pointerInput(onSwipeUp, onPress) {
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    pressed = true
+                    longPressed = false
+                    var swiped = false
+                    var totalDy = 0f
+                    var totalDx = 0f
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (change.changedToUp()) {
+                            if (!swiped && !longPressed) onPress() // 未划动且未长按 → 单击删除一次
+                            pressed = false
+                            break
+                        }
+                        totalDy += change.positionChange().y
+                        totalDx += change.positionChange().x
+                        // 上划（垂直主导 + 向上超阈值）→ onSwipeUp，不触发点击/长按。
+                        if (onSwipeUp != null && !swiped && abs(totalDy) > abs(totalDx) && totalDy < -swipeThresh) {
+                            swiped = true
+                            change.consume()
+                            pressed = false
+                            onSwipeUp()
+                            break
+                        }
+                    }
+                }
+            },
         contentAlignment = Alignment.Center,
     ) { content() }
 }
@@ -731,7 +758,7 @@ fun CursorPanel(controller: NineKeyController, modifier: Modifier) {
                     KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onClick = { controller.cursorSelectAll() }) {
                         Text("全选", fontSize = fixedSp(14.625f), color = KbColors.CandText)
                     }
-                    RepeatKeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onPress = { controller.cursorBackspace() }) {
+                    RepeatKeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onPress = { controller.cursorBackspace() }, onSwipeUp = { controller.clearInputField() }) {
                         BackspaceIcon()
                     }
                 }

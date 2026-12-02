@@ -144,7 +144,7 @@ fun QwertyKeyboard(
                     QWERTY_ROWS[2].forEachIndexed { i, ch ->
                         QwertyKey(ch, QWERTY_SUP_ROW2.getOrNull(i), letter(ch), { pressKey(letter(ch)) }, swipeChar, Modifier.weight(1f).fillMaxHeight())
                     }
-                    RepeatKeySurface(Modifier.weight(SHIFT_WEIGHT).fillMaxHeight(), KbColors.Gray, onPress = { host.vibrate(); host.backspaceChar() }) {
+                    RepeatKeySurface(Modifier.weight(SHIFT_WEIGHT).fillMaxHeight(), KbColors.Gray, onPress = { host.vibrate(); host.backspaceChar() }, onSwipeUp = { host.vibrate(); host.clearInput() }) {
                         BackspaceIcon()
                     }
                 }
@@ -340,7 +340,7 @@ fun NumKeyboard(
                 }
                 // 列5：⌫ . @ 确认
                 Column(Modifier.weight(150f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gapX)) {
-                    RepeatKeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onPress = { host.vibrate(); host.backspaceChar() }) { BackspaceIcon() }
+                    RepeatKeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onPress = { host.vibrate(); host.backspaceChar() }, onSwipeUp = { host.vibrate(); host.clearInput() }) { BackspaceIcon() }
                     KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onClick = { host.vibrate(); host.commitText(".") }) { Text(".", fontSize = fixedSp(16.125f), color = KbColors.CandText) }
                     KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onClick = { host.vibrate(); host.commitText("@") }) { Text("@", fontSize = fixedSp(16.125f), color = KbColors.CandText) }
                     KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Blue, onClick = { host.vibrate(); host.performImeAction() }) {

@@ -178,6 +178,22 @@ class LatticeImeService : InputMethodService(), NineKeyHost,
         currentInputConnection?.deleteSurroundingText(1, 0)
     }
 
+    /** 清空当前输入框全部文本（退格上划手势）：取全文本按光标位置删光前后；取不到时按前后长度兜底。 */
+    override fun clearInput() {
+        val ic = currentInputConnection ?: return
+        val ext = ic.getExtractedText(ExtractedTextRequest(), 0)
+        if (ext != null && ext.text.isNotEmpty()) {
+            val total = ext.text.length
+            val start = ext.selectionStart.coerceIn(0, total)
+            ic.deleteSurroundingText(start, total - start)
+        } else {
+            // 兜底：getExtractedText 失败（个别输入框）时，按光标前/后文本长度分别删。
+            val before = ic.getTextBeforeCursor(1024, 0)?.length ?: 0
+            val after = ic.getTextAfterCursor(1024, 0)?.length ?: 0
+            ic.deleteSurroundingText(before, after)
+        }
+    }
+
     /**
      * 回车键动作：输入框声明了动作（搜索/发送/前往…）→ performEditorAction；
      * 否则（含多行框 / NO_ENTER_ACTION）→ 发 KEYCODE_ENTER 键事件（比 commitText("\n") 更标准：
