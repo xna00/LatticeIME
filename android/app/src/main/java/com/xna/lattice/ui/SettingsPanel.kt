@@ -1,0 +1,81 @@
+// SettingsPanel.kt — 设置面板：开关读写 ImeStatusBus + ImeSettings（即时生效并持久化，同 MainActivity）。
+package com.xna.lattice.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.xna.lattice.ImeSettings
+import com.xna.lattice.ImeStatusBus
+
+/** 设置面板：工具条第 1 菜单按钮进入；开关读写 ImeStatusBus + ImeSettings（即时生效并持久化，同 MainActivity）。 */
+@Composable
+fun SettingsPanel(host: NineKeyHost, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val m = kbMetrics()
+    val gapX = m.gapX.dp
+    PanelShell {
+        OverlayHeader("设置", onClose)
+        Spacer(Modifier.height(m.candGap.dp))
+        // 设置开关行（白底圆角卡，整行可点；占满全宽，标题入 header）。
+        Column(
+            Modifier.fillMaxWidth().weight(1f).padding(start = 4.dp, end = 4.dp, bottom = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(m.gapY.dp),
+        ) {
+            val keyHints by ImeStatusBus.keyHints
+            SettingsRow("声韵提示", keyHints, { ImeSettings.setKeyHints(context, it) })
+            val aiRerank by ImeStatusBus.aiRerank
+            SettingsRow("AI 重排", aiRerank, { ImeSettings.setAiRerank(context, it) })
+            val showImeSwitch by ImeStatusBus.showImeSwitch
+            SettingsRow("显示键盘切换按钮", showImeSwitch, { ImeSettings.setShowImeSwitch(context, it) })
+        }
+    }
+}
+
+/** 设置行：白底圆角卡 + 左标签 + 右自定义开关（整行可点切换）。 */
+@Composable
+private fun SettingsRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp)).background(Color.White)
+            .clickable { onChange(!checked) }
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(label, fontSize = fixedSp(14.625f), color = KbColors.CandText)
+        ToggleSwitch(checked)
+    }
+}
+
+/** 自定义开关（对齐 KbColors 蓝/灰；IME 窗口未包 MaterialTheme，不用 material3 Switch）。 */
+@Composable
+private fun ToggleSwitch(checked: Boolean) {
+    Box(
+        Modifier.size(width = 40.dp, height = 24.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (checked) KbColors.Blue else KbColors.Gray),
+    ) {
+        Box(
+            Modifier.padding(3.dp).size(18.dp).clip(CircleShape).background(Color.White)
+                .align(if (checked) Alignment.CenterEnd else Alignment.CenterStart),
+        )
+    }
+}
