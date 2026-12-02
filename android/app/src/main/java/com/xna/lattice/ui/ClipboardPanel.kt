@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -39,12 +40,14 @@ fun ClipboardPanel(host: CursorHost, store: ClipboardStore, onClose: () -> Unit)
     val gapX = m.gapX.dp
     PanelShell {
         OverlayHeader("剪贴板", onClose, vibrate = { host.vibrate() }, center = {
-            // 清空上移 header 中间：省底部一行（列表更高）；危险操作，点直接清空全部。
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text(
-                    "清空", Modifier.clickable { host.vibrate(); store.clear() },
-                    fontSize = fixedSp(14.625f), color = Color(0xFF9E9EA6),
-                )
+            // 清空上移 header 中间：省底部一行（列表更高）；危险操作，点直接清空全部（整 header 高可点）。
+            Box(Modifier.fillMaxWidth().fillMaxHeight(), contentAlignment = Alignment.Center) {
+                HeaderAction(
+                    onClick = { host.vibrate(); store.clear() },
+                    modifier = Modifier.widthIn(min = 48.dp).padding(horizontal = 12.dp),
+                ) {
+                    Text("清空", fontSize = fixedSp(14.625f), color = Color(0xFF9E9EA6))
+                }
             }
         })
         Spacer(Modifier.height(m.candGap.dp))

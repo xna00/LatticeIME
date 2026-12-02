@@ -66,18 +66,15 @@ fun EmojiKeyboard(host: NineKeyHost, onClose: () -> Unit) {
     }
     PanelShell {
         OverlayHeader("表情", onClose, vibrate = { host.vibrate() }, center = {
-            // 分类 tab 横条：宽 tab（52dp）+ 横向滚动（能滚所以不必挤窄），选中蓝字。
+            // 分类 tab 横条：宽 tab（52dp）+ 横向滚动（能滚所以不必挤窄），选中蓝字；整 header 高可点。
             Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                Modifier.fillMaxWidth().fillMaxHeight().horizontalScroll(rememberScrollState()),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 cats.forEachIndexed { i, c ->
                     val sel = i == category
-                    Box(
-                        Modifier.width(52.dp).clickable { selectCat(i) },
-                        contentAlignment = Alignment.Center,
-                    ) {
+                    HeaderAction(onClick = { selectCat(i) }, modifier = Modifier.width(52.dp)) {
                         Text(c.label, fontSize = fixedSp(12.75f),
                             color = if (sel) KbColors.Blue else KbColors.CandText,
                             fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal)

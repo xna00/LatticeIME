@@ -10,10 +10,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -57,27 +59,42 @@ fun PanelShell(content: @Composable ColumnScope.() -> Unit) {
 }
 
 /** 点开面板统一 header：高 = 原工具栏行高（candH，「原来工具栏的位置是 header 的位置」），左标题 + 右返回按钮。
- *  覆盖面板（表情/设置/光标控制）顶部统一用；返回 = onBack（弹来源栈回原面板 / 关闭光标面板）。 */
+ *  覆盖面板（表情/设置/光标控制/剪贴板）顶部统一用；返回 = onBack（弹来源栈回原面板 / 关闭光标面板）。
+ *  右侧内边距 10dp 与工具条一致；返回键用 HeaderAction（48dp 宽 × 整 header 高，不再是 28dp 小盒）。 */
 @Composable
 fun OverlayHeader(title: String, onBack: () -> Unit, modifier: Modifier = Modifier, vibrate: () -> Unit = {}, center: (@Composable () -> Unit)? = null) {
     val m = kbMetrics()
     // Row 三列：标题左 / center 权重区（内容自行定位，如剪贴板清空居中、表情分类 tab 填满+滚动）/ 返回右。
     Row(
-        modifier.fillMaxWidth().height(m.candH.dp).padding(horizontal = 25.2.dp), // 左右内边距与工具条一致（首内容对齐百度）
+        modifier.fillMaxWidth().height(m.candH.dp).padding(start = 25.2.dp, end = 10.dp), // 左内边距对齐标题基准
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(title, fontSize = fixedSp(16.5f), color = KbColors.CandText, fontWeight = FontWeight.SemiBold)
-        Box(Modifier.weight(1f)) { if (center != null) center() }
-        // 返回按钮（28dp 触控盒，右对齐；内容描述供 kdump/无障碍）。
-        Box(
-            Modifier.size(28.dp)
-                .clickable { vibrate(); onBack() }
-                .semantics { contentDescription = "返回" },
-            contentAlignment = Alignment.Center,
-        ) {
-            BackArrowIcon()
-        }
+        // center 区撑满 header 高，使内部控件（分类 tab / 清空）可整行高可点。
+        Box(Modifier.weight(1f).fillMaxHeight()) { if (center != null) center() }
+        HeaderAction(
+            onClick = { vibrate(); onBack() },
+            modifier = Modifier.width(48.dp),
+            desc = "返回",
+        ) { BackArrowIcon() }
     }
+}
+
+/** header 内可点控件统一触控区：调用方给定宽度 × 整 header 高（点击区=整个矩形），内容居中；
+ *  desc 非空写入无障碍描述。返回键/分类 tab/清空等共用，避免各处 28dp/文字大小的小点击区。 */
+@Composable
+fun HeaderAction(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    desc: String? = null,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        modifier.fillMaxHeight()
+            .clickable { onClick() }
+            .semantics { if (desc != null) contentDescription = desc },
+        contentAlignment = Alignment.Center,
+    ) { content() }
 }
 
 /** 返回箭头图标（←，左尖 + 横线；对齐工具条图标大小）。 */
