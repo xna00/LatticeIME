@@ -682,10 +682,11 @@ internal fun darken(c: Color): Color = Color(
 
 // ---- 图标（百度 PNG drawable，见 docs/baidu-keyboard-layout.md §3.6）----
 
-/** 退格图标（百度 db_sym_keyboard_delete：圆角左指五边形 + ×，灰蓝 #8898B0）。 */
+/** 退格图标：百度空心描边五边形 + ×（bd_delete 蓝灰 #8898B0），tint 近黑对齐实机 v35。 */
 @Composable
-fun BackspaceIcon(modifier: Modifier = Modifier.size(20.dp)) {
-    Image(painterResource(R.drawable.bd_delete), contentDescription = null, modifier = modifier)
+fun BackspaceIcon(modifier: Modifier = Modifier.size(26.dp)) {
+    Image(painterResource(R.drawable.bd_delete), contentDescription = null,
+        modifier = modifier, colorFilter = ColorFilter.tint(Color(0xFF232323)))
 }
 
 /** 空格/语音图标（百度 ic_input_voice_t：深色麦克风 + 浅灰圆角括弧）。 */
