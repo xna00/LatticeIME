@@ -49,7 +49,7 @@ fun CursorPanel(cursor: CursorController, controller: NineKeyController, onClose
         onDispose { controller.resetCursorPanel() }
     }
     PanelShell {
-        OverlayHeader("光标控制", onClose)
+        OverlayHeader("光标控制", onClose, vibrate = { controller.tap() })
         Spacer(Modifier.height(m.candGap.dp))
         Column(
             Modifier.fillMaxWidth().weight(1f).padding(horizontal = gapX),

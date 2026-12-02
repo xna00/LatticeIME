@@ -33,7 +33,7 @@ fun SettingsPanel(host: NineKeyHost, onClose: () -> Unit) {
     val m = kbMetrics()
     val gapX = m.gapX.dp
     PanelShell {
-        OverlayHeader("设置", onClose)
+        OverlayHeader("设置", onClose, vibrate = { host.vibrate() })
         Spacer(Modifier.height(m.candGap.dp))
         // 设置开关行（白底圆角卡，整行可点；占满全宽，标题入 header）。
         Column(

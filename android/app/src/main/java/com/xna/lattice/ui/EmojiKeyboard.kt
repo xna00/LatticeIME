@@ -58,7 +58,7 @@ fun EmojiKeyboard(host: NineKeyHost, onClose: () -> Unit) {
         if (next != recent) { recent = next; saveEmojiRecent(context, next) }
     }
     PanelShell {
-        OverlayHeader("表情", onClose)
+        OverlayHeader("表情", onClose, vibrate = { host.vibrate() })
         Spacer(Modifier.height(m.candGap.dp))
         Row(
             Modifier.fillMaxWidth().weight(1f).padding(start = gapX, end = gapX),

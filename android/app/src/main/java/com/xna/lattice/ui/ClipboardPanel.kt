@@ -38,7 +38,7 @@ fun ClipboardPanel(host: CursorHost, store: ClipboardStore, onClose: () -> Unit)
     val m = kbMetrics()
     val gapX = m.gapX.dp
     PanelShell {
-        OverlayHeader("剪贴板", onClose)
+        OverlayHeader("剪贴板", onClose, vibrate = { host.vibrate() })
         Spacer(Modifier.height(m.candGap.dp))
         if (store.history.isEmpty()) {
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {

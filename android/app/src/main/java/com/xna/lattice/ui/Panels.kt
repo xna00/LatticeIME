@@ -59,7 +59,7 @@ fun PanelShell(content: @Composable ColumnScope.() -> Unit) {
 /** 点开面板统一 header：高 = 原工具栏行高（candH，「原来工具栏的位置是 header 的位置」），左标题 + 右返回按钮。
  *  覆盖面板（表情/设置/光标控制）顶部统一用；返回 = onBack（弹来源栈回原面板 / 关闭光标面板）。 */
 @Composable
-fun OverlayHeader(title: String, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun OverlayHeader(title: String, onBack: () -> Unit, modifier: Modifier = Modifier, vibrate: () -> Unit = {}) {
     val m = kbMetrics()
     Row(
         modifier.fillMaxWidth().height(m.candH.dp).padding(horizontal = 25.2.dp), // 左右内边距与工具条一致（首内容对齐百度）
@@ -70,7 +70,7 @@ fun OverlayHeader(title: String, onBack: () -> Unit, modifier: Modifier = Modifi
         // 返回按钮（28dp 触控盒，右对齐；内容描述供 kdump/无障碍）。
         Box(
             Modifier.size(28.dp)
-                .clickable { onBack() }
+                .clickable { vibrate(); onBack() }
                 .semantics { contentDescription = "返回" },
             contentAlignment = Alignment.Center,
         ) {

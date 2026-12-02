@@ -62,10 +62,10 @@ fun CandArea(controller: NineKeyController, modifier: Modifier, onHideKb: () -> 
     } else {
         Box(modifier) {
             ToolButtons(
-                onHideKb,
-                onEmoji = { openPanel(KbPanel.Emoji) },
-                onSettings = { openPanel(KbPanel.Settings) },
-                onCursor = { openPanel(KbPanel.Cursor) },
+                onHideKb = { controller.tap(); onHideKb() },
+                onEmoji = { controller.tap(); openPanel(KbPanel.Emoji) },
+                onSettings = { controller.tap(); openPanel(KbPanel.Settings) },
+                onCursor = { controller.tap(); openPanel(KbPanel.Cursor) },
             )
         } // 工具条全宽（自定内边距，不受键区间隙影响）
     }
