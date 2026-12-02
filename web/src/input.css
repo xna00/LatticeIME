@@ -41,6 +41,17 @@
     @apply flex min-w-0 shrink-0;
   }
 
+  /* 数字面板 4行×5列 grid：行1-3 键区、行4 底行；列宽按底行权重 [150,226,226,226,150]，每行等高。
+     符号区占左列 3 行（灰块可滚动），符键在行4列1；返回/0/空格与 7/8/9 同列。行距=列距（≈20px，列距 --gap-x）。 */
+  .num-grid {
+    display: grid;
+    grid-template-columns: 150fr 226fr 226fr 226fr 150fr;
+    grid-template-rows: repeat(4, 1fr);
+    gap: 20px var(--gap-x);
+    height: calc(4 * var(--key-h) + 3 * var(--gap-y));
+    @apply min-w-0 shrink-0;
+  }
+
   /* 候选横向滚动：隐藏滚动条（无 mask 渐隐/动画） */
   .cand-scroll {
     scrollbar-width: none;
