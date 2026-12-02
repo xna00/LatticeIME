@@ -161,17 +161,17 @@ class NineKeyControllerTest {
     // ---- 光标控制面板（工具栏 `‹I›`） ----
 
     @Test
-    fun `光标开关 toggle 面板；进入清空拼音组合并复位选择历史态`() {
+    fun `光标面板复位：清空拼音组合并复位选择历史态`() {
         val (c, _) = controller()
         c.onKey("6")
         assertTrue(c.buffer.isNotEmpty())
         c.toggleCursorSelect() // 先有残留选择态
-        c.toggleCursorPanel()
-        assertTrue(c.cursorPanelOpen)
-        assertTrue("进入面板应清空拼音组合", c.buffer.isEmpty())
-        assertTrue("进入面板应复位选择模式", !c.cursorSelecting)
-        c.toggleCursorPanel()
-        assertTrue(!c.cursorPanelOpen)
+        c.toggleClipHistory()
+        assertTrue(c.clipHistoryOpen)
+        c.resetCursorPanel()
+        assertTrue("复位应清空拼音组合", c.buffer.isEmpty())
+        assertTrue("复位应复位选择模式", !c.cursorSelecting)
+        assertTrue("复位应收起剪贴板历史", !c.clipHistoryOpen)
     }
 
     @Test

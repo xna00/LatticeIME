@@ -307,11 +307,8 @@ class NineKeyController(
     /** 纯 UI 动作（面板切换/候选展开等）的按键反馈：统一在这里震动。 */
     fun tap() { host.vibrate() }
 
-    // ---- 光标控制面板（工具栏 `‹I›` toggle：方向盘 + 选择 + 剪贴板；仅 IME 编辑态，不碰候选/联想） ----
+    // ---- 光标控制面板（KbPanel.Cursor 分发：方向盘 + 选择 + 剪贴板；仅 IME 编辑态，不碰候选/联想） ----
 
-    /** 光标控制面板是否打开（工具栏 `‹I›` toggle；打开时键区被面板替换）。 */
-    var cursorPanelOpen by mutableStateOf(false)
-        private set
     /** 选择模式：「开始选择」toggle；开启后方向键扩展选区（再次点击取消）。 */
     var cursorSelecting by mutableStateOf(false)
         private set
@@ -322,15 +319,11 @@ class NineKeyController(
     var clipHistoryOpen by mutableStateOf(false)
         private set
 
-    /** 工具栏 `‹I›` toggle：进入/退出光标控制面板。进入时清拼音组合并复位选择/历史态。 */
-    fun toggleCursorPanel() {
-        tap()
-        cursorPanelOpen = !cursorPanelOpen
-        if (cursorPanelOpen) {
-            clearAll()
-            cursorSelecting = false
-            clipHistoryOpen = false
-        }
+    /** 进入/离开光标控制面板统一复位：清拼音组合 + 复位选择模式 + 复位剪贴板历史展开（面板自管状态）。 */
+    fun resetCursorPanel() {
+        clearAll()
+        cursorSelecting = false
+        clipHistoryOpen = false
     }
 
     /** 「开始选择」toggle：进入/退出选择模式（后续方向键扩展选区）；同步 IME 层选区锚点。 */

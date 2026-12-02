@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,6 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -105,26 +107,21 @@ fun NineKeyKeyboard(
             }
             CandArea(controller, candModifier, onHideKb, open)
             if (!controller.candExpanded) {
-                // 光标控制面板（工具栏 `‹I›` toggle）：键区整体替换为光标面板。
-                if (controller.cursorPanelOpen) {
-                    CursorPanel(controller, Modifier.fillMaxWidth().weight(1f))
-                } else {
-                    // 键区：3 网格行 + 底行，行间用 gapY9（百度数字键纵隙）；键区整体 weight 撑满 = 26 键键区高。
-                    Column(
-                        Modifier.fillMaxWidth().weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(m.gapY9.dp),
+                // 键区：3 网格行 + 底行，行间用 gapY9（百度数字键纵隙）；键区整体 weight 撑满 = 26 键键区高。
+                Column(
+                    Modifier.fillMaxWidth().weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(m.gapY9.dp),
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().weight(1f).padding(horizontal = gapX),
+                        horizontalArrangement = Arrangement.spacedBy(gapX),
                     ) {
-                        Row(
-                            Modifier.fillMaxWidth().weight(1f).padding(horizontal = gapX),
-                            horizontalArrangement = Arrangement.spacedBy(gapX),
-                        ) {
-                            PinyinCol(controller, Modifier.weight(0.15f).fillMaxHeight())
-                            Grid(controller, Modifier.weight(0.7f).fillMaxHeight())
-                            FuncCol(controller, Modifier.weight(0.15f).fillMaxHeight())
-                        }
-                        // 底行与网格行同高（百度数字行高 rowH9，非 QWERTY 行高 keyH）。
-                        Bottom(controller, open, Modifier.fillMaxWidth().height(m.rowH9.dp).padding(horizontal = gapX))
+                        PinyinCol(controller, Modifier.weight(0.15f).fillMaxHeight())
+                        Grid(controller, Modifier.weight(0.7f).fillMaxHeight())
+                        FuncCol(controller, Modifier.weight(0.15f).fillMaxHeight())
                     }
+                    // 底行与网格行同高（百度数字行高 rowH9，非 QWERTY 行高 keyH）。
+                    Bottom(controller, open, Modifier.fillMaxWidth().height(m.rowH9.dp).padding(horizontal = gapX))
                 }
             }
         }
@@ -156,8 +153,7 @@ fun CandArea(controller: NineKeyController, modifier: Modifier, onHideKb: () -> 
                 onHideKb,
                 onEmoji = { openPanel(KbPanel.Emoji) },
                 onSettings = { openPanel(KbPanel.Settings) },
-                onCursor = { controller.toggleCursorPanel() },
-                cursorActive = controller.cursorPanelOpen,
+                onCursor = { openPanel(KbPanel.Cursor) },
             )
         } // 工具条全宽（自定内边距，不受键区间隙影响）
     }
@@ -325,14 +321,13 @@ fun AssocRow(controller: NineKeyController) {
 
 /** 空态工具条：百度九键功能条复刻（图标集；emoji 图标接 onEmoji，其余功能暂缓，仅最右收起键生效）。
  *  声韵/AI 开关已移至 MainActivity（ImeSettings 总线，见 ImeStatusBus.keyHints/aiRerank）。
- *  onCursor = 光标控制面板开关（百度 `‹I›`；cursorActive 高亮进入态），不传则不接（无操作）。 */
+ *  onCursor = 光标控制面板开关（百度 `‹I›`），不传则不接（无操作）。 */
 @Composable
 fun ToolButtons(
     onHideKb: () -> Unit = {},
     onEmoji: () -> Unit = {},
     onSettings: () -> Unit = {},
     onCursor: (() -> Unit)? = null,
-    cursorActive: Boolean = false,
 ) {
     Row(
         Modifier.fillMaxSize().padding(horizontal = 25.2.dp), // 根容器不再加键区间隙，工具条自定内边距使首图标对齐百度 x≈96px
@@ -368,7 +363,6 @@ fun ToolButtons(
             Image(
                 painterResource(R.drawable.bd_toolbar_cursor), contentDescription = null,
                 modifier = Modifier.size(21.dp),
-                colorFilter = if (cursorActive) ColorFilter.tint(KbColors.Blue) else null,
             )
         }
         ToolIcon(R.drawable.bd_toolbar_voice)
@@ -724,64 +718,72 @@ fun MicIcon(modifier: Modifier = Modifier.size(20.dp)) {
 
 // ---- 光标控制面板（工具栏 `‹I›` toggle；百度光标面板复刻：方向盘 + 选择 + 剪贴板）----
 
-/** 光标控制面板：左半方向盘（∧∨‹› + 圆心「开始选择」）+ 底部行首/行尾；
- *  右半 3×2 网格（全选/退格、复制/回车、粘贴/剪贴板）；「剪贴板」展开顶部历史行。
- *  替换键区（weight 撑满，= 九键键区高）。 */
+/** 光标控制面板（KbPanel.Cursor 分发）：header（标题+返回）+ 内容（方向盘 + 选择 + 剪贴板）。
+ *  打开/关闭自动复位面板状态（DisposableEffect）：清拼音组合 + 复位选择/剪贴板态，无需调用方/openPanel 处理。 */
 @Composable
-fun CursorPanel(controller: NineKeyController, modifier: Modifier) {
+fun CursorPanel(controller: NineKeyController, onClose: () -> Unit) {
     val m = kbMetrics()
     val gapX = m.gapX9.dp
-    Column(
-        modifier.padding(horizontal = gapX),
-        verticalArrangement = Arrangement.spacedBy(m.gapY9.dp),
-    ) {
-        // 剪贴板历史行（「剪贴板」按钮展开；横向滚动候选 + × 关闭）。
-        if (controller.clipHistoryOpen && controller.clipHistory.isNotEmpty()) {
-            ClipHistoryRow(controller, Modifier.fillMaxWidth().height(m.candH.dp))
-        }
-        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gapX)) {
-            // 左半：方向盘 + 底部行首/行尾（左半 ≈ 2/3 宽，对齐百度 0.67:0.33）。
-            Column(Modifier.weight(2f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gapX)) {
-                WheelPad(controller, Modifier.weight(3.8f).fillMaxWidth())
-                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(gapX)) {
-                    KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Key, onClick = { controller.cursorHome() }) {
-                        LineEndIcon(leading = true)
-                    }
-                    KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Key, onClick = { controller.cursorEnd() }) {
-                        LineEndIcon(leading = false)
-                    }
-                }
+    // 面板自管状态：进入/离开自动复位（下次打开干净；不残留上次选择/剪贴板展开）。
+    DisposableEffect(Unit) {
+        controller.resetCursorPanel()
+        onDispose { controller.resetCursorPanel() }
+    }
+    PanelShell {
+        OverlayHeader("光标控制", onClose)
+        Spacer(Modifier.height(m.candGap.dp))
+        Column(
+            Modifier.fillMaxWidth().weight(1f).padding(horizontal = gapX),
+            verticalArrangement = Arrangement.spacedBy(m.gapY9.dp),
+        ) {
+            // 剪贴板历史行（「剪贴板」按钮展开；横向滚动候选 + × 关闭）。
+            if (controller.clipHistoryOpen && controller.clipHistory.isNotEmpty()) {
+                ClipHistoryRow(controller, Modifier.fillMaxWidth().height(m.candH.dp))
             }
-            // 右半：3×2 网格（全选/退格、复制/回车、粘贴/剪贴板），灰底。
-            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gapX)) {
-                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gapX)) {
-                    KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onClick = { controller.cursorSelectAll() }) {
-                        Text("全选", fontSize = fixedSp(14.625f), color = KbColors.CandText)
-                    }
-                    RepeatKeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onPress = { controller.cursorBackspace() }, onSwipeUp = { controller.clearInputField() }) {
-                        BackspaceIcon()
-                    }
-                }
-                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gapX)) {
-                    KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onClick = { controller.cursorCopy() }) {
-                        Text("复制", fontSize = fixedSp(14.625f), color = KbColors.CandText)
-                    }
-                    KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onClick = { controller.cursorEnter() }) {
-                        Image(
-                            painterResource(R.drawable.bd_enter), contentDescription = null,
-                            modifier = Modifier.size(20.dp), colorFilter = ColorFilter.tint(KbColors.CandText),
-                        )
+            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gapX)) {
+                // 左半：方向盘 + 底部行首/行尾（左半 ≈ 2/3 宽，对齐百度 0.67:0.33）。
+                Column(Modifier.weight(2f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gapX)) {
+                    WheelPad(controller, Modifier.weight(3.8f).fillMaxWidth())
+                    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(gapX)) {
+                        KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Key, onClick = { controller.cursorHome() }) {
+                            LineEndIcon(leading = true)
+                        }
+                        KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Key, onClick = { controller.cursorEnd() }) {
+                            LineEndIcon(leading = false)
+                        }
                     }
                 }
-                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gapX)) {
-                    KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onClick = { controller.cursorPaste() }) {
-                        Text("粘贴", fontSize = fixedSp(14.625f), color = KbColors.CandText)
+                // 右半：3×2 网格（全选/退格、复制/回车、粘贴/剪贴板），灰底。
+                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gapX)) {
+                    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gapX)) {
+                        KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onClick = { controller.cursorSelectAll() }) {
+                            Text("全选", fontSize = fixedSp(14.625f), color = KbColors.CandText)
+                        }
+                        RepeatKeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onPress = { controller.cursorBackspace() }, onSwipeUp = { controller.clearInputField() }) {
+                            BackspaceIcon()
+                        }
                     }
-                    KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onClick = { controller.toggleClipHistory() }) {
-                        Text(
-                            "剪贴板", fontSize = fixedSp(14.625f),
-                            color = if (controller.clipHistoryOpen) KbColors.Blue else KbColors.CandText,
-                        )
+                    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gapX)) {
+                        KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onClick = { controller.cursorCopy() }) {
+                            Text("复制", fontSize = fixedSp(14.625f), color = KbColors.CandText)
+                        }
+                        KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onClick = { controller.cursorEnter() }) {
+                            Image(
+                                painterResource(R.drawable.bd_enter), contentDescription = null,
+                                modifier = Modifier.size(20.dp), colorFilter = ColorFilter.tint(KbColors.CandText),
+                            )
+                        }
+                    }
+                    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gapX)) {
+                        KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onClick = { controller.cursorPaste() }) {
+                            Text("粘贴", fontSize = fixedSp(14.625f), color = KbColors.CandText)
+                        }
+                        KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onClick = { controller.toggleClipHistory() }) {
+                            Text(
+                                "剪贴板", fontSize = fixedSp(14.625f),
+                                color = if (controller.clipHistoryOpen) KbColors.Blue else KbColors.CandText,
+                            )
+                        }
                     }
                 }
             }

@@ -130,7 +130,7 @@ fun LatticeImeRoot(
         // 集中式切面板：覆盖面板（数字/符号/emoji/设置）压栈来源；emoji 从 123 进不入栈（返回回 123 的来源，
         // 用户要求「123 不用返回 emoji 面板」）。九键切走的 clearAll 在 NineKeyKeyboard 内部（九键的事九键管）。
         val openPanel: (KbPanel) -> Unit = { p ->
-            val isOverlay = p == KbPanel.Num || p == KbPanel.Symbols || p == KbPanel.Emoji || p == KbPanel.Settings
+            val isOverlay = p == KbPanel.Num || p == KbPanel.Symbols || p == KbPanel.Emoji || p == KbPanel.Settings || p == KbPanel.Cursor
             if (isOverlay && !(p == KbPanel.Emoji && panel == KbPanel.Num)) panelStack.add(panel)
             panel = p
         }
@@ -181,6 +181,7 @@ fun LatticeImeRoot(
                 KbPanel.Symbols -> SymbolKeyboard(host, onClose = closeOverlay)
                 KbPanel.Emoji -> EmojiKeyboard(host, onClose = closeOverlay)
                 KbPanel.Settings -> SettingsPanel(host, onClose = closeOverlay)
+                KbPanel.Cursor -> CursorPanel(controller, onClose = closeOverlay)
                 }
                 // 底部 nav 空白盒（高度 = 导航栏）：原由各面板 padding 占位，改为统一空白盒，
                 //   空白区左下角放「切换输入法」图标（开关控制）。
