@@ -61,19 +61,16 @@ fun PanelShell(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 fun OverlayHeader(title: String, onBack: () -> Unit, modifier: Modifier = Modifier, vibrate: () -> Unit = {}, center: (@Composable () -> Unit)? = null) {
     val m = kbMetrics()
-    // Box 三区布局：标题左 / center 居中（如剪贴板清空）/ 返回右；Box 保证 center 严格居中。
-    Box(
+    // Row 三列：标题左 / center 权重区（内容自行定位，如剪贴板清空居中、表情分类 tab 填满+滚动）/ 返回右。
+    Row(
         modifier.fillMaxWidth().height(m.candH.dp).padding(horizontal = 25.2.dp), // 左右内边距与工具条一致（首内容对齐百度）
-        contentAlignment = Alignment.Center,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            title, Modifier.align(Alignment.CenterStart),
-            fontSize = fixedSp(16.5f), color = KbColors.CandText, fontWeight = FontWeight.SemiBold,
-        )
-        if (center != null) Box(Modifier.align(Alignment.Center)) { center() }
+        Text(title, fontSize = fixedSp(16.5f), color = KbColors.CandText, fontWeight = FontWeight.SemiBold)
+        Box(Modifier.weight(1f)) { if (center != null) center() }
         // 返回按钮（28dp 触控盒，右对齐；内容描述供 kdump/无障碍）。
         Box(
-            Modifier.align(Alignment.CenterEnd).size(28.dp)
+            Modifier.size(28.dp)
                 .clickable { vibrate(); onBack() }
                 .semantics { contentDescription = "返回" },
             contentAlignment = Alignment.Center,

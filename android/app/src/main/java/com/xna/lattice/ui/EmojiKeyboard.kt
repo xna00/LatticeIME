@@ -1,8 +1,10 @@
-// EmojiKeyboard.kt — emoji 面板（移植自 web/src/ui/EmojiKeyboard.tsx）：左分类 tab + 右 8 列网格 + 「最近」LRU 持久化。
+// EmojiKeyboard.kt — emoji 面板（移植自 web/src/ui/EmojiKeyboard.tsx）：分类 tab 上移 header 中间（宽 tab 横向滚动）
+//   + 右 8 列网格全宽 + 「最近」LRU 持久化。左列分类已移除（分类进 header），网格回归全宽更大。
 package com.xna.lattice.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,8 +14,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -35,7 +36,8 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-/** emoji 面板：左分类 tab（8 类等分）+ 右 8 列网格（白底圆角无细线、整格可点）。「最近」置首并持久化。 */
+/** emoji 面板：header 分类 tab（宽 tab 横向滚动，选中蓝）+ 全宽 8 列网格（白底圆角无细线、整格可点）。
+ *  「最近」置首并持久化；左列分类已上移 header，网格占满全宽。 */
 @Composable
 fun EmojiKeyboard(host: NineKeyHost, onClose: () -> Unit) {
     val context = LocalContext.current
@@ -57,54 +59,53 @@ fun EmojiKeyboard(host: NineKeyHost, onClose: () -> Unit) {
         val next = (listOf(item.text) + recent.filter { it != item.text }).take(24)
         if (next != recent) { recent = next; saveEmojiRecent(context, next) }
     }
+    // 分类 tab 切换（header）：震动 + 切分类；切回「最近」刷新快照。
+    fun selectCat(i: Int) {
+        host.vibrate(); category = i
+        if (i == 0) recentShown = emojiRecentDefault(recent, baseCats)
+    }
     PanelShell {
-        OverlayHeader("表情", onClose, vibrate = { host.vibrate() })
-        Spacer(Modifier.height(m.candGap.dp))
-        Row(
-            Modifier.fillMaxWidth().weight(1f).padding(start = gapX, end = gapX),
-            horizontalArrangement = Arrangement.spacedBy(gapX),
-        ) {
-            Column(Modifier.weight(0.15f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(m.gapY.dp)) {
-                LazyColumn(
-                    Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(KEY_RADIUS_DP.dp)).background(KbColors.Gray).padding(4.dp),
-                ) {
-                    itemsIndexed(cats) { i, c ->
-                        val sel = i == category
-                        Box(
-                            Modifier.fillParentMaxHeight(0.25f).fillMaxWidth().clickable {
-                                host.vibrate(); category = i
-                                if (i == 0) recentShown = emojiRecentDefault(recent, baseCats) // 切回最近：刷新快照
-                            },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(c.label, fontSize = fixedSp(14.625f),
-                                color = if (sel) KbColors.Blue else KbColors.CandText,
-                                fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal)
-                        }
+        OverlayHeader("表情", onClose, vibrate = { host.vibrate() }, center = {
+            // 分类 tab 横条：宽 tab（52dp）+ 横向滚动（能滚所以不必挤窄），选中蓝字。
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                cats.forEachIndexed { i, c ->
+                    val sel = i == category
+                    Box(
+                        Modifier.width(52.dp).clickable { selectCat(i) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(c.label, fontSize = fixedSp(12.75f),
+                            color = if (sel) KbColors.Blue else KbColors.CandText,
+                            fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal)
                     }
                 }
             }
-            // 右列：8 列 emoji 网格（白底圆角卡片、无细线、整格可点、长组合省略）。
-            Column(
-                Modifier.weight(0.85f).fillMaxHeight().verticalScroll(rememberScrollState())
-                    .padding(start = 4.dp, end = 4.dp, bottom = 4.dp),
-            ) {
-                val cardShape = RoundedCornerShape(11.dp)
-                val cols = cat?.cols ?: 8
-                val rows = (cat?.items ?: emptyList()).chunked(cols)
-                Column(Modifier.fillMaxWidth().clip(cardShape).background(Color.White)) {
-                    rows.forEach { rowItems ->
-                        Row(Modifier.fillMaxWidth().height(44.dp)) {
-                            repeat(cols) { ci ->
-                                val item = rowItems.getOrNull(ci)
-                                Box(
-                                    Modifier.weight(1f).fillMaxHeight().background(Color.White)
-                                        .then(if (item != null) Modifier.clickable { tap(item) } else Modifier),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    if (item != null) {
-                                        Text(item.text, fontSize = fixedSp(22f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    }
+        })
+        Spacer(Modifier.height(m.candGap.dp))
+        // emoji 网格全宽（分类已上移 header，左列移除；8 列每格更宽）。
+        Column(
+            Modifier.fillMaxWidth().weight(1f).padding(start = gapX, end = gapX)
+                .verticalScroll(rememberScrollState()).padding(start = 4.dp, end = 4.dp, bottom = 4.dp),
+        ) {
+            val cardShape = RoundedCornerShape(11.dp)
+            val cols = cat?.cols ?: 8
+            val rows = (cat?.items ?: emptyList()).chunked(cols)
+            Column(Modifier.fillMaxWidth().clip(cardShape).background(Color.White)) {
+                rows.forEach { rowItems ->
+                    Row(Modifier.fillMaxWidth().height(44.dp)) {
+                        repeat(cols) { ci ->
+                            val item = rowItems.getOrNull(ci)
+                            Box(
+                                Modifier.weight(1f).fillMaxHeight().background(Color.White)
+                                    .then(if (item != null) Modifier.clickable { tap(item) } else Modifier),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (item != null) {
+                                    Text(item.text, fontSize = fixedSp(22f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }

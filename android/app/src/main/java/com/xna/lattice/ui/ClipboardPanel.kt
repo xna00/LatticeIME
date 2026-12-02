@@ -40,10 +40,12 @@ fun ClipboardPanel(host: CursorHost, store: ClipboardStore, onClose: () -> Unit)
     PanelShell {
         OverlayHeader("剪贴板", onClose, vibrate = { host.vibrate() }, center = {
             // 清空上移 header 中间：省底部一行（列表更高）；危险操作，点直接清空全部。
-            Text(
-                "清空", Modifier.clickable { host.vibrate(); store.clear() },
-                fontSize = fixedSp(14.625f), color = Color(0xFF9E9EA6),
-            )
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text(
+                    "清空", Modifier.clickable { host.vibrate(); store.clear() },
+                    fontSize = fixedSp(14.625f), color = Color(0xFF9E9EA6),
+                )
+            }
         })
         Spacer(Modifier.height(m.candGap.dp))
         if (store.history.isEmpty()) {
