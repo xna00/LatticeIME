@@ -264,10 +264,11 @@ fun ExpandedPanel(controller: NineKeyController, modifier: Modifier) {
                         repeat(4) { ci ->
                             if (ci > 0) Box(Modifier.width(lineW).fillMaxHeight().background(line))
                             val item = rowCands.getOrNull(ci)
-                            val realIdx = item?.let { controller.rerankedOrder?.get(ri * 4 + ci) ?: (ri * 4 + ci) }
                             Box(
                                 Modifier.weight(1f).fillMaxHeight().background(Color.White)
-                                    .then(if (item != null) Modifier.clickable { controller.commitAt(realIdx!!) } else Modifier)
+                                    .then(if (item != null) Modifier.clickable {
+                                        controller.commitAt(controller.rerankedOrder?.get(ri * 4 + ci) ?: (ri * 4 + ci))
+                                    } else Modifier)
                                     .padding(horizontal = 4.dp),
                                 contentAlignment = Alignment.Center,
                             ) {

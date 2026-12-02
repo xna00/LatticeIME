@@ -128,8 +128,11 @@ fun LatticeImeRoot(
                             val scaled = scaleImage(bmp, 256)
                             val out = java.io.ByteArrayOutputStream()
                             scaled.compress(android.graphics.Bitmap.CompressFormat.PNG, 90, out)
-                            clipStore.addImage(id, out.toByteArray())
+                            val bytes = out.toByteArray()
                             scaled.recycle(); bmp.recycle()
+                            // history 是 Compose 快照状态：写回须在主线程（IO 写不合规；且主线程串行化
+                            // 消除连续两次图片入库的读改写竞态）。文件写小（256px PNG），主线程可接受。
+                            withContext(Dispatchers.Main) { clipStore.addImage(id, bytes) }
                         }
                     }
                     clip.description.hasMimeType("text/*") ->

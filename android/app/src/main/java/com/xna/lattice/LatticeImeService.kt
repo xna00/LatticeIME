@@ -381,8 +381,10 @@ class PrefsUserStore(context: Context) : UserStore {
         val s = prefs.getString("userCounts", null) ?: return emptyMap()
         return s.split(",").mapNotNull { pair ->
             val i = pair.lastIndexOf('=')
-            if (i <= 0) null else (pair.substring(0, i) to pair.substring(i + 1).toIntOrNull())
-        }.filter { it.second != null }.associate { it.first to it.second!! }
+            if (i <= 0) return@mapNotNull null
+            val w = pair.substring(i + 1).toIntOrNull() ?: return@mapNotNull null
+            pair.substring(0, i) to w
+        }.toMap()
     }
 
     override fun saveCounts(counts: UserCounts) {
