@@ -59,17 +59,21 @@ fun PanelShell(content: @Composable ColumnScope.() -> Unit) {
 /** 点开面板统一 header：高 = 原工具栏行高（candH，「原来工具栏的位置是 header 的位置」），左标题 + 右返回按钮。
  *  覆盖面板（表情/设置/光标控制）顶部统一用；返回 = onBack（弹来源栈回原面板 / 关闭光标面板）。 */
 @Composable
-fun OverlayHeader(title: String, onBack: () -> Unit, modifier: Modifier = Modifier, vibrate: () -> Unit = {}) {
+fun OverlayHeader(title: String, onBack: () -> Unit, modifier: Modifier = Modifier, vibrate: () -> Unit = {}, center: (@Composable () -> Unit)? = null) {
     val m = kbMetrics()
-    Row(
+    // Box 三区布局：标题左 / center 居中（如剪贴板清空）/ 返回右；Box 保证 center 严格居中。
+    Box(
         modifier.fillMaxWidth().height(m.candH.dp).padding(horizontal = 25.2.dp), // 左右内边距与工具条一致（首内容对齐百度）
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+        contentAlignment = Alignment.Center,
     ) {
-        Text(title, fontSize = fixedSp(16.5f), color = KbColors.CandText, fontWeight = FontWeight.SemiBold)
+        Text(
+            title, Modifier.align(Alignment.CenterStart),
+            fontSize = fixedSp(16.5f), color = KbColors.CandText, fontWeight = FontWeight.SemiBold,
+        )
+        if (center != null) Box(Modifier.align(Alignment.Center)) { center() }
         // 返回按钮（28dp 触控盒，右对齐；内容描述供 kdump/无障碍）。
         Box(
-            Modifier.size(28.dp)
+            Modifier.align(Alignment.CenterEnd).size(28.dp)
                 .clickable { vibrate(); onBack() }
                 .semantics { contentDescription = "返回" },
             contentAlignment = Alignment.Center,

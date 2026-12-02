@@ -38,7 +38,13 @@ fun ClipboardPanel(host: CursorHost, store: ClipboardStore, onClose: () -> Unit)
     val m = kbMetrics()
     val gapX = m.gapX.dp
     PanelShell {
-        OverlayHeader("剪贴板", onClose, vibrate = { host.vibrate() })
+        OverlayHeader("剪贴板", onClose, vibrate = { host.vibrate() }, center = {
+            // 清空上移 header 中间：省底部一行（列表更高）；危险操作，点直接清空全部。
+            Text(
+                "清空", Modifier.clickable { host.vibrate(); store.clear() },
+                fontSize = fixedSp(14.625f), color = Color(0xFF9E9EA6),
+            )
+        })
         Spacer(Modifier.height(m.candGap.dp))
         if (store.history.isEmpty()) {
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -54,13 +60,6 @@ fun ClipboardPanel(host: CursorHost, store: ClipboardStore, onClose: () -> Unit)
                         is ClipItem.Text -> ClipTextRow(host, store, item)
                         is ClipItem.Image -> ClipImageRow(host, store, item)
                     }
-                }
-            }
-            Spacer(Modifier.height(m.gapY.dp))
-            // 底部操作行：清空全部。
-            Row(Modifier.fillMaxWidth().height(m.keyH.dp).padding(horizontal = gapX)) {
-                KeySurface(Modifier.fillMaxWidth().fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); store.clear() }) {
-                    Text("清空", fontSize = fixedSp(16.5f), color = KbColors.CandText)
                 }
             }
             Spacer(Modifier.height(m.gapY.dp))
