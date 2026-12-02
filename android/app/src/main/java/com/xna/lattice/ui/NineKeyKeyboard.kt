@@ -2,16 +2,11 @@
 //   AI 重排生效时按 rerankedOrder 渲染（displayCands），点击映射真实索引；AI 按钮开/关。
 package com.xna.lattice.ui
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Arrangement
@@ -20,7 +15,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,13 +22,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,21 +31,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -65,17 +48,12 @@ import com.xna.lattice.R
 import com.xna.lattice.ImeStatusBus
 import com.xna.lattice.core.engineCurrentChunk
 import com.xna.lattice.core.engineCurrentInit
-import com.xna.lattice.core.enginePicks
 import com.xna.lattice.core.engineRest
 import com.xna.lattice.core.initialOf
 import com.xna.lattice.core.initialsOf
 import com.xna.lattice.core.keyHint
 import com.xna.lattice.core.syllablesOf
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlin.math.abs
-
-internal val shape = RoundedCornerShape(KEY_RADIUS_DP.dp)
 
 /** 九键键盘根：候选区（可展开成面板）+ 键区 + 底行（纯 285dp 内容；底部 nav 留白由 LatticeImeRoot 统一加）。 */
 @Composable
@@ -126,266 +104,6 @@ fun NineKeyKeyboard(
     }
 }
 
-// ---- 候选区（拼音串 + 候选行/面板；空态 → 联想行/工具条） ----
-
-@Composable
-fun CandArea(controller: NineKeyController, modifier: Modifier, onHideKb: () -> Unit = {}, openPanel: (KbPanel) -> Unit = {}) {
-    val gapX9 = kbMetrics().gapX9.dp
-    if (controller.hasPinyin) {
-        // 拼音串已移到悬浮气泡（键盘根 Box），候选行/面板独占候选栏，不占流。
-        Box(modifier.padding(horizontal = gapX9)) {
-            when {
-                controller.es.cands.isEmpty() -> Box(
-                    Modifier.fillMaxSize().padding(horizontal = 4.dp),
-                    contentAlignment = Alignment.CenterStart,
-                ) { Text("（无匹配）", fontSize = fixedSp(14f), color = Color(0xFFAAAAAA)) }
-                controller.candExpanded -> ExpandedPanel(controller, Modifier.fillMaxSize())
-                else -> CollapsedCand(controller, Modifier.fillMaxSize())
-            }
-        }
-    } else if (controller.suggestions.isNotEmpty()) {
-        Box(modifier.padding(horizontal = gapX9)) { AssocRow(controller) }
-    } else {
-        Box(modifier) {
-            ToolButtons(
-                onHideKb,
-                onEmoji = { openPanel(KbPanel.Emoji) },
-                onSettings = { openPanel(KbPanel.Settings) },
-                onCursor = { openPanel(KbPanel.Cursor) },
-            )
-        } // 工具条全宽（自定内边距，不受键区间隙影响）
-    }
-}
-
-/** 拼音串气泡：已确认音节（汉字优先）+ 未确认 rest 读音（空格转 '）。悬浮于候选栏上方，不占流。
- *  自决显示内容：仅九键有拼音串时渲染（展开候选仍显示，百度实拍 bd_c10 顶部「wo」）；否则空。 */
-@Composable
-fun PinyinBubble(controller: NineKeyController, modifier: Modifier) {
-    if (!controller.hasPinyin) return
-    // 形状对齐百度：仅右上角圆角（左缘贴屏幕、下缘贴面板顶，标签页式），其余直角。
-    Row(
-        modifier.clip(RoundedCornerShape(topEnd = 6.dp)).background(Color(0xFFE5E6E7))
-            .padding(horizontal = 6.dp, vertical = 1.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val picks = enginePicks(controller.es)
-        picks.forEachIndexed { idx, p ->
-            if (idx > 0) Text("'", color = KbColors.CandText, fontSize = fixedSp(12f))
-            Text(p.hanzi ?: p.syl, color = KbColors.CandBlue, fontWeight = FontWeight.SemiBold, fontSize = fixedSp(12f))
-        }
-        val rest = engineRest(controller.es)
-        if (rest.isNotEmpty()) {
-            if (picks.isNotEmpty()) Text("'", color = KbColors.CandText, fontSize = fixedSp(12f))
-            Text(
-                restDisplay(controller.es, controller.scheme, controller.rerankedOrder).replace(" ", "'"),
-                color = KbColors.CandText, fontSize = fixedSp(12f), maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-/** 收起态候选行：横向滚动候选 + 展开箭头。 */
-@Composable
-fun CollapsedCand(controller: NineKeyController, modifier: Modifier) {
-    // 展开箭头右侧留白对齐百度（30dp 触控盒 + 8.5dp 外边距，实拍 › 中心 x≈1340 与百度对齐）。
-    Row(modifier.padding(end = 8.5.dp), verticalAlignment = Alignment.CenterVertically) {
-        Row(
-            Modifier.weight(1f).fillMaxHeight().horizontalScroll(rememberScrollState()),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // 重排生效时按 rerankedOrder 渲染（显示序）；点击映射回真实候选索引。
-            // 字号/字重对齐百度（cand1.cnd STYLE160/210：FONT_SIZE=57→21.4sp；首候选无字重=400、其余 300）。
-            // 无容器 padding/无 gap：词对称内边距 5+5=10（等价原 spacedBy10），边缘留白=单侧 5；整行高可点。
-            val shown = displayCands(controller.es, controller.rerankedOrder)
-            shown.forEachIndexed { i, c ->
-                val realIdx = controller.rerankedOrder?.get(i) ?: i
-                Box(
-                    Modifier.fillMaxHeight().clickable { controller.commitAt(realIdx) }.padding(horizontal = 5.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        c.text,
-                        fontSize = fixedSp(21.4f),
-                        color = if (i == 0) KbColors.CandBlue else KbColors.CandText,
-                        fontWeight = if (i == 0) FontWeight.Normal else FontWeight.Light,
-                    )
-                }
-            }
-        }
-        Box(
-            Modifier.width(30.dp).fillMaxHeight().clickable { controller.tap(); controller.expandCandidates(true) }
-                .semantics { contentDescription = "展开候选" },
-            contentAlignment = Alignment.Center,
-        ) {
-            // 展开箭头：右向 › （对齐百度），实拍 33×60px≈9.4×17dp、描边≈2.4dp、圆头。
-            Canvas(Modifier.size(11.dp, 19.dp)) {
-                val sw = 2.4.dp.toPx()
-                val inset = 2.dp.toPx()
-                val midY = size.height / 2f
-                val xl = inset
-                val xr = size.width - inset
-                drawLine(KbColors.Chevron, Offset(xl, inset), Offset(xr, midY), sw, StrokeCap.Round)
-                drawLine(KbColors.Chevron, Offset(xr, midY), Offset(xl, size.height - inset), sw, StrokeCap.Round)
-            }
-        }
-    }
-}
-
-/** 展开面板：拼音列（可 pin/pick）+ 返回 + 候选方格（同符号面板：4 列白底格、1px 细线、整格可点）。 */
-@Composable
-fun ExpandedPanel(controller: NineKeyController, modifier: Modifier) {
-    Row(modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Column(
-            Modifier.weight(0.15f).fillMaxHeight(),
-            verticalArrangement = Arrangement.spacedBy(kbMetrics().gapY9.dp), // 返回与拼音列留键隙
-        ) {
-            // 返回 = 拼音格的 1 格高（拼音列 4 格 + 返回 1 格 = 5 等分）。
-            PinyinCol(controller, Modifier.weight(4f).fillMaxWidth())
-            KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onClick = { controller.tap(); controller.expandCandidates(false) }) {
-                Text("返回", fontSize = fixedSp(14.625f), color = KbColors.CandText)
-            }
-        }
-        // 候选方格：共享 1px 细灰分隔线（对齐符号面板），整格可点；长词省略。
-        Column(
-            Modifier.weight(0.85f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(4.dp),
-        ) {
-            val shown = displayCands(controller.es, controller.rerankedOrder)
-            val line = Color(0xFFE4E4E4)
-            val lineW = with(LocalDensity.current) { 1.toDp() } // 1 物理像素细线
-            // 网格卡片圆角对齐百度符号面板（实测 r≈30px≈11dp）：clip 使格底不溢出 + 圆角描边。
-            val cardShape = RoundedCornerShape(11.dp)
-            Column(Modifier.fillMaxWidth().clip(cardShape).border(lineW, line, cardShape)) {
-                shown.chunked(4).forEachIndexed { ri, rowCands ->
-                    if (ri > 0) Box(Modifier.fillMaxWidth().height(lineW).background(line))
-                    Row(Modifier.fillMaxWidth().height(48.dp)) {
-                        repeat(4) { ci ->
-                            if (ci > 0) Box(Modifier.width(lineW).fillMaxHeight().background(line))
-                            val item = rowCands.getOrNull(ci)
-                            Box(
-                                Modifier.weight(1f).fillMaxHeight().background(Color.White)
-                                    .then(if (item != null) Modifier.clickable {
-                                        controller.commitAt(controller.rerankedOrder?.get(ri * 4 + ci) ?: (ri * 4 + ci))
-                                    } else Modifier)
-                                    .padding(horizontal = 4.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                if (item != null) {
-                                    Text(item.text, fontSize = fixedSp(16.5f), color = KbColors.CandText,
-                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** 上屏后联想行：替换空态工具条；点词上屏（链式联想），× 收起。 */
-@Composable
-fun AssocRow(controller: NineKeyController) {
-    Row(
-        Modifier.fillMaxSize().padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text("联", fontSize = fixedSp(11.25f), color = Color(0xFF9E9EA6), modifier = Modifier.padding(start = 2.dp))
-        Row(
-            Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // 与候选栏词样式对齐：字号 21.4f、首词 CandBlue+Normal 其余 CandText+Light、间距 5+5=10（无 gap）、
-            // 整行高可点；「联」前缀 + × 收起为联想行特有。
-            controller.suggestions.forEachIndexed { i, w ->
-                Box(
-                    Modifier.fillMaxHeight().clickable { controller.commitAssoc(w) }.padding(horizontal = 5.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(w, fontSize = fixedSp(21.4f),
-                        color = if (i == 0) KbColors.CandBlue else KbColors.CandText,
-                        fontWeight = if (i == 0) FontWeight.Normal else FontWeight.Light)
-                }
-            }
-        }
-        // × 触控盒：满行高 + 横向 8dp（视觉位置不变）。
-        Box(
-            Modifier.fillMaxHeight().clickable { controller.tap(); controller.closeSuggestions() }.padding(horizontal = 8.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("×", fontSize = fixedSp(18f), color = Color(0xFF9E9EA6))
-        }
-    }
-}
-
-/** 空态工具条：百度九键功能条复刻（图标集；emoji 图标接 onEmoji，其余功能暂缓，仅最右收起键生效）。
- *  声韵/AI 开关已移至 MainActivity（ImeSettings 总线，见 ImeStatusBus.keyHints/aiRerank）。
- *  onCursor = 光标控制面板开关（百度 `‹I›`），不传则不接（无操作）。 */
-@Composable
-fun ToolButtons(
-    onHideKb: () -> Unit = {},
-    onEmoji: () -> Unit = {},
-    onSettings: () -> Unit = {},
-    onCursor: (() -> Unit)? = null,
-) {
-    Row(
-        Modifier.fillMaxSize().padding(horizontal = 25.2.dp), // 根容器不再加键区间隙，工具条自定内边距使首图标对齐百度 x≈96px
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        // 设置入口（百度工具条第 1 图标菜单；28dp 触控盒）。
-        Box(
-            Modifier.size(28.dp)
-                .clickable { onSettings() }
-                .semantics { contentDescription = "设置" },
-            contentAlignment = Alignment.Center,
-        ) {
-            ToolIcon(R.drawable.bd_toolbar_menu)
-        }
-        ToolIcon(R.drawable.bd_toolbar_keyboard, desc = "键盘")
-        // emoji 入口（百度工具条第 3 图标笑脸；28dp 触控盒）。
-        Box(
-            Modifier.size(28.dp)
-                .clickable { onEmoji() }
-                .semantics { contentDescription = "表情" },
-            contentAlignment = Alignment.Center,
-        ) {
-            ToolIcon(R.drawable.bd_toolbar_emoji)
-        }
-        // 光标控制面板开关（百度工具条第 4 图标 `‹I`；toggle 打开/关闭，进入态图标高亮）。
-        Box(
-            Modifier.size(28.dp)
-                .then(if (onCursor != null) Modifier.clickable { onCursor() } else Modifier)
-                .semantics { contentDescription = "光标控制" },
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                painterResource(R.drawable.bd_toolbar_cursor), contentDescription = null,
-                modifier = Modifier.size(21.dp),
-            )
-        }
-        ToolIcon(R.drawable.bd_toolbar_voice, desc = "语音")
-        ToolIcon(R.drawable.bd_toolbar_read, desc = "朗读")
-        // 收起键盘（百度工具条最右 chevron；功能保留）。
-        Box(
-            Modifier.size(28.dp)
-                .clickable { onHideKb() }
-                .semantics { contentDescription = "收起键盘" },
-            contentAlignment = Alignment.Center,
-        ) {
-            ToolIcon(R.drawable.bd_toolbar_collapse)
-        }
-    }
-}
-
-/** 工具条图标（百度 PNG 复用；先只放图标不接功能）。 */
-@Composable
-private fun ToolIcon(res: Int, modifier: Modifier = Modifier, desc: String? = null) {
-    Image(
-        painterResource(res), contentDescription = desc,
-        modifier = modifier.size(21.dp),
-    )
-}
 
 // ---- 键区 ----
 
@@ -612,110 +330,4 @@ fun Bottom(
     }
 }
 
-// ---- 通用键面（圆角 + 按压反馈） ----
-
-@Composable
-fun KeySurface(
-    modifier: Modifier,
-    bg: Color,
-    onClick: () -> Unit,
-    desc: String? = null,
-    content: @Composable BoxScope.() -> Unit,
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    Box(
-        modifier.semantics { if (desc != null) contentDescription = desc }
-            .clip(shape).background(if (pressed) darken(bg) else bg)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { content() }
-}
-
-/** 长按连续重复键面（退格）：单击立即删除一次；长按 500ms 后每 60ms 连续重复，松手取消。
- *  onSwipeUp 非空时支持上划手势（垂直主导 + 向上超阈值）→ 触发回调（如退格上划清空输入框）；
- *  上划不触发单击/长按重复。 */
-@Composable
-fun RepeatKeySurface(
-    modifier: Modifier,
-    bg: Color,
-    onPress: () -> Unit,
-    onSwipeUp: (() -> Unit)? = null,
-    desc: String? = null,
-    content: @Composable BoxScope.() -> Unit,
-) {
-    var pressed by remember { mutableStateOf(false) }
-    var longPressed by remember { mutableStateOf(false) }
-    // 上划阈值 ≈ 16dp（约 1/4 键高）：垂直主导且向上超阈值才触发，避免横滑/抖动误触。
-    val swipeThresh = with(LocalDensity.current) { 16.dp.toPx() }
-    // 长按重复：pressed 期间 500ms 后每 60ms 一次；pressed 结束（松手/上划）自动取消。
-    LaunchedEffect(pressed) {
-        if (pressed) {
-            delay(500)
-            longPressed = true
-            while (isActive) {
-                onPress()
-                delay(60)
-            }
-        } else {
-            longPressed = false
-        }
-    }
-    Box(
-        modifier.semantics { if (desc != null) contentDescription = desc }
-            .clip(shape).background(if (pressed) darken(bg) else bg)
-            .pointerInput(onSwipeUp, onPress) {
-                awaitEachGesture {
-                    val down = awaitFirstDown()
-                    pressed = true
-                    longPressed = false
-                    var swiped = false
-                    var totalDy = 0f
-                    var totalDx = 0f
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (change.changedToUp()) {
-                            if (!swiped && !longPressed) onPress() // 未划动且未长按 → 单击删除一次
-                            pressed = false
-                            break
-                        }
-                        totalDy += change.positionChange().y
-                        totalDx += change.positionChange().x
-                        // 上划（垂直主导 + 向上超阈值）→ onSwipeUp，不触发点击/长按。
-                        if (onSwipeUp != null && !swiped && abs(totalDy) > abs(totalDx) && totalDy < -swipeThresh) {
-                            swiped = true
-                            change.consume()
-                            pressed = false
-                            onSwipeUp()
-                            break
-                        }
-                    }
-                }
-            },
-        contentAlignment = Alignment.Center,
-    ) { content() }
-}
-
-internal fun darken(c: Color): Color = Color(
-    (c.red * 0.94f).coerceIn(0f, 1f),
-    (c.green * 0.94f).coerceIn(0f, 1f),
-    (c.blue * 0.94f).coerceIn(0f, 1f),
-    c.alpha,
-)
-
-// ---- 图标（百度 PNG drawable，见 docs/baidu-keyboard-layout.md §3.6）----
-
-/** 退格图标：百度空心描边五边形 + ×（bd_delete 蓝灰 #8898B0），tint 近黑对齐实机 v35。 */
-@Composable
-fun BackspaceIcon(modifier: Modifier = Modifier.size(20.dp)) {
-    Image(painterResource(R.drawable.bd_delete), contentDescription = null,
-        modifier = modifier, colorFilter = ColorFilter.tint(Color(0xFF232323)))
-}
-
-/** 空格/语音图标（百度 ic_input_voice_t：深色麦克风 + 浅灰圆角括弧）。 */
-@Composable
-fun MicIcon(modifier: Modifier = Modifier.size(20.dp)) {
-    Image(painterResource(R.drawable.bd_voice), contentDescription = null, modifier = modifier)
-}
 
