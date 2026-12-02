@@ -83,7 +83,7 @@ internal val shape = RoundedCornerShape(KEY_RADIUS_DP.dp)
 @Composable
 fun NineKeyKeyboard(
     controller: NineKeyController,
-    /** 切面板（Deps.openPanel 集中 panelFrom 规则；九键内部切换前自己 clearAll，不塞给 Deps）。 */
+    /** 切面板（Deps.openPanel 集中覆盖面板来源栈规则；九键内部切换前自己 clearAll，不塞给 Deps）。 */
     setPanel: (KbPanel) -> Unit,
     /** 收起键盘（工具条最右图标；由 IME 服务实现 requestHideSelf）。 */
     onHideKb: () -> Unit = {},

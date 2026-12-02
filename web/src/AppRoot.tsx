@@ -1,7 +1,7 @@
 // AppRoot.tsx — React 全量 UI 根组件：状态 + 事件处理器 + 布局。
 //   状态 = 各 useState（editor / keyboard / UI 各字段），子组件只收自己用到的字段。
 //   es（EngineState）已下沉到 NineKeys（九键内部闭环：组合/候选/上屏/持久化/AI 重排/状态栏）。
-//   keyboard: "9keys" | "qwerty" | "num" | "symbols" | "emoji"（num/symbols/emoji 为覆盖键盘，keyboardFrom ref 记来源）。
+//   keyboard: "9keys" | "qwerty" | "num" | "symbols" | "emoji"（num/symbols/emoji 为覆盖键盘，来源栈供「返回」逐级回源）。
 //   其他键盘（Qwerty/Num/Symbol）纯 editor 上屏，不碰 es。
 //   子组件按用途拆分到 ui/（顶栏/候选区/各键盘），常量与纯函数在 ui/const.ts、ui/helpers.ts。
 import { Component, Suspense, useCallback, useRef, useState, type ReactNode } from "react";
@@ -35,9 +35,9 @@ export function AppRoot() {
 
   // ---- 状态（es 已下沉 NineKeys） ----
   const [editor, setEditor] = useState("");
-  /** 当前键盘；num/symbols 为覆盖键盘，keyboardFrom 记录来源（只在 handler 读写 → useRef）。 */
+  /** 当前键盘；覆盖键盘（num/symbols/emoji）来源栈，供「返回/关闭」逐级回源。 */
   const [keyboard, setKeyboard] = useState<Keyboard>("9keys");
-  const keyboardFrom = useRef<"9keys" | "qwerty">("9keys");
+  const keyboardStack = useRef<Keyboard[]>([]);
   const [keyHints, setKeyHints] = useState(() => localStorage.getItem(KEY_HINTS_STORE) === "1");
   const [aiRerank, setAiRerank] = useState(() => localStorage.getItem("lattice.aiRerank") === "1");
   // 状态栏文本（NineKeys 上报，仅复制按钮读取 → ref 避免重渲染）。
@@ -53,11 +53,13 @@ export function AppRoot() {
   const onStatusChange = useCallback((s: string) => { statusRef.current = s; }, []);
 
   // ---- 键盘切换 ----
-  /** 进入覆盖键盘（num/symbols/emoji）：从九键/QWERTY 进入时记下来源，供「返回」回去。 */
+  /** 进入覆盖键盘（num/symbols/emoji）：压栈来源，供「返回/关闭」逐级回源（emoji 从 num 进不入栈，返回回 num 的来源）。 */
   const openOverlay = (kb: "num" | "symbols" | "emoji") => {
-    if (keyboard === "9keys" || keyboard === "qwerty") keyboardFrom.current = keyboard;
+    if (!(kb === "emoji" && keyboard === "num")) keyboardStack.current.push(keyboard);
     setKeyboard(kb);
   };
+  /** 覆盖键盘「返回/关闭」：弹栈回源（栈空兜底回九键）。 */
+  const closeOverlay = () => setKeyboard(keyboardStack.current.pop() ?? "9keys");
   /** 中/英切换：九键 ↔ QWERTY（es 随 NineKeys 卸载复位）。 */
   const toggleKeyboard = () => setKeyboard(keyboard === "qwerty" ? "9keys" : "qwerty");
 
@@ -86,9 +88,9 @@ export function AppRoot() {
       <div className="flex-1 min-h-[40px] p-3 bg-white border border-[#ddd] rounded-[10px] text-[22px] leading-[1.4] outline-none whitespace-pre-wrap break-all overflow-y-auto select-text">{editor}</div>
       <div className="kb-shell">
         {keyboard === "symbols" ? (
-          <SymbolKeyboard onSymbol={commitText} onClose={() => setKeyboard(keyboardFrom.current)} />
+          <SymbolKeyboard onSymbol={commitText} onClose={closeOverlay} />
         ) : keyboard === "emoji" ? (
-          <EmojiKeyboard onSymbol={commitText} onClose={() => setKeyboard(keyboardFrom.current)} />
+          <EmojiKeyboard onSymbol={commitText} onClose={closeOverlay} />
         ) : keyboard === "qwerty" ? (
           <Qwerty
             candArea={toolButtons}
@@ -99,7 +101,7 @@ export function AppRoot() {
           <NumKeyboard
             candArea={toolButtonsPlain} onKey={commitText} onBackspace={backspaceChar} onSpace={() => commitText(" ")}
             onConfirm={() => commitText("\n")} onSymbols={() => openOverlay("symbols")}
-            onBack={() => setKeyboard(keyboardFrom.current)}
+            onBack={closeOverlay}
           />
         ) : (
           <DepsBoundary>

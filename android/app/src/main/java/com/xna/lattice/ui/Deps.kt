@@ -124,16 +124,18 @@ fun LatticeImeRoot(
         LaunchedEffect(controller.aiRerank) {
             if (!controller.aiRerank) controller.clearRerank()
         }
-        // 当前面板 + 覆盖面板的来源（供「返回」回去）。
+        // 当前面板 + 覆盖面板来源栈（「返回/关闭」弹栈回源；覆盖面板可嵌套：数字→符号→返回数字→返回回底层）。
         var panel by remember { mutableStateOf(KbPanel.Nine) }
-        var panelFrom by remember { mutableStateOf(KbPanel.Nine) }
-        // 集中式切面板：覆盖面板（数字/符号/emoji/设置）记来源；emoji 从 123 进不改来源（返回回 123 的来源，
+        val panelStack = remember { mutableListOf<KbPanel>() }
+        // 集中式切面板：覆盖面板（数字/符号/emoji/设置）压栈来源；emoji 从 123 进不入栈（返回回 123 的来源，
         // 用户要求「123 不用返回 emoji 面板」）。九键切走的 clearAll 在 NineKeyKeyboard 内部（九键的事九键管）。
         val openPanel: (KbPanel) -> Unit = { p ->
             val isOverlay = p == KbPanel.Num || p == KbPanel.Symbols || p == KbPanel.Emoji || p == KbPanel.Settings
-            if (isOverlay && !(p == KbPanel.Emoji && panel == KbPanel.Num)) panelFrom = panel
+            if (isOverlay && !(p == KbPanel.Emoji && panel == KbPanel.Num)) panelStack.add(panel)
             panel = p
         }
+        // 覆盖面板「返回/关闭」：弹栈回源（栈空兜底回九键）。
+        val closeOverlay: () -> Unit = { panel = panelStack.removeLastOrNull() ?: KbPanel.Nine }
         // 左下角「切换输入法」按钮开关（app 主界面设置；ImeSettings 已在 onCreate 载入）。
         // 读总线状态：AppScreen 改动即时触发本窗口重组（无需重开键盘）。
         val showImeSwitch by ImeStatusBus.showImeSwitch
@@ -173,12 +175,12 @@ fun LatticeImeRoot(
                 KbPanel.Num -> NumKeyboard(
                     host, controller,
                     setPanel = openPanel,
-                    onBack = { panel = panelFrom },
+                    onBack = closeOverlay,
                     onHideKb = onHideKb,
                 )
-                KbPanel.Symbols -> SymbolKeyboard(host, onClose = { panel = panelFrom })
-                KbPanel.Emoji -> EmojiKeyboard(host, onClose = { panel = panelFrom })
-                KbPanel.Settings -> SettingsPanel(host, onClose = { panel = panelFrom })
+                KbPanel.Symbols -> SymbolKeyboard(host, onClose = closeOverlay)
+                KbPanel.Emoji -> EmojiKeyboard(host, onClose = closeOverlay)
+                KbPanel.Settings -> SettingsPanel(host, onClose = closeOverlay)
                 }
                 // 底部 nav 空白盒（高度 = 导航栏）：原由各面板 padding 占位，改为统一空白盒，
                 //   空白区左下角放「切换输入法」图标（开关控制）。

@@ -105,7 +105,7 @@ fun PanelShell(content: @Composable ColumnScope.() -> Unit) {
 fun QwertyKeyboard(
     host: NineKeyHost,
     controller: NineKeyController,
-    /** 切面板（Deps.openPanel 集中 panelFrom 规则）。 */
+    /** 切面板（Deps.openPanel 集中覆盖面板来源栈规则）。 */
     setPanel: (KbPanel) -> Unit,
     onHideKb: () -> Unit = {},
 ) {
@@ -275,7 +275,7 @@ private fun ShiftKey(mode: ShiftMode, onClick: () -> Unit, modifier: Modifier) {
 fun NumKeyboard(
     host: NineKeyHost,
     controller: NineKeyController,
-    /** 切面板（Deps.openPanel 集中 panelFrom 规则）。 */
+    /** 切面板（Deps.openPanel 集中覆盖面板来源栈规则）。 */
     setPanel: (KbPanel) -> Unit,
     /** 返回上一面板（进数字前的来源；由 Deps 传 openPanel 返回）。 */
     onBack: () -> Unit,
