@@ -3,6 +3,7 @@
 package com.xna.lattice
 
 import android.content.ClipData
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.media.AudioManager
@@ -15,6 +16,12 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
+import android.os.Build
+import android.widget.Toast
+import androidx.core.content.FileProvider
+import androidx.core.view.inputmethod.EditorInfoCompat
+import androidx.core.view.inputmethod.InputConnectionCompat
+import androidx.core.view.inputmethod.InputContentInfoCompat
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -32,6 +39,7 @@ import com.xna.lattice.ui.NineKeyController
 import com.xna.lattice.ui.NineKeyHost
 import com.xna.lattice.ui.UserStore
 import com.xna.lattice.ui.editorAction
+import java.io.File
 
 class LatticeImeService : InputMethodService(), NineKeyHost,
     LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner {
@@ -329,6 +337,26 @@ class LatticeImeService : InputMethodService(), NineKeyHost,
 
     override fun cursorPasteText(text: String) {
         currentInputConnection?.commitText(text, 1)
+    }
+
+    /** 粘贴剪贴板图片条目：编辑器支持 commitContent image 则直插；否则图写回系统剪贴板 + 提示长按粘贴。 */
+    override fun pasteImage(id: String) {
+        val file = File(filesDir, "clipboard_imgs/$id.png")
+        if (!file.exists()) return
+        val mime = "image/png"
+        val ic = currentInputConnection ?: return
+        val editorInfo = currentInputEditorInfo
+        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+        if (editorInfo != null && Build.VERSION.SDK_INT >= 25) {
+            val supported = EditorInfoCompat.getContentMimeTypes(editorInfo).any { ClipDescription.compareMimeTypes(it, mime) }
+            if (supported) {
+                val info = InputContentInfoCompat(uri, ClipDescription("剪贴板图片", arrayOf(mime)), null)
+                if (InputConnectionCompat.commitContent(ic, editorInfo, info, InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null)) return
+            }
+        }
+        // 降级：uri 写系统剪贴板（长按输入框粘贴），并提示。
+        clipboard()?.setPrimaryClip(ClipData.newUri(contentResolver, "lattice", uri))
+        Toast.makeText(this, "已复制图片，请长按输入框粘贴", Toast.LENGTH_SHORT).show()
     }
 
     private fun clipboard(): ClipboardManager? =

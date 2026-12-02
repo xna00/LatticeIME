@@ -2,4 +2,6 @@
 <!-- FileProvider 可分享路径：下载的更新 APK（app cacheDir/updates/） -->
 <paths>
     <cache-path name="updates" path="updates/" />
+    <!-- 剪贴板图片缩略图（filesDir/clipboard_imgs/）供 commitContent 分享 -->
+    <files-path name="clip_imgs" path="clipboard_imgs/" />
 </paths>

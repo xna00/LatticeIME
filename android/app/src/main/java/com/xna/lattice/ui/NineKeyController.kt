@@ -70,6 +70,8 @@ interface NineKeyHost {
     fun cursorPaste() {}
     /** 粘贴指定文本（剪贴板历史条目；替换当前选区）。 */
     fun cursorPasteText(text: String) {}
+    /** 粘贴剪贴板图片条目（id=store 落盘 id）：编辑器支持 commitContent image 用之；否则图写回系统剪贴板并提示。 */
+    fun pasteImage(id: String) {}
 }
 
 /** 用户词频持久化（IME 层用 SharedPreferences；测试用 in-memory）。 */

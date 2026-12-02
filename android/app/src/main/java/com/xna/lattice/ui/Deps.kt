@@ -47,6 +47,7 @@ import com.xna.lattice.core.parseModelJson
 import com.xna.lattice.core.parseScheme
 import com.xna.lattice.ImeStatusBus
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -105,13 +106,36 @@ fun LatticeImeRoot(
     } else {
         val scope = rememberCoroutineScope()
         val controller = remember(d) { NineKeyController(d.scheme, d.decoder, d.assoc, host, userStore, scope = scope) }
-        // 剪贴板历史（Service 级持久化 store）+ 系统剪贴板监听：任何 App 复制文本自动入历史。
+        // 剪贴板历史（Service 级持久化 store）+ 系统剪贴板监听：任何 App 复制文本/图片自动入历史。
         val clipStore = remember { ClipboardStore.create(context.applicationContext) }
         DisposableEffect(clipStore) {
             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
             val listener = android.content.ClipboardManager.OnPrimaryClipChangedListener {
                 val clip = cm.primaryClip?.takeIf { it.itemCount > 0 } ?: return@OnPrimaryClipChangedListener
-                clip.getItemAt(0).coerceToText(context)?.toString()?.let { clipStore.add(it) }
+                val item = clip.getItemAt(0)
+                when {
+                    clip.description.hasMimeType("image/*") -> {
+                        // 图片：后台解码 + 缩放缩略图（~256px）+ PNG 落盘；失败忽略。
+                        val id = "img_${System.currentTimeMillis()}"
+                        scope.launch(Dispatchers.IO) {
+                            val bmp = runCatching {
+                                item.uri?.let { uri ->
+                                    context.contentResolver.openInputStream(uri)?.use {
+                                        android.graphics.BitmapFactory.decodeStream(it)
+                                    }
+                                }
+                            }.getOrNull() ?: return@launch
+                            val scaled = scaleImage(bmp, 256)
+                            val out = java.io.ByteArrayOutputStream()
+                            scaled.compress(android.graphics.Bitmap.CompressFormat.PNG, 90, out)
+                            clipStore.addImage(id, out.toByteArray())
+                            scaled.recycle(); bmp.recycle()
+                        }
+                    }
+                    clip.description.hasMimeType("text/*") ->
+                        item.coerceToText(context)?.toString()?.let { clipStore.addText(it) }
+                    // 其余（纯 Intent/非文本 uri）不入历史。
+                }
             }
             cm.addPrimaryClipChangedListener(listener)
             onDispose { cm.removePrimaryClipChangedListener(listener) }
@@ -222,4 +246,12 @@ fun LatticeImeRoot(
 @Composable
 private fun ImeSwitchIcon(modifier: Modifier = Modifier) {
     Image(painterResource(R.drawable.bd_globe), contentDescription = null, modifier = modifier)
+}
+
+/** 等比缩到位图长边 ≤ maxPx（剪贴板图片缩略图；返回新位图，原图不回收）。 */
+private fun scaleImage(src: android.graphics.Bitmap, maxPx: Int): android.graphics.Bitmap {
+    val w = src.width; val h = src.height
+    if (w <= maxPx && h <= maxPx) return src
+    val scale = maxPx.toFloat() / maxOf(w, h)
+    return android.graphics.Bitmap.createScaledBitmap(src, (w * scale).toInt().coerceAtLeast(1), (h * scale).toInt().coerceAtLeast(1), true)
 }
