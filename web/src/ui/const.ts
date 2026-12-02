@@ -25,7 +25,7 @@ export const SMILE_ICON = `<svg class="icon" viewBox="-30 -30 60 60" fill="none"
 /** 当前键盘：九键中文 / 英文 QWERTY / 数字面板 / 符号键盘。 */
 export type Keyboard = "9keys" | "qwerty" | "num" | "symbols" | "emoji";
 export type RerankerState = "loading" | "ready" | "failed";
-export type ShiftMode = "off" | "once" | "lock";
+export type ShiftMode = "off" | "lock";
 
 // ---- 英文 QWERTY 键盘（ascii 模式，按 reference/qwerty.svg） ----
 // 行1 qwertyuiop（字母上标数字 1-0）、行2 asdfghjkl（左缩进，上标 ~@#!%&*()）、

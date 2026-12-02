@@ -74,8 +74,8 @@ private const val SHIFT_WEIGHT = 1.582f
  *  调试覆盖：ImeStatusBus.navHeightDp > 0 时改用该值（MainActivity 输入框可调）。 */
 private const val BAIDU_NAV_H_DP = 31.4f
 
-/** ⇧ 状态（web ShiftMode）：off→once（单次大写）→lock（锁定大写）→off。 */
-private enum class ShiftMode { Off, Once, Lock }
+/** ⇧ 状态（web ShiftMode）：off↔lock（点一下直接锁定大写，再点回小写）。 */
+private enum class ShiftMode { Off, Lock }
 
 /** 键盘底部留白：默认百度对齐值（BAIDU_NAV_H_DP）；调试覆盖 ImeStatusBus.navHeightDp > 0 时用该值。
  *  IME 窗口 fitSides 不含 BOTTOM、不接收 bottom nav inset，故用百度固定值而非系统 nav（偏大）。 */
@@ -119,11 +119,10 @@ fun QwertyKeyboard(
     val pressKey: (String) -> Unit = { ch ->
         host.vibrate()
         host.commitText(ch)
-        if (shift == ShiftMode.Once) shift = ShiftMode.Off
     }
-    // 上划输入上标符号、下划输入大写字母：均直接上屏（不触发 shift once 回退）。
+    // 上划输入上标符号、下划输入大写字母：均直接上屏（不触发 shift 回退）。
     val swipeChar: (String) -> Unit = { s -> host.vibrate(); host.commitText(s) }
-    val cycleShift = { shift = when (shift) { ShiftMode.Off -> ShiftMode.Once; ShiftMode.Once -> ShiftMode.Lock; ShiftMode.Lock -> ShiftMode.Off } }
+    val cycleShift = { shift = if (shift == ShiftMode.Off) ShiftMode.Lock else ShiftMode.Off }
     PanelShell {
         Box(Modifier.fillMaxWidth().height(m.candH.dp)) {
             ToolButtons(onHideKb, onEmoji = { setPanel(KbPanel.Emoji) }, onSettings = { setPanel(KbPanel.Settings) },
@@ -252,13 +251,12 @@ private fun QwertyKey(ch: String, sup: String?, display: String, onClick: () -> 
     }
 }
 
-/** ⇧ 键：off 灰空心 / once 白底蓝实心 / lock 蓝底白实心（百度 shift_key 图标三态）。 */
+/** ⇧ 键：off 灰空心 / lock 蓝底白实心（百度 shift_key 图标两态）。 */
 @Composable
 private fun ShiftKey(mode: ShiftMode, onClick: () -> Unit, modifier: Modifier) {
     val bg: Color; val icon: Int; val tint: Color?
     when (mode) {
         ShiftMode.Off -> { bg = KbColors.Gray; icon = R.drawable.bd_shift_unshifted; tint = Color(0xFF232323) }
-        ShiftMode.Once -> { bg = KbColors.Key; icon = R.drawable.bd_shift_active; tint = Color(0xFF232323) }
         ShiftMode.Lock -> { bg = KbColors.Blue; icon = R.drawable.bd_shift_active; tint = Color.White }
     }
     KeySurface(modifier, bg, onClick) {

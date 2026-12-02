@@ -17,15 +17,14 @@ export function Qwerty({ candArea, onKey, onBackspace, onNum, onToggleKb, onEnte
   const [shiftMode, setShiftMode] = useState<ShiftMode>("off");
   const upper = shiftMode !== "off";
   const letter = (ch: string) => (upper ? ch.toUpperCase() : ch);
-  // ⇧ 循环：off → once（打一个键后自动回小写）→ lock（锁定大写）→ off。
-  const cycleShift = () => setShiftMode(shiftMode === "off" ? "once" : shiftMode === "once" ? "lock" : "off");
-  // 字母/符号键：直上屏；once（单次大写）打一个键后自动回小写。
+  // ⇧ 循环：off ↔ lock（点一下直接锁定大写，再点回小写）。
+  const cycleShift = () => setShiftMode(shiftMode === "off" ? "lock" : "off");
+  // 字母/符号键：直上屏；lock 保持大写直到再点 ⇧。
   const pressKey = (ch: string) => {
     vibrate();
     onKey(ch);
-    if (shiftMode === "once") setShiftMode("off");
   };
-  // ⇧ 视觉：off 灰 / once 蓝字高亮 / lock 蓝底白字（更强指示）。
+  // ⇧ 视觉：off 灰 / lock 蓝底白字（锁定大写指示）。
   //   qkeyBase 不含背景色：三态各给唯一 bg（Tailwind v4 类按字母序排，多个 bg- 同屏时靠
   //   「基底 bg-key + 覆盖 bg-blue」不可靠——Shift lock 蓝底曾因此失效）。
   //   qkeyRest 为字母键公共样式（不含 flex）；qkeyBase 字母键 flex-1，qkeyWide 行3 ⇧/⌫ 加宽
@@ -34,7 +33,7 @@ export function Qwerty({ candArea, onKey, onBackspace, onNum, onToggleKb, onEnte
   const qkeyBase = "flex-1 " + qkeyRest;
   const qkeyWide = "flex-[158.2_1_0] " + qkeyRest;
   const shiftCls = qkeyWide
-    + (shiftMode === "off" ? " bg-gray" : shiftMode === "once" ? " bg-key text-blue font-semibold" : " bg-blue text-white font-semibold");
+    + (shiftMode === "off" ? " bg-gray" : " bg-blue text-white font-semibold");
   const qrowCls = "flex-1 min-h-0 flex gap-x-[var(--gap-x)]";
   // 底行键：背景色唯一（同 NineKeys；⏎ bg-blue 曾因「基底 bg-gray 覆盖」失效）。
   const qbBase = "border-none rounded-key text-candtext cursor-pointer text-[16.5px] flex items-center justify-center p-0 whitespace-nowrap touch-manipulation select-none hover:brightness-[0.99]";
