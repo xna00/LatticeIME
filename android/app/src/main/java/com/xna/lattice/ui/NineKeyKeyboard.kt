@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -106,21 +107,26 @@ fun NineKeyKeyboard(
             }
             CandArea(controller, candModifier, onHideKb, open)
             if (!controller.candExpanded) {
-                // 键区：3 网格行 + 底行，行间用 gapY9（百度数字键纵隙）；键区整体 weight 撑满 = 26 键键区高。
-                Column(
-                    Modifier.fillMaxWidth().weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(m.gapY9.dp),
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth().weight(1f).padding(horizontal = gapX),
-                        horizontalArrangement = Arrangement.spacedBy(gapX),
+                // 光标控制面板（工具栏 `‹I›` toggle）：键区整体替换为光标面板。
+                if (controller.cursorPanelOpen) {
+                    CursorPanel(controller, Modifier.fillMaxWidth().weight(1f))
+                } else {
+                    // 键区：3 网格行 + 底行，行间用 gapY9（百度数字键纵隙）；键区整体 weight 撑满 = 26 键键区高。
+                    Column(
+                        Modifier.fillMaxWidth().weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(m.gapY9.dp),
                     ) {
-                        PinyinCol(controller, Modifier.weight(0.15f).fillMaxHeight())
-                        Grid(controller, Modifier.weight(0.7f).fillMaxHeight())
-                        FuncCol(controller, Modifier.weight(0.15f).fillMaxHeight())
+                        Row(
+                            Modifier.fillMaxWidth().weight(1f).padding(horizontal = gapX),
+                            horizontalArrangement = Arrangement.spacedBy(gapX),
+                        ) {
+                            PinyinCol(controller, Modifier.weight(0.15f).fillMaxHeight())
+                            Grid(controller, Modifier.weight(0.7f).fillMaxHeight())
+                            FuncCol(controller, Modifier.weight(0.15f).fillMaxHeight())
+                        }
+                        // 底行与网格行同高（百度数字行高 rowH9，非 QWERTY 行高 keyH）。
+                        Bottom(controller, open, Modifier.fillMaxWidth().height(m.rowH9.dp).padding(horizontal = gapX))
                     }
-                    // 底行与网格行同高（百度数字行高 rowH9，非 QWERTY 行高 keyH）。
-                    Bottom(controller, open, Modifier.fillMaxWidth().height(m.rowH9.dp).padding(horizontal = gapX))
                 }
             }
         }
@@ -147,7 +153,15 @@ fun CandArea(controller: NineKeyController, modifier: Modifier, onHideKb: () -> 
     } else if (controller.suggestions.isNotEmpty()) {
         Box(modifier.padding(horizontal = gapX9)) { AssocRow(controller) }
     } else {
-        Box(modifier) { ToolButtons(onHideKb, onEmoji = { openPanel(KbPanel.Emoji) }, onSettings = { openPanel(KbPanel.Settings) }) } // 工具条全宽（自定内边距，不受键区间隙影响）
+        Box(modifier) {
+            ToolButtons(
+                onHideKb,
+                onEmoji = { openPanel(KbPanel.Emoji) },
+                onSettings = { openPanel(KbPanel.Settings) },
+                onCursor = { controller.toggleCursorPanel() },
+                cursorActive = controller.cursorPanelOpen,
+            )
+        } // 工具条全宽（自定内边距，不受键区间隙影响）
     }
 }
 
@@ -312,9 +326,16 @@ fun AssocRow(controller: NineKeyController) {
 }
 
 /** 空态工具条：百度九键功能条复刻（图标集；emoji 图标接 onEmoji，其余功能暂缓，仅最右收起键生效）。
- *  声韵/AI 开关已移至 MainActivity（ImeSettings 总线，见 ImeStatusBus.keyHints/aiRerank）。 */
+ *  声韵/AI 开关已移至 MainActivity（ImeSettings 总线，见 ImeStatusBus.keyHints/aiRerank）。
+ *  onCursor = 光标控制面板开关（百度 `‹I›`；cursorActive 高亮进入态），不传则不接（无操作）。 */
 @Composable
-fun ToolButtons(onHideKb: () -> Unit = {}, onEmoji: () -> Unit = {}, onSettings: () -> Unit = {}) {
+fun ToolButtons(
+    onHideKb: () -> Unit = {},
+    onEmoji: () -> Unit = {},
+    onSettings: () -> Unit = {},
+    onCursor: (() -> Unit)? = null,
+    cursorActive: Boolean = false,
+) {
     Row(
         Modifier.fillMaxSize().padding(horizontal = 25.2.dp), // 根容器不再加键区间隙，工具条自定内边距使首图标对齐百度 x≈96px
         verticalAlignment = Alignment.CenterVertically,
@@ -339,7 +360,19 @@ fun ToolButtons(onHideKb: () -> Unit = {}, onEmoji: () -> Unit = {}, onSettings:
         ) {
             ToolIcon(R.drawable.bd_toolbar_emoji)
         }
-        ToolIcon(R.drawable.bd_toolbar_cursor)
+        // 光标控制面板开关（百度工具条第 4 图标 `‹I`；toggle 打开/关闭，进入态图标高亮）。
+        Box(
+            Modifier.size(28.dp)
+                .then(if (onCursor != null) Modifier.clickable { onCursor() } else Modifier)
+                .semantics { contentDescription = "光标控制" },
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                painterResource(R.drawable.bd_toolbar_cursor), contentDescription = null,
+                modifier = Modifier.size(21.dp),
+                colorFilter = if (cursorActive) ColorFilter.tint(KbColors.Blue) else null,
+            )
+        }
         ToolIcon(R.drawable.bd_toolbar_voice)
         ToolIcon(R.drawable.bd_toolbar_read)
         // 收起键盘（百度工具条最右 chevron；功能保留）。
@@ -659,4 +692,199 @@ fun BackspaceIcon(modifier: Modifier = Modifier.size(20.dp)) {
 @Composable
 fun MicIcon(modifier: Modifier = Modifier.size(20.dp)) {
     Image(painterResource(R.drawable.bd_voice), contentDescription = null, modifier = modifier)
+}
+
+// ---- 光标控制面板（工具栏 `‹I›` toggle；百度光标面板复刻：方向盘 + 选择 + 剪贴板）----
+
+/** 光标控制面板：左半方向盘（∧∨‹› + 圆心「开始选择」）+ 底部行首/行尾；
+ *  右半 3×2 网格（全选/退格、复制/回车、粘贴/剪贴板）；「剪贴板」展开顶部历史行。
+ *  替换键区（weight 撑满，= 九键键区高）。 */
+@Composable
+fun CursorPanel(controller: NineKeyController, modifier: Modifier) {
+    val m = kbMetrics()
+    val gapX = m.gapX9.dp
+    Column(
+        modifier.padding(horizontal = gapX),
+        verticalArrangement = Arrangement.spacedBy(m.gapY9.dp),
+    ) {
+        // 剪贴板历史行（「剪贴板」按钮展开；横向滚动候选 + × 关闭）。
+        if (controller.clipHistoryOpen && controller.clipHistory.isNotEmpty()) {
+            ClipHistoryRow(controller, Modifier.fillMaxWidth().height(m.candH.dp))
+        }
+        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gapX)) {
+            // 左半：方向盘 + 底部行首/行尾（左半 ≈ 2/3 宽，对齐百度 0.67:0.33）。
+            Column(Modifier.weight(2f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gapX)) {
+                WheelPad(controller, Modifier.weight(3.8f).fillMaxWidth())
+                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(gapX)) {
+                    KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Key, onClick = { controller.cursorHome() }) {
+                        LineEndIcon(leading = true)
+                    }
+                    KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Key, onClick = { controller.cursorEnd() }) {
+                        LineEndIcon(leading = false)
+                    }
+                }
+            }
+            // 右半：3×2 网格（全选/退格、复制/回车、粘贴/剪贴板），灰底。
+            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gapX)) {
+                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gapX)) {
+                    KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onClick = { controller.cursorSelectAll() }) {
+                        Text("全选", fontSize = fixedSp(14.625f), color = KbColors.CandText)
+                    }
+                    RepeatKeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onPress = { controller.cursorBackspace() }) {
+                        BackspaceIcon()
+                    }
+                }
+                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gapX)) {
+                    KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onClick = { controller.cursorCopy() }) {
+                        Text("复制", fontSize = fixedSp(14.625f), color = KbColors.CandText)
+                    }
+                    KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onClick = { controller.cursorEnter() }) {
+                        Image(
+                            painterResource(R.drawable.bd_enter), contentDescription = null,
+                            modifier = Modifier.size(20.dp), colorFilter = ColorFilter.tint(KbColors.CandText),
+                        )
+                    }
+                }
+                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gapX)) {
+                    KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onClick = { controller.cursorPaste() }) {
+                        Text("粘贴", fontSize = fixedSp(14.625f), color = KbColors.CandText)
+                    }
+                    KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Gray, onClick = { controller.toggleClipHistory() }) {
+                        Text(
+                            "剪贴板", fontSize = fixedSp(14.625f),
+                            color = if (controller.clipHistoryOpen) KbColors.Blue else KbColors.CandText,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** 方向盘：大圆 + ∧∨‹› 移光标 + 圆心「开始选择」（选择模式 toggle）。 */
+@Composable
+fun WheelPad(controller: NineKeyController, modifier: Modifier) {
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val dia = minOf(maxWidth.value, maxHeight.value) * 0.82f
+        val circle = dia.dp
+        Box(Modifier.size(circle).clip(CircleShape).background(Color(0xFFF4F4F4)), contentAlignment = Alignment.Center) {
+            CursorArrow(CursorDir.Up, { controller.cursorMove(CursorDir.Up) },
+                Modifier.align(Alignment.TopCenter).padding(top = (dia * 0.07f).dp))
+            CursorArrow(CursorDir.Down, { controller.cursorMove(CursorDir.Down) },
+                Modifier.align(Alignment.BottomCenter).padding(bottom = (dia * 0.07f).dp))
+            CursorArrow(CursorDir.Left, { controller.cursorMove(CursorDir.Left) },
+                Modifier.align(Alignment.CenterStart).padding(start = (dia * 0.07f).dp))
+            CursorArrow(CursorDir.Right, { controller.cursorMove(CursorDir.Right) },
+                Modifier.align(Alignment.CenterEnd).padding(end = (dia * 0.07f).dp))
+            // 圆心「开始选择」按钮：选择模式高亮（蓝底白字）。
+            val sel = controller.cursorSelecting
+            Box(
+                Modifier.size(circle * 0.46f).clip(CircleShape)
+                    .background(if (sel) KbColors.Blue else Color.White)
+                    .border(1.dp, if (sel) KbColors.Blue else Color(0xFFD8D8D8), CircleShape)
+                    .clickable { controller.toggleCursorSelect() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    if (sel) "取消选择" else "开始选择",
+                    fontSize = fixedSp(dia * 0.082f),
+                    color = if (sel) Color.White else Color(0xFF666768),
+                )
+            }
+        }
+    }
+}
+
+/** 方向盘方向箭头（V 形粗折线；点击移动光标一格）。 */
+@Composable
+private fun CursorArrow(dir: CursorDir, onClick: () -> Unit, modifier: Modifier) {
+    Box(
+        modifier.size(40.dp).clip(CircleShape).clickable(onClick = onClick)
+            .semantics { contentDescription = "移动光标" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.size(18.dp)) {
+            val sw = 2.6.dp.toPx()
+            val c = KbColors.Chevron
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val reach = minOf(size.width, size.height) * 0.34f
+            val half = reach * 0.62f
+            when (dir) {
+                CursorDir.Up -> {
+                    drawLine(c, Offset(cx - reach, cy + half), Offset(cx, cy - half), sw, StrokeCap.Round)
+                    drawLine(c, Offset(cx, cy - half), Offset(cx + reach, cy + half), sw, StrokeCap.Round)
+                }
+                CursorDir.Down -> {
+                    drawLine(c, Offset(cx - reach, cy - half), Offset(cx, cy + half), sw, StrokeCap.Round)
+                    drawLine(c, Offset(cx, cy + half), Offset(cx + reach, cy - half), sw, StrokeCap.Round)
+                }
+                CursorDir.Left -> {
+                    drawLine(c, Offset(cx + half, cy - reach), Offset(cx - half, cy), sw, StrokeCap.Round)
+                    drawLine(c, Offset(cx - half, cy), Offset(cx + half, cy + reach), sw, StrokeCap.Round)
+                }
+                CursorDir.Right -> {
+                    drawLine(c, Offset(cx - half, cy - reach), Offset(cx + half, cy), sw, StrokeCap.Round)
+                    drawLine(c, Offset(cx + half, cy), Offset(cx - half, cy + reach), sw, StrokeCap.Round)
+                }
+            }
+        }
+    }
+}
+
+/** 行首/行尾图标（竖线 + 箭头；leading=行首 `|←`，否则行尾 `→|`）。 */
+@Composable
+private fun LineEndIcon(leading: Boolean, modifier: Modifier = Modifier.size(30.dp, 20.dp)) {
+    Canvas(modifier) {
+        val sw = 2.6.dp.toPx()
+        val c = KbColors.Chevron
+        val inset = 3.dp.toPx()
+        val midY = size.height / 2f
+        val wing = 8.dp.toPx()
+        if (leading) {
+            // |←：竖线左，箭头尖朝左。
+            drawLine(c, Offset(inset, inset), Offset(inset, size.height - inset), sw, StrokeCap.Round)
+            val tipX = inset + 15.dp.toPx()
+            drawLine(c, Offset(tipX, midY), Offset(tipX + wing, midY - wing * 0.72f), sw, StrokeCap.Round)
+            drawLine(c, Offset(tipX, midY), Offset(tipX + wing, midY + wing * 0.72f), sw, StrokeCap.Round)
+            drawLine(c, Offset(tipX, midY), Offset(tipX + wing * 1.5f, midY), sw, StrokeCap.Round)
+        } else {
+            // →|：箭头尖朝右，竖线右。
+            drawLine(c, Offset(size.width - inset, inset), Offset(size.width - inset, size.height - inset), sw, StrokeCap.Round)
+            val tipX = size.width - inset - 15.dp.toPx()
+            drawLine(c, Offset(tipX, midY), Offset(tipX - wing, midY - wing * 0.72f), sw, StrokeCap.Round)
+            drawLine(c, Offset(tipX, midY), Offset(tipX - wing, midY + wing * 0.72f), sw, StrokeCap.Round)
+            drawLine(c, Offset(tipX, midY), Offset(tipX - wing * 1.5f, midY), sw, StrokeCap.Round)
+        }
+    }
+}
+
+/** 剪贴板历史行（「剪贴板」按钮展开）：横向滚动条目，点击粘贴该条；× 关闭。 */
+@Composable
+private fun ClipHistoryRow(controller: NineKeyController, modifier: Modifier) {
+    Row(
+        modifier.clip(shape).background(KbColors.Gray).padding(start = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            Modifier.weight(1f).fillMaxHeight().horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            controller.clipHistory.forEach { t ->
+                Box(
+                    Modifier.fillMaxHeight().clickable { controller.cursorPasteHistory(t) }.padding(horizontal = 5.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(t, fontSize = fixedSp(16f), color = KbColors.CandText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        Box(
+            Modifier.width(30.dp).fillMaxHeight().clickable { controller.closeClipHistory() }
+                .semantics { contentDescription = "关闭剪贴板" },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("×", fontSize = fixedSp(18f), color = Color(0xFF9E9EA6))
+        }
+    }
 }

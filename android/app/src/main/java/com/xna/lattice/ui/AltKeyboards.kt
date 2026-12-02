@@ -125,39 +125,47 @@ fun QwertyKeyboard(
     val swipeChar: (String) -> Unit = { s -> host.vibrate(); host.commitText(s) }
     val cycleShift = { shift = when (shift) { ShiftMode.Off -> ShiftMode.Once; ShiftMode.Once -> ShiftMode.Lock; ShiftMode.Lock -> ShiftMode.Off } }
     PanelShell {
-        Box(Modifier.fillMaxWidth().height(m.candH.dp)) { ToolButtons(onHideKb, onEmoji = { setPanel(KbPanel.Emoji) }, onSettings = { setPanel(KbPanel.Settings) }) }
+        Box(Modifier.fillMaxWidth().height(m.candH.dp)) {
+            ToolButtons(onHideKb, onEmoji = { setPanel(KbPanel.Emoji) }, onSettings = { setPanel(KbPanel.Settings) },
+                onCursor = { controller.toggleCursorPanel() }, cursorActive = controller.cursorPanelOpen)
+        }
         Spacer(Modifier.height(m.candGap.dp))
-        // 键区 3 行
-        Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(m.gapY.dp)) {
-            QwertyRow(QWERTY_ROWS[0], QWERTY_SUP_ROW0, letter, pressKey, swipeChar, indent = false, gapX)
-            QwertyRow(QWERTY_ROWS[1], QWERTY_SUP_ROW1, letter, pressKey, swipeChar, indent = true, gapX)
-            // 行3：⇧ zxcvbnm ⌫。Shift/⌫ 加宽（weight SHIFT_WEIGHT ≈ 行2 缩进比），使 7 个字母与行2 等宽、
-            // z/x/c… 中线对齐 s/d/f…（标准 QWERTY 阶梯错位，z 在 s 正下方）。
-            Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = gapX), horizontalArrangement = Arrangement.spacedBy(gapX)) {
-                ShiftKey(shift, { host.vibrate(); cycleShift() }, Modifier.weight(SHIFT_WEIGHT).fillMaxHeight())
-                QWERTY_ROWS[2].forEachIndexed { i, ch ->
-                    QwertyKey(ch, QWERTY_SUP_ROW2.getOrNull(i), letter(ch), { pressKey(letter(ch)) }, swipeChar, Modifier.weight(1f).fillMaxHeight())
-                }
-                RepeatKeySurface(Modifier.weight(SHIFT_WEIGHT).fillMaxHeight(), KbColors.Gray, onPress = { host.vibrate(); host.backspaceChar() }) {
-                    BackspaceIcon()
+        // 光标控制面板（工具栏 `‹I›` toggle）：键区+底行整体替换为光标面板。
+        if (controller.cursorPanelOpen) {
+            CursorPanel(controller, Modifier.fillMaxWidth().weight(1f))
+        } else {
+            // 键区 3 行
+            Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(m.gapY.dp)) {
+                QwertyRow(QWERTY_ROWS[0], QWERTY_SUP_ROW0, letter, pressKey, swipeChar, indent = false, gapX)
+                QwertyRow(QWERTY_ROWS[1], QWERTY_SUP_ROW1, letter, pressKey, swipeChar, indent = true, gapX)
+                // 行3：⇧ zxcvbnm ⌫。Shift/⌫ 加宽（weight SHIFT_WEIGHT ≈ 行2 缩进比），使 7 个字母与行2 等宽、
+                // z/x/c… 中线对齐 s/d/f…（标准 QWERTY 阶梯错位，z 在 s 正下方）。
+                Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = gapX), horizontalArrangement = Arrangement.spacedBy(gapX)) {
+                    ShiftKey(shift, { host.vibrate(); cycleShift() }, Modifier.weight(SHIFT_WEIGHT).fillMaxHeight())
+                    QWERTY_ROWS[2].forEachIndexed { i, ch ->
+                        QwertyKey(ch, QWERTY_SUP_ROW2.getOrNull(i), letter(ch), { pressKey(letter(ch)) }, swipeChar, Modifier.weight(1f).fillMaxHeight())
+                    }
+                    RepeatKeySurface(Modifier.weight(SHIFT_WEIGHT).fillMaxHeight(), KbColors.Gray, onPress = { host.vibrate(); host.backspaceChar() }) {
+                        BackspaceIcon()
+                    }
                 }
             }
-        }
-        Spacer(Modifier.height(m.gapY.dp))
-        // 底行：符 123 , 空格(麦) . 中/英 ⏎（蓝），按 reference/qwerty.svg
-        Row(Modifier.fillMaxWidth().height(m.keyH.dp).padding(horizontal = gapX), horizontalArrangement = Arrangement.spacedBy(gapX)) {
-            KeySurface(Modifier.weight(146f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); setPanel(KbPanel.Symbols) }) { Text("符", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
-            KeySurface(Modifier.weight(146f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); setPanel(KbPanel.Num) }) { Text("123", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
-            KeySurface(Modifier.weight(93f).fillMaxHeight(), KbColors.Key, onClick = { pressKey(",") }) { Text(",", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
-            KeySurface(Modifier.weight(265f).fillMaxHeight(), KbColors.Key, onClick = { pressKey(" ") }) { MicIcon() }
-            KeySurface(Modifier.weight(93f).fillMaxHeight(), KbColors.Key, onClick = { pressKey(".") }) { Text(".", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
-            KeySurface(Modifier.weight(108f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); setPanel(KbPanel.Nine) }) { LangToggleLabel(activeCn = false) } // Qwerty=英文态：英 激活
-            KeySurface(Modifier.weight(147f).fillMaxHeight(), KbColors.Blue, onClick = { host.vibrate(); host.performImeAction() }) {
-                if (actionLabel != null) {
-                    Text(actionLabel, fontSize = fixedSp(15f), color = Color.White, fontWeight = FontWeight.SemiBold)
-                } else {
-                    Image(painterResource(R.drawable.bd_enter), contentDescription = null,
-                        modifier = Modifier.size(22.dp), colorFilter = ColorFilter.tint(Color.White))
+            Spacer(Modifier.height(m.gapY.dp))
+            // 底行：符 123 , 空格(麦) . 中/英 ⏎（蓝），按 reference/qwerty.svg
+            Row(Modifier.fillMaxWidth().height(m.keyH.dp).padding(horizontal = gapX), horizontalArrangement = Arrangement.spacedBy(gapX)) {
+                KeySurface(Modifier.weight(146f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); setPanel(KbPanel.Symbols) }) { Text("符", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
+                KeySurface(Modifier.weight(146f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); setPanel(KbPanel.Num) }) { Text("123", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
+                KeySurface(Modifier.weight(93f).fillMaxHeight(), KbColors.Key, onClick = { pressKey(",") }) { Text(",", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
+                KeySurface(Modifier.weight(265f).fillMaxHeight(), KbColors.Key, onClick = { pressKey(" ") }) { MicIcon() }
+                KeySurface(Modifier.weight(93f).fillMaxHeight(), KbColors.Key, onClick = { pressKey(".") }) { Text(".", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
+                KeySurface(Modifier.weight(108f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); setPanel(KbPanel.Nine) }) { LangToggleLabel(activeCn = false) } // Qwerty=英文态：英 激活
+                KeySurface(Modifier.weight(147f).fillMaxHeight(), KbColors.Blue, onClick = { host.vibrate(); host.performImeAction() }) {
+                    if (actionLabel != null) {
+                        Text(actionLabel, fontSize = fixedSp(15f), color = Color.White, fontWeight = FontWeight.SemiBold)
+                    } else {
+                        Image(painterResource(R.drawable.bd_enter), contentDescription = null,
+                            modifier = Modifier.size(22.dp), colorFilter = ColorFilter.tint(Color.White))
+                    }
                 }
             }
         }
@@ -278,44 +286,52 @@ fun NumKeyboard(
     val imeAction by ImeStatusBus.imeAction
     val actionLabel = editorActionLabel(imeAction)
     PanelShell {
-        Box(Modifier.fillMaxWidth().height(m.candH.dp)) { ToolButtons(onHideKb, onEmoji = { setPanel(KbPanel.Emoji) }, onSettings = { setPanel(KbPanel.Settings) }) }
+        Box(Modifier.fillMaxWidth().height(m.candH.dp)) {
+            ToolButtons(onHideKb, onEmoji = { setPanel(KbPanel.Emoji) }, onSettings = { setPanel(KbPanel.Settings) },
+                onCursor = { controller.toggleCursorPanel() }, cursorActive = controller.cursorPanelOpen)
+        }
         Spacer(Modifier.height(m.candGap.dp))
-        Row(Modifier.fillMaxWidth().weight(1f).padding(horizontal = gapX), horizontalArrangement = Arrangement.spacedBy(gapX)) {
-            // 数字网格 3x3
-            Column(Modifier.weight(0.85f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(m.gapY.dp)) {
-                for (row in 0..2) {
-                    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gapX)) {
-                        for (col in 0..2) {
-                            val d = (row * 3 + col + 1).toString()
-                            KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Key, onClick = { host.vibrate(); host.commitText(d) }) {
-                                Text(d, fontSize = fixedSp(18.75f), color = KbColors.CandText)
+        // 光标控制面板（工具栏 `‹I›` toggle）：键区+底行整体替换为光标面板。
+        if (controller.cursorPanelOpen) {
+            CursorPanel(controller, Modifier.fillMaxWidth().weight(1f))
+        } else {
+            Row(Modifier.fillMaxWidth().weight(1f).padding(horizontal = gapX), horizontalArrangement = Arrangement.spacedBy(gapX)) {
+                // 数字网格 3x3
+                Column(Modifier.weight(0.85f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(m.gapY.dp)) {
+                    for (row in 0..2) {
+                        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gapX)) {
+                            for (col in 0..2) {
+                                val d = (row * 3 + col + 1).toString()
+                                KeySurface(Modifier.weight(1f).fillMaxHeight(), KbColors.Key, onClick = { host.vibrate(); host.commitText(d) }) {
+                                    Text(d, fontSize = fixedSp(18.75f), color = KbColors.CandText)
+                                }
                             }
                         }
                     }
                 }
+                // 功能列：⌫ . @
+                Column(Modifier.weight(0.15f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(m.gapY.dp)) {
+                    RepeatKeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onPress = { host.vibrate(); host.backspaceChar() }) {
+                        BackspaceIcon()
+                    }
+                    KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onClick = { host.vibrate(); host.commitText(".") }) {
+                        Text(".", fontSize = fixedSp(16.125f), color = KbColors.CandText)
+                    }
+                    KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onClick = { host.vibrate(); host.commitText("@") }) {
+                        Text("@", fontSize = fixedSp(16.125f), color = KbColors.CandText)
+                    }
+                }
             }
-            // 功能列：⌫ . @
-            Column(Modifier.weight(0.15f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(m.gapY.dp)) {
-                RepeatKeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onPress = { host.vibrate(); host.backspaceChar() }) {
-                    BackspaceIcon()
+            Spacer(Modifier.height(m.gapY.dp))
+            // 底行：符 返回 0 空格 确认
+            Row(Modifier.fillMaxWidth().height(m.keyH.dp).padding(horizontal = gapX), horizontalArrangement = Arrangement.spacedBy(gapX)) {
+                KeySurface(Modifier.weight(160f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); setPanel(KbPanel.Symbols) }) { Text("符", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
+                KeySurface(Modifier.weight(160f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); onBack() }) { Text("返回", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
+                KeySurface(Modifier.weight(349f).fillMaxHeight(), KbColors.Key, onClick = { host.vibrate(); host.commitText("0") }) { Text("0", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
+                KeySurface(Modifier.weight(160f).fillMaxHeight(), KbColors.Key, onClick = { host.vibrate(); host.commitText(" ") }) { Text("空格", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
+                KeySurface(Modifier.weight(161f).fillMaxHeight(), KbColors.Blue, onClick = { host.vibrate(); host.performImeAction() }) {
+                    Text(actionLabel ?: "确认", fontSize = fixedSp(16.5f), color = Color.White, fontWeight = FontWeight.SemiBold)
                 }
-                KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onClick = { host.vibrate(); host.commitText(".") }) {
-                    Text(".", fontSize = fixedSp(16.125f), color = KbColors.CandText)
-                }
-                KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onClick = { host.vibrate(); host.commitText("@") }) {
-                    Text("@", fontSize = fixedSp(16.125f), color = KbColors.CandText)
-                }
-            }
-        }
-        Spacer(Modifier.height(m.gapY.dp))
-        // 底行：符 返回 0 空格 确认
-        Row(Modifier.fillMaxWidth().height(m.keyH.dp).padding(horizontal = gapX), horizontalArrangement = Arrangement.spacedBy(gapX)) {
-            KeySurface(Modifier.weight(160f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); setPanel(KbPanel.Symbols) }) { Text("符", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
-            KeySurface(Modifier.weight(160f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); onBack() }) { Text("返回", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
-            KeySurface(Modifier.weight(349f).fillMaxHeight(), KbColors.Key, onClick = { host.vibrate(); host.commitText("0") }) { Text("0", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
-            KeySurface(Modifier.weight(160f).fillMaxHeight(), KbColors.Key, onClick = { host.vibrate(); host.commitText(" ") }) { Text("空格", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
-            KeySurface(Modifier.weight(161f).fillMaxHeight(), KbColors.Blue, onClick = { host.vibrate(); host.performImeAction() }) {
-                Text(actionLabel ?: "确认", fontSize = fixedSp(16.5f), color = Color.White, fontWeight = FontWeight.SemiBold)
             }
         }
     }

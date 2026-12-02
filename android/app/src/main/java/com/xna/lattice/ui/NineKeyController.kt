@@ -31,6 +31,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 // 注意：pinyinRaw 在本包 Helpers.kt（ui 层展示函数），非 core
 
+/** 光标控制面板方向盘方向（工具栏 `‹I›` 面板）。 */
+enum class CursorDir { Up, Down, Left, Right }
+
 /** IME 宿主：上屏/退格/振动 + 上文读取（LatticeImeService 实现；测试用 fake）。 */
 interface NineKeyHost {
     fun commitText(text: String)
@@ -46,6 +49,25 @@ interface NineKeyHost {
     fun performImeAction() {
         commitText("\n")
     }
+
+    // ---- 光标控制面板（工具栏 `‹I›`；默认 no-op，IME 层实现走 InputConnection/系统剪贴板）----
+
+    /** 移动光标一格（extend=选择模式：扩展选区）。 */
+    fun cursorMove(dir: CursorDir, extend: Boolean) {}
+    /** 选择模式开关同步（「开始选择」toggle；IME 层据此重置选区锚点）。 */
+    fun cursorSelectingChanged(selecting: Boolean) {}
+    /** 跳到光标所在行行首。 */
+    fun cursorHome() {}
+    /** 跳到光标所在行行尾。 */
+    fun cursorEnd() {}
+    /** 全选当前输入框文本。 */
+    fun cursorSelectAll() {}
+    /** 复制：选区（无选区→光标所在行）写入系统剪贴板；返回复制文本（面板剪贴板历史用），失败返回 null。 */
+    fun cursorCopy(): String? = null
+    /** 粘贴系统剪贴板（替换当前选区）。 */
+    fun cursorPaste() {}
+    /** 粘贴指定文本（剪贴板历史条目；替换当前选区）。 */
+    fun cursorPasteText(text: String) {}
 }
 
 /** 用户词频持久化（IME 层用 SharedPreferences；测试用 in-memory）。 */
@@ -276,4 +298,78 @@ class NineKeyController(
 
     /** 纯 UI 动作（面板切换/候选展开等）的按键反馈：统一在这里震动。 */
     fun tap() { host.vibrate() }
+
+    // ---- 光标控制面板（工具栏 `‹I›` toggle：方向盘 + 选择 + 剪贴板；仅 IME 编辑态，不碰候选/联想） ----
+
+    /** 光标控制面板是否打开（工具栏 `‹I›` toggle；打开时键区被面板替换）。 */
+    var cursorPanelOpen by mutableStateOf(false)
+        private set
+    /** 选择模式：「开始选择」toggle；开启后方向键扩展选区（再次点击取消）。 */
+    var cursorSelecting by mutableStateOf(false)
+        private set
+    /** 剪贴板历史（本会话复制内容，去重置顶、上限 MAX_CLIP_HISTORY；「剪贴板」按钮弹出）。 */
+    var clipHistory by mutableStateOf<List<String>>(emptyList())
+        private set
+    /** 剪贴板历史行是否展开（「剪贴板」按钮 toggle）。 */
+    var clipHistoryOpen by mutableStateOf(false)
+        private set
+
+    /** 工具栏 `‹I›` toggle：进入/退出光标控制面板。进入时清拼音组合并复位选择/历史态。 */
+    fun toggleCursorPanel() {
+        tap()
+        cursorPanelOpen = !cursorPanelOpen
+        if (cursorPanelOpen) {
+            clearAll()
+            cursorSelecting = false
+            clipHistoryOpen = false
+        }
+    }
+
+    /** 「开始选择」toggle：进入/退出选择模式（后续方向键扩展选区）；同步 IME 层选区锚点。 */
+    fun toggleCursorSelect() {
+        tap()
+        cursorSelecting = !cursorSelecting
+        host.cursorSelectingChanged(cursorSelecting)
+    }
+
+    /** 方向盘移动光标：选择模式下扩展选区（extend 由 host 侧实现）。 */
+    fun cursorMove(dir: CursorDir) { tap(); host.cursorMove(dir, cursorSelecting) }
+
+    /** 跳到光标所在行行首。 */
+    fun cursorHome() { tap(); host.cursorHome() }
+
+    /** 跳到光标所在行行尾。 */
+    fun cursorEnd() { tap(); host.cursorEnd() }
+
+    /** 全选当前输入框文本。 */
+    fun cursorSelectAll() { tap(); host.cursorSelectAll() }
+
+    /** 粘贴系统剪贴板（替换当前选区）。 */
+    fun cursorPaste() { tap(); host.cursorPaste() }
+
+    /** 面板退格：删光标前一字符（编辑态，不经拼音组合撤销栈）。 */
+    fun cursorBackspace() { tap(); host.backspaceChar() }
+
+    /** 面板回车：编辑器动作（无动作换行），同键盘回车键。 */
+    fun cursorEnter() { tap(); host.performImeAction() }
+
+    /** 复制（host 写系统剪贴板）；复制结果入本会话剪贴板历史（去重置顶）。 */
+    fun cursorCopy() {
+        tap()
+        val t = host.cursorCopy() ?: return
+        if (t.isNotEmpty()) clipHistory = (listOf(t) + clipHistory.filter { it != t }).take(MAX_CLIP_HISTORY)
+    }
+
+    /** 粘贴剪贴板历史条目（直接上屏该文本）。 */
+    fun cursorPasteHistory(text: String) { tap(); host.cursorPasteText(text) }
+
+    /** 「剪贴板」按钮 toggle：展开/收起剪贴板历史行。 */
+    fun toggleClipHistory() { tap(); clipHistoryOpen = !clipHistoryOpen }
+
+    fun closeClipHistory() { clipHistoryOpen = false }
+
+    companion object {
+        /** 剪贴板历史上限（本会话；去重置顶）。 */
+        const val MAX_CLIP_HISTORY = 20
+    }
 }

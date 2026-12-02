@@ -18,10 +18,24 @@ class NineKeyControllerTest {
         var backspaces = 0
         var vibrations = 0
         var context = ""
+        val cursorMoves = mutableListOf<Pair<CursorDir, Boolean>>()
+        var homes = 0
+        var ends = 0
+        var selectAlls = 0
+        var pastes = 0
+        var copied: String? = null
+        val pastedTexts = mutableListOf<String>()
         override fun commitText(text: String) { committed.add(text) }
         override fun backspaceChar() { backspaces++ }
         override fun vibrate() { vibrations++ }
         override fun contextText(): String = context
+        override fun cursorMove(dir: CursorDir, extend: Boolean) { cursorMoves.add(dir to extend) }
+        override fun cursorHome() { homes++ }
+        override fun cursorEnd() { ends++ }
+        override fun cursorSelectAll() { selectAlls++ }
+        override fun cursorCopy(): String? = copied
+        override fun cursorPaste() { pastes++ }
+        override fun cursorPasteText(text: String) { pastedTexts.add(text) }
     }
 
     class FakeStore : UserStore {
@@ -142,5 +156,76 @@ class NineKeyControllerTest {
         val (c, host) = controller()
         c.onKey("6")
         assertTrue("按键应振动", host.vibrations > 0)
+    }
+
+    // ---- 光标控制面板（工具栏 `‹I›`） ----
+
+    @Test
+    fun `光标开关 toggle 面板；进入清空拼音组合并复位选择历史态`() {
+        val (c, _) = controller()
+        c.onKey("6")
+        assertTrue(c.buffer.isNotEmpty())
+        c.toggleCursorSelect() // 先有残留选择态
+        c.toggleCursorPanel()
+        assertTrue(c.cursorPanelOpen)
+        assertTrue("进入面板应清空拼音组合", c.buffer.isEmpty())
+        assertTrue("进入面板应复位选择模式", !c.cursorSelecting)
+        c.toggleCursorPanel()
+        assertTrue(!c.cursorPanelOpen)
+    }
+
+    @Test
+    fun `开始选择 toggle；方向键移动带不带选择标志`() {
+        val (c, host) = controller()
+        c.toggleCursorSelect()
+        assertTrue(c.cursorSelecting)
+        c.cursorMove(CursorDir.Left)
+        assertEquals(listOf(CursorDir.Left to true), host.cursorMoves)
+        c.toggleCursorSelect()
+        assertTrue(!c.cursorSelecting)
+        c.cursorMove(CursorDir.Right)
+        assertEquals(CursorDir.Right to false, host.cursorMoves.last())
+    }
+
+    @Test
+    fun `行首行尾全选粘贴转发宿主`() {
+        val (c, host) = controller()
+        c.cursorHome(); c.cursorEnd(); c.cursorSelectAll(); c.cursorPaste(); c.cursorBackspace()
+        assertEquals(1, host.homes)
+        assertEquals(1, host.ends)
+        assertEquals(1, host.selectAlls)
+        assertEquals(1, host.pastes)
+        assertEquals(1, host.backspaces)
+    }
+
+    @Test
+    fun `复制结果入剪贴板历史（去重置顶）；点历史条粘贴该文本`() {
+        val (c, host) = controller()
+        host.copied = "甲"
+        c.cursorCopy()
+        host.copied = "乙"
+        c.cursorCopy()
+        assertEquals(listOf("乙", "甲"), c.clipHistory)
+        host.copied = "甲" // 再复制甲 → 去重置顶（非追加重复）
+        c.cursorCopy()
+        assertEquals(listOf("甲", "乙"), c.clipHistory)
+        c.cursorPasteHistory("乙")
+        assertEquals(listOf("乙"), host.pastedTexts)
+    }
+
+    @Test
+    fun `复制为空不入历史；剪贴板按钮 toggle 历史行`() {
+        val (c, host) = controller()
+        host.copied = null
+        c.cursorCopy()
+        assertTrue(c.clipHistory.isEmpty())
+        host.copied = ""
+        c.cursorCopy()
+        assertTrue(c.clipHistory.isEmpty())
+        assertTrue(!c.clipHistoryOpen)
+        c.toggleClipHistory()
+        assertTrue(c.clipHistoryOpen)
+        c.closeClipHistory()
+        assertTrue(!c.clipHistoryOpen)
     }
 }
