@@ -82,7 +82,19 @@ jobs:
           CODE=$(python3 -c "import json;print(json.load(open('$M'))['elements'][0]['versionCode'])")
           NAME="lattice-$CODE.apk"
           cp app/build/outputs/apk/release/app-release.apk "app/build/outputs/apk/release/$NAME"
-          echo "{\"versionCode\":$CODE,\"versionName\":\"$VER\",\"fileName\":\"$NAME\"}" > metadata.json
+          # releaseNotes = 最近 12 条提交 subject（JSON 转义），供 App 更新弹框/通知展示。
+          python3 - "$CODE" "$VER" "$NAME" <<'EOF'
+import json, subprocess, sys
+code, ver, name = sys.argv[1], sys.argv[2], sys.argv[3]
+notes = subprocess.run(
+    ["git", "log", "-12", "--pretty=format:- %s"],
+    capture_output=True, text=True, check=True,
+).stdout.strip()
+data = {"versionCode": int(code), "versionName": ver, "fileName": name, "releaseNotes": notes}
+with open("metadata.json", "w", encoding="utf-8") as f:
+    json.dump(data, f, ensure_ascii=False, indent=2)
+print("metadata.json:", json.dumps(data, ensure_ascii=False))
+EOF
           echo "APK: $NAME (v$VER)"
       - name: Upload APK + metadata
         uses: actions/upload-artifact@v6
@@ -177,11 +189,12 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v5
-      # 发布 GitHub Release（仅 APK 的 brotli 压缩包，供 App 内更新走加速代理下载）。
+      # 发布 GitHub Release（APK brotli 压缩 + metadata.json，供 App 内更新走加速代理下载）。
       #   tag = v<versionCode>（epoch 秒，单调递增）；同版本重复 push 幂等跳过。
-      #   asset = lattice-<code>.apk.br（q7 压缩约 65MB→27MB，App 下载后用 brotli 解压安装）。
+      #   asset = lattice-<code>.apk.br（q7 压缩约 65MB→27MB，App 下载后用 brotli 解压安装）
+      #           + metadata.json（App 经 releases/latest/download/ 走代理池取，避免直连 GitHub Pages）。
       #   asset URL: https://github.com/xna00/LatticeIME/releases/download/v<code>/lattice-<code>.apk.br
-      - name: Publish GitHub Release（仅 APK .br）
+      - name: Publish GitHub Release（APK .br + metadata.json）
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -196,8 +209,8 @@ jobs:
           else
             APK=$(ls release/lattice-*.apk)
             brotli -f -q 7 "$APK" # 产出 $APK.br（q7 27.2MiB/3.6s，q11 仅再省 2.8MiB 但 146s）
-            ls -l "$APK" "$APK.br"
-            gh release create "$TAG" "$APK.br" \
+            ls -l "$APK" "$APK.br" release/metadata.json
+            gh release create "$TAG" "$APK.br" release/metadata.json \
               --repo "$REPO" --title "Lattice v$CODE" --notes "自动构建 release APK（brotli 压缩，App 内更新下载后解压安装）"
-            echo "已发布 release $TAG（asset: $(basename "$APK.br")）"
+            echo "已发布 release $TAG（assets: $(basename "$APK.br") + metadata.json）"
           fi

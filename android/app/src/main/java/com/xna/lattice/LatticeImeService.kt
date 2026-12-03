@@ -46,6 +46,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import java.io.File
 
 class LatticeImeService : InputMethodService(), CursorHost,
@@ -60,6 +61,7 @@ class LatticeImeService : InputMethodService(), CursorHost,
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val voice: VoiceController by lazy { VoiceController(this, this, serviceScope) }
     private var testReceiver: BroadcastReceiver? = null
+    private var updateTestReceiver: BroadcastReceiver? = null
 
     // ---- Compose 生命周期 owner（IME 窗口非 Activity 窗口，需自备） ----
     private val lifecycleRegistry = LifecycleRegistry(this)
@@ -93,6 +95,22 @@ class LatticeImeService : InputMethodService(), CursorHost,
             ContextCompat.registerReceiver(
                 this, receiver,
                 IntentFilter("$packageName.VOICE_TEST_FILE"),
+                ContextCompat.RECEIVER_EXPORTED,
+            )
+        }
+        // 应用内更新（release-only）：IME service 存活期间定时检查 + 后台自动下载（UpdateManager 调度）。
+        serviceScope.launch { UpdateManager.start(this@LatticeImeService, serviceScope) }
+        // 实验：debug 包监听「强制检查更新」广播（adb 触发，跳过 debug 限制/版本比较，验证更新流程）。
+        if (BuildConfig.DEBUG) {
+            val updReceiver = object : BroadcastReceiver() {
+                override fun onReceive(c: android.content.Context?, i: android.content.Intent?) {
+                    serviceScope.launch { UpdateManager.checkNow(this@LatticeImeService, force = true) }
+                }
+            }
+            updateTestReceiver = updReceiver
+            ContextCompat.registerReceiver(
+                this, updReceiver,
+                IntentFilter("$packageName.UPDATE_FORCE"),
                 ContextCompat.RECEIVER_EXPORTED,
             )
         }
@@ -184,6 +202,9 @@ class LatticeImeService : InputMethodService(), CursorHost,
         vmStore.clear()
         testReceiver?.let { runCatching { unregisterReceiver(it) } }
         testReceiver = null
+        updateTestReceiver?.let { runCatching { unregisterReceiver(it) } }
+        updateTestReceiver = null
+        UpdateManager.stop() // 停止更新调度（job 在 serviceScope，先复位 started 再取消 scope）
         voice.cancel()
         serviceScope.cancel()
         super.onDestroy()

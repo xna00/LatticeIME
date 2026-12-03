@@ -2,9 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.VIBRATE" />
-    <!-- 自动更新（release-only）：联网查版本 + 下载 APK + 调系统安装器 -->
+    <!-- 自动更新（release-only）：联网查版本 + 下载 APK + 调系统安装器；Android 13+ 通知需运行时授权 -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- 语音输入（实验）：用到再申请（VoiceController → 透明 PermissionActivity） -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
@@ -53,6 +54,11 @@
                 android:name="android.view.im"
                 android:resource="@xml/method" />
         </service>
+
+        <!-- 更新通知动作（安装/稍后提醒/忽略此版本）：显式 PendingIntent 广播，无需 intent-filter。 -->
+        <receiver
+            android:name=".UpdateReceiver"
+            android:exported="false" />
 
     </application>
 </manifest>

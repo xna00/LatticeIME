@@ -3,15 +3,18 @@
 //   显示在 app 而非键盘里（web 蓝本同：状态线在 editor 上方）。
 package com.xna.lattice
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,6 +22,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -39,7 +43,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,7 +52,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.launch
+import androidx.core.content.ContextCompat
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -63,13 +66,16 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun AppScreen() {
     val context = LocalContext.current
-    // 自动更新（release-only）：打开即联网检查；发现新版本弹提示，确认下载并调系统安装器。
-    var updateMeta by remember { mutableStateOf<UpdateMeta?>(null) }
-    var downloading by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
+    // 更新状态（IME service 调度）：Ready → 弹三按钮框；Downloading → 进度行。
+    val updateState = UpdateManager.state
+    // 通知权限（Android 13+）：打开设置页申请一次，便于通知呈现「新版本就绪」。
+    val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     LaunchedEffect(Unit) {
-        val m = Updater.checkForUpdate(context)
-        if (m != null) updateMeta = m
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
     MaterialTheme(darkColorScheme()) {
         // 强制内容色白（本屏为纯黑背景；避免个别 Text 取到默认黑色 LocalContentColor）。
@@ -169,51 +175,47 @@ fun AppScreen() {
                 placeholder = { Text("在这里测试九键双拼输入") },
                 modifier = Modifier.fillMaxWidth(),
             )
-            // 下载中提示（系统安装器拉起后自动消失）。
-            if (downloading) {
+            // 下载中进度（后台自动下载；非阻塞提示）。
+            val dl = updateState as? UpdateManager.State.Downloading
+            if (dl != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.width(8.dp))
-                    Text("正在下载更新…", fontSize = 14.sp)
+                    Text(
+                        if (dl.progress >= 0f) "正在下载更新 ${(dl.progress * 100).toInt()}%…" else "正在下载更新…",
+                        fontSize = 14.sp,
+                    )
                 }
             }
         }
     }
-    // 发现新版本：提示下载安装（release-only 才可能触发，debug 永远为 null）。
-    updateMeta?.let { meta ->
-            AlertDialog(
-                onDismissRequest = { updateMeta = null },
-                title = { Text("发现新版本") },
-                text = {
-                    Text("当前 v${currentVersionName(context)}，最新 v${meta.versionName}。\n下载后系统会提示安装。")
-                },
-                confirmButton = {
-                    TextButton(onClick = {
-                        // Android 8+ 需授予「安装未知应用」：未授予则引导到系统设置。
-                        if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
-                            context.startActivity(
-                                Intent(
-                                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                    Uri.parse("package:${context.packageName}"),
-                                )
-                            )
-                            updateMeta = null
-                            return@TextButton
-                        }
-                        updateMeta = null
-                        downloading = true
-                        scope.launch {
-                            Updater.downloadAndInstall(context, meta)
-                            downloading = false
-                        }
-                    }) { Text("下载安装") }
-                },
-                dismissButton = {
-                    TextButton(onClick = { updateMeta = null }) { Text("取消") }
-                },
-            )
-        }
+    // 更新弹框（Ready）：安装 / 稍后提醒 / 忽略此版本（下载已自动完成）。
+    (updateState as? UpdateManager.State.Ready)?.let { ready ->
+        AlertDialog(
+            onDismissRequest = { UpdateManager.snooze(context) }, // 点外/返回 = 稍后提醒
+            title = { Text("发现新版本 v${ready.meta.versionName}") },
+            text = {
+                Column {
+                    Text("当前 v${currentVersionName(context)}，最新 v${ready.meta.versionName}。")
+                    ready.meta.releaseNotes?.takeIf { it.isNotBlank() }?.let {
+                        Spacer(Modifier.height(8.dp))
+                        Text("更新内容：", fontSize = 13.sp, color = Color(0xFFBBBBBB))
+                        Text(it, fontSize = 13.sp, color = Color(0xFFBBBBBB))
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { UpdateManager.install(context) }) { Text("安装") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { UpdateManager.snooze(context) }) { Text("稍后提醒") }
+                    TextButton(onClick = { UpdateManager.ignore(context) }) { Text("忽略此版本") }
+                }
+            },
+        )
     }
+}
 }
 
 /** dp 值显示：0/负 = 空串（跟随系统）；整数不带小数点，否则保留一位。 */
