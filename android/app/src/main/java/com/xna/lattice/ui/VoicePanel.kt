@@ -153,7 +153,7 @@ private fun VoiceSideButton(
         } else if (iconRes != null) {
             // 退格/回车图标源色浅灰蓝 #8898B0，灰底上对比度低；tint 近黑（同主键盘退格 Keys.kt，实机 v35），清晰统一。
             Image(painterResource(iconRes), contentDescription = null, modifier = Modifier.size(24.dp),
-                colorFilter = ColorFilter.tint(Color(0xFF232323)))
+                colorFilter = ColorFilter.tint(KbColors.KeyIcon))
         }
     }
 }

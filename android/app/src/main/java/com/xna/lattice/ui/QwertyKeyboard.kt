@@ -211,7 +211,7 @@ private fun QwertyKey(ch: String, sup: String?, display: String, onClick: () -> 
 private fun ShiftKey(mode: ShiftMode, onClick: () -> Unit, modifier: Modifier) {
     val bg: Color; val icon: Int; val tint: Color?
     when (mode) {
-        ShiftMode.Off -> { bg = KbColors.Gray; icon = R.drawable.bd_shift_unshifted; tint = Color(0xFF232323) }
+        ShiftMode.Off -> { bg = KbColors.Gray; icon = R.drawable.bd_shift_unshifted; tint = KbColors.KeyIcon }
         ShiftMode.Lock -> { bg = KbColors.Blue; icon = R.drawable.bd_shift_active; tint = Color.White }
     }
     KeySurface(modifier, bg, onClick, desc = "Shift") {

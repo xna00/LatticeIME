@@ -135,7 +135,7 @@ internal fun darken(c: Color): Color = Color(
 @Composable
 fun BackspaceIcon(modifier: Modifier = Modifier.size(20.dp)) {
     Image(painterResource(R.drawable.bd_delete), contentDescription = null,
-        modifier = modifier, colorFilter = ColorFilter.tint(Color(0xFF232323)))
+        modifier = modifier, colorFilter = ColorFilter.tint(KbColors.KeyIcon))
 }
 
 /** 空格/语音图标（百度 ic_input_voice_t：深色麦克风 + 浅灰圆角括弧）。 */

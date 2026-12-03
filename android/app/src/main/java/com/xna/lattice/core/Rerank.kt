@@ -121,13 +121,11 @@ fun stepInputs(nContext: Int, bodies: List<IntArray>): StepInputs {
     return StepInputs(nodes, positions, visible, nContext + fresh.size, candidates, width, steps, lengths)
 }
 
-/** 从 lm_step 分数挑最佳候选索引（web：best 初始 0，严格 > 更新；等分保留靠前）。 */
+/** 从 lm_step 分数挑最佳候选索引（best 初始 0，严格 > 更新；等分保留靠前）。 */
 fun pickBest(scores: FloatArray): Int {
     var best = 0
     for (i in 1 until scores.size) {
-        val s = scores[i]
-        val bs = scores[best]
-        if (s != null && (bs == null || s > bs)) best = i
+        if (scores[i] > scores[best]) best = i
     }
     return best
 }
@@ -138,7 +136,7 @@ fun computeRerankOrder(candsText: List<String>, fullText: List<String>, scores: 
     if (fullText.isEmpty() || scores.size < fullText.size) return null
     val best = pickBest(scores)
     if (best <= 0) return null
-    val target = fullText[best] ?: return null
+    val target = fullText.getOrNull(best) ?: return null
     val at = candsText.indexOf(target)
     if (at <= 0) return null
     val order = ArrayList<Int>(candsText.size)
