@@ -7,6 +7,7 @@ import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.media.AudioManager
+import android.util.Log
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.View
@@ -104,6 +105,7 @@ class LatticeImeService : InputMethodService(), CursorHost,
         if (BuildConfig.DEBUG) {
             val updReceiver = object : BroadcastReceiver() {
                 override fun onReceive(c: android.content.Context?, i: android.content.Intent?) {
+                    Log.i("LatticeUpdate", "收到 UPDATE_FORCE 广播")
                     serviceScope.launch { UpdateManager.checkNow(this@LatticeImeService, force = true) }
                 }
             }

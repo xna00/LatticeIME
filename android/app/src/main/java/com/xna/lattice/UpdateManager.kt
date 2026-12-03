@@ -77,7 +77,12 @@ object UpdateManager {
     suspend fun checkNow(context: Context, force: Boolean = false) = checkAndMaybeDownload(context, force)
 
     private suspend fun checkAndMaybeDownload(context: Context, force: Boolean = false) {
-        val meta = Updater.checkForUpdate(context, force) ?: return
+        Log.i(TAG, "检查更新 (force=$force)")
+        val meta = Updater.checkForUpdate(context, force)
+        if (meta == null) {
+            Log.w(TAG, "checkForUpdate 返回 null")
+            return
+        }
         if (!force) {
             if (meta.versionCode <= ignoredVersion(context)) {
                 Log.i(TAG, "跳过：v${meta.versionCode} 已忽略")
