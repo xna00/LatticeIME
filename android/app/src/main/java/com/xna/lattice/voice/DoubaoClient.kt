@@ -34,7 +34,7 @@ class DoubaoClient(private val cfg: VoiceConfig) {
 
     private var ws: WebSocket? = null
     private var seq = 0L
-    private var finished = false
+    @Volatile private var finished = false
     private val started = CompletableDeferred<Unit>()
 
     /** 事件回调（WS 线程）。 */
