@@ -48,6 +48,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           lfs: true # 拉 data/ 实体（sourceSet 打包进 APK + 单测经 lattice.assets 读）
+          fetch-depth: 0 # metadata 的 releaseNotes 用 git log -12，默认 depth=1 只能看到当前提交
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
