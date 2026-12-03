@@ -34,7 +34,7 @@ data class Pick(val code: String, val syl: String, val hanzi: String? = null)
 // ---- 转移（纯，不可变；失败/无操作返回原引用） ----
 
 fun keyElts(scheme: Scheme, elts: List<El>, d: String): List<El> {
-    if (!d.matches(Regex("[0-9]"))) return elts
+    if (d.length != 1 || d[0] !in '0'..'9') return elts
     if (digits(elts).length >= 15) return elts
     return withKey(scheme, elts, d)
 }
