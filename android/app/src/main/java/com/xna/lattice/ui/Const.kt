@@ -20,7 +20,7 @@ object KbColors {
     val Gray = Color(0xFFCDCFD1)
     val Blue = Color(0xFF0D78FF)
     val Text = Color(0xFF000000)
-    val Sub = Color(0xFF40000000)
+    val Sub = Color(0xFF59000000)
     val CandBlue = Color(0xFF3482FF)
     val CandText = Color(0xFF000000)
     val Chevron = Color(0xFF5C5C5C) // 候选展开右箭头（百度实拍核心灰 ≈#5C5C5C）

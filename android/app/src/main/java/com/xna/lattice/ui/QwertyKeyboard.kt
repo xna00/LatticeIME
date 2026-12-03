@@ -190,13 +190,16 @@ private fun QwertyKey(ch: String, sup: String?, display: String, onClick: () -> 
             },
         contentAlignment = Alignment.Center,
     ) {
-        // 上标/字母均居中（百度实测上标≈15-19%、字母≈55-61%；weight 1:4 + 内容 offset 微调：
-        // 上标下移 3dp、字母上移 3dp → 上标≈16%、字母≈54%）。
+        // 上标/字母均居中（百度实测上标≈15-19%、字母≈55-61%；weight 1:3 + 内容 offset 微调：
+        // 字母上移 3dp → 字母≈54%）。
+        // 上标框 weight 1（25%）比字母框 weight 3（75%）小，上标中心落在 ~15-16%（百度实测区间）；
+        // 上标统一下移 4dp：_ 是字符盒子下边框（基线字形），需靠近字母，单独加大 offset 缩短与字母间距
+        //（只缩字母框会让上标和字母同移、间距不变）；_ 比 - 低约半字高为自然基线，仍保留。
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text(sup, fontSize = fixedSp(9.75f), color = KbColors.Sub, modifier = Modifier.offset(y = 3.dp))
+                Text(sup, fontSize = fixedSp(11f), color = KbColors.Sub, modifier = Modifier.offset(y = 4.dp))
             }
-            Box(Modifier.weight(4f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Box(Modifier.weight(3f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Text(display, fontSize = fixedSp(17.25f), color = KbColors.CandText, modifier = Modifier.offset(y = (-3).dp))
             }
         }
