@@ -1,0 +1,212 @@
+// VoiceController.kt — 语音输入控制器：状态机 Idle/Listening/Finishing。
+//   点「语音」→ 用到再申请权限 → 起 mic（或实验文件源）→ 豆包 ASR → 结果 commitText 上屏。
+//   中间结果实时显示（VoicePanel 观察 interim/state/error），最终结果整段上屏。
+package com.xna.lattice.voice
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
+import com.xna.lattice.ui.NineKeyHost
+import com.xna.lattice.BuildConfig
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.io.File
+
+enum class VoiceState { Idle, Listening, Finishing }
+
+/** 语音输入控制器（IME 服务持有，传入 Compose 根；UI 观察 state/interim/error/displayText）。 */
+class VoiceController(
+    private val context: Context,
+    private val host: NineKeyHost,
+    private val scope: CoroutineScope,
+) {
+    var state by mutableStateOf(VoiceState.Idle); private set
+    var interim by mutableStateOf(""); private set
+    var error by mutableStateOf<String?>(null); private set
+    /** 预览卡显示文本：已确认 final + 当前 interim 拼接（识别结果可视化；onEvent 时更新）。 */
+    var displayText by mutableStateOf(""); private set
+
+    private var cfg: VoiceConfig? = null
+    private var client: DoubaoClient? = null
+    private var mic: MicCapture? = null
+    private var pumpJob: Job? = null
+    private val finalText = StringBuilder()
+
+    /** 点「语音」：Idle 开始 / Listening 结束 / Finishing 忽略。 */
+    fun toggle() {
+        when (state) {
+            VoiceState.Idle -> start()
+            VoiceState.Listening -> stop()
+            VoiceState.Finishing -> Unit
+        }
+    }
+
+    fun clearError() { error = null }
+
+    /** 实验用：直接流一个 WAV/PCM 文件（跳过 mic，验证 ASR 链路；不走权限）。 */
+    fun startFile(path: String) {
+        if (state != VoiceState.Idle) return
+        doStart(File(path))
+    }
+
+    /** 键盘收起/输入框切换时调用：中止会话，不上屏。 */
+    fun cancel() {
+        if (state == VoiceState.Idle) return
+        finishNow()
+    }
+
+    private fun start() {
+        if (hasMicPermission()) { doStart(null); return }
+        error = null
+        scope.launch {
+            val granted = VoicePerm.launch(context).await()
+            if (granted) { if (state == VoiceState.Idle) doStart(null) }
+            else error = "需要麦克风权限"
+        }
+    }
+
+    private fun doStart(file: File?) {
+        val c = cfg ?: VoiceConfig.load(context).also { cfg = it }
+        if (c == null) { error = "缺少 voice/session.json 配置"; return }
+        error = null // 新会话：清上次错误（面板状态条不残留）
+        finalText.setLength(0)
+        interim = ""
+        displayText = ""
+        state = VoiceState.Listening
+        val cl = DoubaoClient(c)
+        client = cl
+        cl.listener = { ev -> scope.launch { onEvent(ev) } }
+        cl.connect()
+        pumpJob = scope.launch(Dispatchers.IO) {
+            // 必须等 SessionStarted 再推帧（否则服务端报 StartTaskExpected：帧先于握手到达）。
+            if (!cl.awaitStarted()) {
+                if (state == VoiceState.Listening && error == null) error = "语音连接失败"
+                return@launch
+            }
+            if (file != null) pumpFile(file) else pumpMic()
+        }
+    }
+
+    private suspend fun pumpMic() {
+        val m = MicCapture { frame -> client?.sendAudio(frame) }
+        mic = m
+        if (!m.start()) {
+            m.stop(); error = "麦克风启动失败"; finishNow(); return
+        }
+        // 服务端 voice_max_seconds=25：到时自动收尾（VAD 静音也会提前断句）；stop()/cancel() 置状态退出。
+        while (state == VoiceState.Listening) delay(500)
+    }
+
+    private suspend fun pumpFile(file: File) {
+        val bytes = runCatching { file.readBytes() }.getOrElse {
+            error = "读音频文件失败: ${file.name}"; finishNow(); return
+        }
+        val pcm = parseWav(bytes) ?: bytes
+        var off = 0
+        var frames = 0
+        while (off < pcm.size && state == VoiceState.Listening) {
+            val n = minOf(MicCapture.FRAME_BYTES, pcm.size - off)
+            client?.sendAudio(pcm.copyOfRange(off, off + n))
+            off += n
+            frames++
+            delay(20)
+        }
+        if (BuildConfig.DEBUG) println("[voice] pumpFile done off=$off size=${pcm.size} frames=$frames state=$state")
+        if (state == VoiceState.Listening) stop()
+    }
+
+    private fun onEvent(ev: DoubaoEvent) {
+        when (ev) {
+            is DoubaoEvent.Result -> {
+                if (ev.interim) {
+                    interim = ev.text
+                } else {
+                    // 服务端对同一段会连发多个 final（词修正/加标点/累计全文），以最后一个为准（替换）。
+                    finalText.setLength(0)
+                    finalText.append(ev.text)
+                    interim = ""
+                }
+                displayText = finalText.toString() + interim
+            }
+            is DoubaoEvent.Ended -> { if (BuildConfig.DEBUG) println("[voice] SessionFinished"); commitFinal() }
+            is DoubaoEvent.Failed -> { if (BuildConfig.DEBUG) println("[voice] failed: ${ev.msg}"); error = ev.msg; finishNow() }
+            is DoubaoEvent.Started -> Unit
+        }
+    }
+
+    /** 点「语音」结束：停止采集、发 EndASR，等服务端收尾后 commitFinal。 */
+    fun stop() {
+        if (state != VoiceState.Listening) return
+        state = VoiceState.Finishing
+        mic?.stop(); mic = null
+        client?.end()
+    }
+
+    private fun commitFinal() {
+        val t = finalText.toString().ifEmpty { interim }
+        if (BuildConfig.DEBUG) println("[voice] commitFinal: '$t'")
+        client?.close(); client = null
+        pumpJob?.cancel(); pumpJob = null
+        mic?.stop(); mic = null
+        state = VoiceState.Idle
+        interim = ""
+        if (t.isNotEmpty()) host.commitText(t) else error = "未识别到内容"
+    }
+
+    /** 失败/取消路径：清理，不回上屏。 */
+    private fun finishNow() {
+        client?.close(); client = null
+        pumpJob?.cancel(); pumpJob = null
+        mic?.stop(); mic = null
+        state = VoiceState.Idle
+        interim = ""
+    }
+
+    private fun hasMicPermission() =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+
+    /** WAV 解析：riff/wave → 找 data 块（跳过 fmt 头，假设 16k/16bit/mono）；非 WAV 按裸 PCM 读。 */
+    private fun parseWav(b: ByteArray): ByteArray? {
+        if (b.size < 44 || b[0] != 'R'.code.toByte() || b[1] != 'I'.code.toByte()) return null
+        var off = 12
+        while (off + 8 <= b.size) {
+            val id = String(b, off, 4)
+            val len = ((b[off + 4].toInt() and 0xff) or ((b[off + 5].toInt() and 0xff) shl 8) or
+                ((b[off + 6].toInt() and 0xff) shl 16) or ((b[off + 7].toInt() and 0xff) shl 24))
+            if (id == "data") return b.copyOfRange(off + 8, minOf(off + 8 + len, b.size))
+            off += 8 + len + (len and 1)
+        }
+        return null
+    }
+}
+
+/** 用到再申请麦克风权限：IME 是 Service，不能直接 requestPermissions → 拉起透明 PermissionActivity。 */
+object VoicePerm {
+    @Volatile private var deferred: CompletableDeferred<Boolean>? = null
+
+    /** 拉起权限页并挂起等结果（同进程回调）。 */
+    fun launch(context: Context): CompletableDeferred<Boolean> {
+        val d = CompletableDeferred<Boolean>()
+        deferred = d
+        context.startActivity(
+            Intent(context, PermissionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        return d
+    }
+
+    /** PermissionActivity 回传。 */
+    fun deliver(granted: Boolean) {
+        deferred?.complete(granted)
+        deferred = null
+    }
+}

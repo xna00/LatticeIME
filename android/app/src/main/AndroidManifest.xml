@@ -5,6 +5,8 @@
     <!-- 自动更新（release-only）：联网查版本 + 下载 APK + 调系统安装器 -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- 语音输入（实验）：用到再申请（VoiceController → 透明 PermissionActivity） -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <application
         android:label="晶格输入法"
@@ -30,6 +32,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- 麦克风权限（用到再申请）：透明一瞬，从 IME 拉起；结果回传 VoicePerm。 -->
+        <activity
+            android:name=".voice.PermissionActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <!-- 晶格输入法 IME -->
         <service

@@ -17,6 +17,7 @@ import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.view.inputmethod.EditorInfoCompat
 import androidx.core.view.inputmethod.InputConnectionCompat
@@ -30,6 +31,8 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import com.xna.lattice.core.UserCounts
 import com.xna.lattice.ui.CursorDir
 import com.xna.lattice.ui.CursorHost
@@ -38,6 +41,11 @@ import com.xna.lattice.ui.LatticeImeRoot
 import com.xna.lattice.ui.NineKeyController
 import com.xna.lattice.ui.UserStore
 import com.xna.lattice.ui.editorAction
+import com.xna.lattice.voice.VoiceController
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import java.io.File
 
 class LatticeImeService : InputMethodService(), CursorHost,
@@ -47,6 +55,11 @@ class LatticeImeService : InputMethodService(), CursorHost,
 
     /** 当前九键控制器（Compose 就绪后回填；用于输入会话开始时清组合）。 */
     private var controller: NineKeyController? = null
+
+    /** 语音输入控制器（实验：豆包内部接口；Compose 根 + 测试广播共用）。 */
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val voice: VoiceController by lazy { VoiceController(this, this, serviceScope) }
+    private var testReceiver: BroadcastReceiver? = null
 
     // ---- Compose 生命周期 owner（IME 窗口非 Activity 窗口，需自备） ----
     private val lifecycleRegistry = LifecycleRegistry(this)
@@ -68,6 +81,21 @@ class LatticeImeService : InputMethodService(), CursorHost,
         // IME 窗口根(parentPanel)由 InputMethodService 建；Compose 在其上 findViewTreeLifecycleOwner()
         // 只向上找。故把 owner 设在窗口 decorView（parentPanel 的祖先，向上可达）。
         window.window?.decorView?.let { attachComposeOwners(it) }
+        // 实验：debug 包监听「流音频文件」广播（adb 触发，跳过 mic 验证 ASR 链路）。
+        if (BuildConfig.DEBUG) {
+            val receiver = object : BroadcastReceiver() {
+                override fun onReceive(c: android.content.Context?, i: android.content.Intent?) {
+                    val path = i?.getStringExtra("path") ?: return
+                    voice.startFile(path)
+                }
+            }
+            testReceiver = receiver
+            ContextCompat.registerReceiver(
+                this, receiver,
+                IntentFilter("$packageName.VOICE_TEST_FILE"),
+                ContextCompat.RECEIVER_EXPORTED,
+            )
+        }
     }
 
     override fun onCreateInputView(): View {
@@ -84,6 +112,7 @@ class LatticeImeService : InputMethodService(), CursorHost,
                 onControllerReady = { controller = it },
                 onImeSwitch = { showImePicker() },
                 onHideKb = { requestHideSelf(0) },
+                voice = voice,
             )
         }
         return composeView
@@ -146,12 +175,17 @@ class LatticeImeService : InputMethodService(), CursorHost,
         lifecycleRegistry.currentState = Lifecycle.State.CREATED
         ImeStatusBus.text.value = "" // 键盘收起：清 app 状态栏
         ImeStatusBus.imeAction.value = EditorActions.NONE
+        voice.cancel() // 键盘收起/输入框切换：中止语音会话（不上屏）
         super.onFinishInputView(finishingInput)
     }
 
     override fun onDestroy() {
         lifecycleRegistry.currentState = Lifecycle.State.DESTROYED
         vmStore.clear()
+        testReceiver?.let { runCatching { unregisterReceiver(it) } }
+        testReceiver = null
+        voice.cancel()
+        serviceScope.cancel()
         super.onDestroy()
     }
 

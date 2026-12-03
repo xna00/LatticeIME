@@ -40,10 +40,17 @@ import androidx.compose.ui.unit.dp
 import com.xna.lattice.R
 import com.xna.lattice.core.enginePicks
 import com.xna.lattice.core.engineRest
+import com.xna.lattice.voice.VoiceController
 
-/** 候选栏：有拼音→候选行/面板；无拼音有联想→联想行；否则→空态工具条。 */
+/** 候选栏：有拼音→候选行/面板；无拼音有联想→联想行；否则→空态工具条（语音激活时→语音状态条）。 */
 @Composable
-fun CandArea(controller: NineKeyController, modifier: Modifier, onHideKb: () -> Unit = {}, openPanel: (KbPanel) -> Unit = {}) {
+fun CandArea(
+    controller: NineKeyController,
+    modifier: Modifier,
+    onHideKb: () -> Unit = {},
+    openPanel: (KbPanel) -> Unit = {},
+    voice: VoiceController? = null,
+) {
     val gapX9 = kbMetrics().gapX9.dp
     if (controller.hasPinyin) {
         // 拼音串已移到悬浮气泡（键盘根 Box），候选行/面板独占候选栏，不占流。
@@ -66,6 +73,7 @@ fun CandArea(controller: NineKeyController, modifier: Modifier, onHideKb: () -> 
                 onEmoji = { controller.tap(); openPanel(KbPanel.Emoji) },
                 onSettings = { controller.tap(); openPanel(KbPanel.Settings) },
                 onCursor = { controller.tap(); openPanel(KbPanel.Cursor) },
+                onVoice = voice?.let { { controller.tap(); openPanel(KbPanel.Voice) } },
             )
         } // 工具条全宽（自定内边距，不受键区间隙影响）
     }
@@ -243,6 +251,7 @@ fun ToolButtons(
     onEmoji: () -> Unit = {},
     onSettings: () -> Unit = {},
     onCursor: (() -> Unit)? = null,
+    onVoice: (() -> Unit)? = null,
 ) {
     // 顺序即百度工具条顺序；未接功能的键传空动作（占槽但仍出按压反馈，7 个按钮观感一致）。
     val tools = listOf(
@@ -250,7 +259,7 @@ fun ToolButtons(
         Tool(R.drawable.bd_toolbar_keyboard, "键盘"),
         Tool(R.drawable.bd_toolbar_emoji, "表情", onEmoji),
         Tool(R.drawable.bd_toolbar_cursor, "光标控制", onCursor ?: {}),
-        Tool(R.drawable.bd_toolbar_voice, "语音"),
+        Tool(R.drawable.bd_toolbar_voice, "语音", onVoice ?: {}),
         Tool(R.drawable.bd_toolbar_read, "朗读"),
         Tool(R.drawable.bd_toolbar_collapse, "收起键盘", onHideKb),
     )

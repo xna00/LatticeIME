@@ -49,6 +49,7 @@ import com.xna.lattice.core.loadReranker
 import com.xna.lattice.core.parseModelJson
 import com.xna.lattice.core.parseScheme
 import com.xna.lattice.ImeStatusBus
+import com.xna.lattice.voice.VoiceController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -96,6 +97,8 @@ fun LatticeImeRoot(
     onImeSwitch: () -> Unit = {},
     /** 收起键盘（工具条最右图标；由 IME 服务实现 requestHideSelf）。 */
     onHideKb: () -> Unit = {},
+    /** 语音输入控制器（实验：豆包内部接口；IME 服务持有并传入）。 */
+    voice: VoiceController? = null,
 ) {
     val context = LocalContext.current
     val deps by produceState<ImeDeps?>(initialValue = null) {
@@ -183,7 +186,7 @@ fun LatticeImeRoot(
         // 用户要求「123 不用返回 emoji 面板」）。剪贴板从光标面板进也 replaceState：光标面板只是入口，
         // 剪贴板返回直接回来源（不回光标面板）。九键切走的 clearAll 在 NineKeyKeyboard 内部（九键的事九键管）。
         val openPanel: (KbPanel) -> Unit = { p ->
-            val isOverlay = p == KbPanel.Num || p == KbPanel.Symbols || p == KbPanel.Emoji || p == KbPanel.Settings || p == KbPanel.Cursor || p == KbPanel.Clip
+            val isOverlay = p == KbPanel.Num || p == KbPanel.Symbols || p == KbPanel.Emoji || p == KbPanel.Settings || p == KbPanel.Cursor || p == KbPanel.Clip || p == KbPanel.Voice
             if (isOverlay && !(p == KbPanel.Emoji && panel == KbPanel.Num) && !(p == KbPanel.Clip && panel == KbPanel.Cursor)) panelStack.add(panel)
             panel = p
         }
@@ -219,6 +222,7 @@ fun LatticeImeRoot(
                     controller,
                     setPanel = openPanel,
                     onHideKb = onHideKb,
+                    voice = voice,
                 )
                 KbPanel.Qwerty -> QwertyKeyboard(
                     host, controller,
@@ -236,6 +240,7 @@ fun LatticeImeRoot(
                 KbPanel.Settings -> SettingsPanel(host, onClose = closeOverlay)
                 KbPanel.Cursor -> CursorPanel(controller.cursor, controller, onClose = closeOverlay, onOpenClip = { openPanel(KbPanel.Clip) })
                 KbPanel.Clip -> ClipboardPanel(host, clipStore, onClose = closeOverlay)
+                KbPanel.Voice -> VoicePanel(voice, controller, onClose = closeOverlay)
                 }
                 // 底部 nav 空白盒（高度 = 导航栏）：原由各面板 padding 占位，改为统一空白盒，
                 //   空白区左下角放「切换输入法」图标（开关控制）。
