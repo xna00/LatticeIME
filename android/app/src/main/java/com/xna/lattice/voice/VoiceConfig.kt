@@ -1,6 +1,7 @@
-// VoiceConfig.kt — 豆包语音（网页内部接口）配置：assets/voice/session.json 模板 + 运行时随机 ID。
+// VoiceConfig.kt — 豆包语音（网页内部接口）配置：内联 StartSession 模板
+//   （原 assets/voice/session.json，无个人标识；个人标识运行时用随机 ID 覆盖）。
 //   实测（2026-12）：device_id/web_id/tea_uuid（19位）+ chat.uid/extra.uid（16位）服务端均不校验真实性，
-//   故全部本地随机生成并持久化（VoiceIds），assets 模板不含个人标识（可共享/入库）。
+//   故全部本地随机生成并持久化（VoiceIds），内联模板不含个人标识（可入库）。
 //   字段/端点参照 ../doubao-asr/private/research/doubao-asr-protocol.md。
 package com.xna.lattice.voice
 
@@ -22,9 +23,170 @@ class VoiceConfig private constructor(
         private const val APPKEY = "GOqQpfo1fO7slHv8"
         private const val NS = "VoiceGenie"
 
-        /** 从 assets 模板加载配置 + 随机 ID 覆盖个人字段；返回 null = 缺少 voice/session.json。 */
+        /** StartSession 模板（原 assets/voice/session.json，无个人标识，可入库）。 */
+        private const val SESSION_TEMPLATE = """
+{
+  "business": 1,
+  "enable_audio_input": true,
+  "query_mode": 2,
+  "interrupt_type": 0,
+  "request_type": 3,
+  "chat": {
+    "bot_id": "7234781073513644036",
+    "message_id": "",
+    "uid": "",
+    "conversation_id": "local_1072451831971922",
+    "is_conf_fetched": false,
+    "is_dora_onboarding": false,
+    "new_conversation": false,
+    "question_id": ""
+  },
+  "asr": {
+    "extra": {
+      "use_bigasr_audio_emb": true,
+      "enable_shot_audio_without_vad": true,
+      "enable_asr_twopass": true,
+      "minor_model": "bigasr-acllm-release-grpc-mlg-0",
+      "nonstream_model": "bigasr-acllm-release-grpc-main",
+      "asr_post_process_task_type": "chinese_switch_english_june_asr_post_process_model",
+      "send_mq": false,
+      "new_arch": true,
+      "no_peak_skip_decoder": false,
+      "nonstream_asr_timeout_ms": 8000,
+      "bigasr_config": {
+        "max_vad_accumulate_duration_ms": 15000,
+        "regex_replace_key": "bigasr",
+        "vad_config": {
+          "model": "v2",
+          "voice_max_seconds": 5
+        },
+        "enable_context_hotword": true
+      },
+      "force_to_speech_ms": 10000,
+      "enable_regex_sdk": true,
+      "ilme_weight": 0.1,
+      "reset_voice_max_seconds": 20,
+      "correction_map_key": "ocean",
+      "enable_text_format": true,
+      "enable_reset_params": true,
+      "recv_bigasr_head_timeout": 10000,
+      "begin_smooth_window_ms": 500,
+      "stream_model": "bigasr-acllm-release-streaming-grpc-4",
+      "del_uw_words": true,
+      "hotword_extractor_config": {
+        "douyin_extractor": {
+          "version": -1
+        },
+        "qishui_extractor": {
+          "version": -1
+        },
+        "toutiao_extractor": {
+          "version": -1
+        }
+      },
+      "local_message_id": "bad21860-ee63-11f1-bc2a-e5462373dfbe",
+      "asr_context": {},
+      "botid_config": {
+        "7512709850661421097": {
+          "model": "bigasr-acllm-release-grpc-multilingual",
+          "extra": {
+            "asr_text_post_process_type": "stream_post_process",
+            "minor_model": "bigasr-acllm-release-grpc-mlg-0",
+            "enable_asr_twopass": false
+          }
+        }
+      },
+      "lm_weight": 0.2,
+      "asr_post_process_third_party_config_key": "flow",
+      "begin_smooth_voice_proportion": 0.5,
+      "enable_function_call": false,
+      "vad_namespace": "VAD_V3",
+      "asr_intervention_word": "76",
+      "enable_trim_punctuation": true,
+      "regex_replace_key": "ocean",
+      "use_bigasr_itn": true,
+      "sa_session_config": {
+        "session_config": {
+          "show_language": true,
+          "show_utterances": true,
+          "additional_params": {
+            "req": {
+              "workflow": "audio_in,resample,vad,fe,decode,itn,ddc,punc"
+            },
+            "params": {
+              "max_indefinite_utterance": 1
+            }
+          },
+          "hotwords": "",
+          "nbest": 1
+        }
+      },
+      "no_repeat_ngram_size": 6,
+      "use_bigasr_punc": true,
+      "extra_peaks_at_final": 3,
+      "force_finish": false,
+      "recv_req_timeout": 12000,
+      "enable_context_hotword": false,
+      "enable_vad_timeout_break": false,
+      "dumpRate": 0,
+      "voice_max_seconds": 25,
+      "end_smooth_silence_proportion": 0.9,
+      "check_audio_tag": 0,
+      "end_smooth_window_ms": 800,
+      "enable_text_post_process": true,
+      "asr_text_post_process_type": "last_post_process"
+    },
+    "model": "bigasr-acllm-release-grpc-main",
+    "adaptation_phrase_set_id": "422bed22-a3ef-48ff-b901-97b15cc30238",
+    "enable_vad": true,
+    "enable_punctuation": true,
+    "lang": "zh",
+    "audio_info": {
+      "channel": 1,
+      "format": "pcm",
+      "sample_rate": 16000
+    },
+    "enable_disfluency": true,
+    "enable_itn": true,
+    "hot_word_version": 3,
+    "audio_src": 1
+  },
+  "tts": {
+    "audio_config": null,
+    "extra": null
+  },
+  "extra": {
+    "task_mode": "chat",
+    "did": "",
+    "sub_conv_source_message": "",
+    "dump_rate": 1,
+    "enable_im_poi_report": true,
+    "disable_markdown_filter": true,
+    "enable_asr_audio_context": false,
+    "enable_section_report": true,
+    "app_version": 20800,
+    "sub_conv_firstmet_type": "",
+    "enable_image_asr_ctx": true,
+    "enable_card_simple_report": true,
+    "enable_text_simple_report": true,
+    "enable_rt_poi_report": false,
+    "send_mq": true,
+    "first_party_app_audio_asr_info": {
+      "bot_id": "7234781073513644036",
+      "message_id": ""
+    },
+    "is_server_error_retry": false,
+    "os": "Linux",
+    "enable_modify_pairs_im_report": true,
+    "enable_box_input_asr": false,
+    "uid": ""
+  },
+  "_web_id": ""
+}"""
+
+        /** 加载内联模板 + 随机 ID 覆盖个人字段；解析失败返回 null。 */
         fun load(context: Context): VoiceConfig? = try {
-            val text = context.assets.open("voice/session.json").bufferedReader().use { it.readText() }
+            val text = SESSION_TEMPLATE
             val ids = VoiceIds.get(context)
             val session = JSONObject(text)
             // 个人标识覆盖为随机 ID（服务端不校验真实性，实测随机可识别）。
