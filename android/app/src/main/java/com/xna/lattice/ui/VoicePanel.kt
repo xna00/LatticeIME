@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -81,14 +82,24 @@ fun VoicePanel(voice: VoiceController?, controller: NineKeyController, host: Nin
                 Spacer(Modifier.height(24.dp))
             }
             Spacer(Modifier.height(8.dp))
-            // 3. 录音按钮区：底部三键（退格 / 麦克风居中 / 回车）+ 提示文字。
+            // 3. 录音按钮区：底部五键（空格 / 取消 / 麦克风居中 / 退格 / 回车）+ 提示文字。
+            //    SpaceEvenly 均布：左右各两键（56×48），麦克风 64dp 精确居中（第 3 元素中心=总宽中点）。
+            //    取消：录音中/收尾中=停止作废不上屏（voice.cancel）；空闲=清空输入框（clearInput）。
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.fillMaxWidth()) {
-                    VoiceSideButton(controller, R.drawable.bd_delete, "退格",
-                        Modifier.align(Alignment.CenterStart), onClick = { host.backspaceChar() })
-                    VoiceRecordButton(voice, controller, Modifier.align(Alignment.Center))
-                    VoiceSideButton(controller, R.drawable.bd_enter, "回车",
-                        Modifier.align(Alignment.CenterEnd), onClick = { host.performImeAction() })
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    VoiceSideButton(controller, null, "空格", label = "空格") { controller.space() }
+                    VoiceSideButton(controller, null, "取消", label = "取消") {
+                        val active = voice.state != VoiceState.Idle
+                        voice.cancel()
+                        if (!active) host.clearInput()
+                    }
+                    VoiceRecordButton(voice, controller)
+                    VoiceSideButton(controller, R.drawable.bd_delete, "退格") { host.backspaceChar() }
+                    VoiceSideButton(controller, R.drawable.bd_enter, "回车") { host.performImeAction() }
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
@@ -121,13 +132,14 @@ private fun VoiceAutoEnterToggle() {
     }
 }
 
-/** 面板底部侧键（退格/回车）：56×48dp 圆角矩形，图标居中；点=震动 + 动作。 */
+/** 面板底部侧键（空格/取消/退格/回车）：56×48dp 圆角矩形；有 label 显示文字，否则图标居中；点=震动 + 动作。 */
 @Composable
 private fun VoiceSideButton(
     controller: NineKeyController,
-    iconRes: Int,
+    iconRes: Int?,
     desc: String,
     modifier: Modifier = Modifier,
+    label: String? = null,
     onClick: () -> Unit,
 ) {
     Box(
@@ -136,7 +148,13 @@ private fun VoiceSideButton(
             .semantics { contentDescription = desc },
         contentAlignment = Alignment.Center,
     ) {
-        Image(painterResource(iconRes), contentDescription = null, modifier = Modifier.size(24.dp))
+        if (label != null) {
+            Text(label, fontSize = fixedSp(13f), color = KbColors.Text)
+        } else if (iconRes != null) {
+            // 退格/回车图标源色浅灰蓝 #8898B0，灰底上对比度低；tint 近黑（同主键盘退格 Keys.kt，实机 v35），清晰统一。
+            Image(painterResource(iconRes), contentDescription = null, modifier = Modifier.size(24.dp),
+                colorFilter = ColorFilter.tint(Color(0xFF232323)))
+        }
     }
 }
 

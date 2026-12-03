@@ -169,13 +169,14 @@ class VoiceController(
         }
     }
 
-    /** 失败/取消路径：清理，不回上屏。 */
+    /** 失败/取消路径：清理，不回上屏（预览卡也清空，回到引导态）。 */
     private fun finishNow() {
         client?.close(); client = null
         pumpJob?.cancel(); pumpJob = null
         mic?.stop(); mic = null
         state = VoiceState.Idle
         interim = ""
+        displayText = ""
     }
 
     private fun hasMicPermission() =
