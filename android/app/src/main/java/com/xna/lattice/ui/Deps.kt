@@ -28,6 +28,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -166,6 +169,16 @@ fun LatticeImeRoot(
         // 当前面板 + 覆盖面板来源栈（「返回/关闭」弹栈回源；覆盖面板可嵌套：数字→符号→返回数字→返回回底层）。
         var panel by remember { mutableStateOf(KbPanel.Nine) }
         val panelStack = remember { mutableListOf<KbPanel>() }
+        // 输入法关闭（Lifecycle ON_PAUSE = LatticeImeService.onFinishInputView）：面板回九键、清来源栈，
+        //   键盘重开不再停留在旧面板（emoji/设置/光标/剪贴板）。用 Compose 侧 Lifecycle，无需 Service 发信号。
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        DisposableEffect(lifecycle) {
+            val obs = LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_PAUSE) { panel = KbPanel.Nine; panelStack.clear() }
+            }
+            lifecycle.addObserver(obs)
+            onDispose { lifecycle.removeObserver(obs) }
+        }
         // 集中式切面板：覆盖面板（数字/符号/emoji/设置）压栈来源；emoji 从 123 进不入栈（返回回 123 的来源，
         // 用户要求「123 不用返回 emoji 面板」）。剪贴板从光标面板进也 replaceState：光标面板只是入口，
         // 剪贴板返回直接回来源（不回光标面板）。九键切走的 clearAll 在 NineKeyKeyboard 内部（九键的事九键管）。
