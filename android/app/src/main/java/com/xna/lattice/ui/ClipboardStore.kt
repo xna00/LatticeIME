@@ -46,9 +46,10 @@ class ClipboardStore(
         imgDir.mkdirs()
         File(imgDir, "$id.png").writeBytes(bytes)
         var items = listOf(ClipItem.Image(id)) + history.filterNot { it == ClipItem.Image(id) }
-        // 图片超限 → 从尾部删最旧图片。
+        // 图片超限 → 从尾部删最旧图片（连 png 文件一起删，否则被淘汰图片残留磁盘越积越多）。
         while (items.count { it is ClipItem.Image } > IMG_MAX) {
             val last = items.indexOfLast { it is ClipItem.Image }
+            (items[last] as? ClipItem.Image)?.let { File(imgDir, "${it.id}.png").delete() }
             items = items.take(last) + items.drop(last + 1)
         }
         history = items.take(TEXT_MAX + IMG_MAX)
