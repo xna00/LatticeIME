@@ -32,10 +32,6 @@ sealed class DoubaoEvent {
 /** 豆包语音流式会话客户端：connect() 后按协议自动握手，sendAudio() 推帧，end() 收尾。 */
 class DoubaoClient(private val cfg: VoiceConfig) {
 
-    private val http = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
-        .build()
     private var ws: WebSocket? = null
     private var seq = 0L
     private var finished = false
@@ -51,7 +47,7 @@ class DoubaoClient(private val cfg: VoiceConfig) {
     /** 建立 WebSocket 并发送 StartTask；服务端回 TaskStarted 后客户端在此自动发 StartSession。 */
     fun connect() {
         val req = Request.Builder().url(cfg.wsUrl).build()
-        ws = http.newWebSocket(req, object : WebSocketListener() {
+        ws = sharedHttp.newWebSocket(req, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 send(event = "StartTask", payload = "{}")
             }
@@ -199,6 +195,14 @@ class DoubaoClient(private val cfg: VoiceConfig) {
     companion object {
         private const val APPKEY = "GOqQpfo1fO7slHv8"
         private const val NS = "VoiceGenie"
+
+        /** 共享 OkHttpClient：连接池/dispatcher 复用，避免每次语音会话累积线程；单例随 IME 进程存活，无需 shutdown。 */
+        private val sharedHttp: OkHttpClient by lazy {
+            OkHttpClient.Builder()
+                .connectTimeout(10, TimeUnit.SECONDS)
+                .readTimeout(60, TimeUnit.SECONDS)
+                .build()
+        }
 
         private fun varint(n: Long): ByteArray {
             val out = ArrayList<Byte>()
