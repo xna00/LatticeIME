@@ -154,8 +154,9 @@ class LatticeImeService : InputMethodService(), CursorHost,
                 it.name == "set" && it.parameterCount == 2 && it.parameterTypes[0] == View::class.java
             } ?: return
             set.invoke(null, view, owner)
-        } catch (_: Exception) {
-            // 反射失败仅降级（Compose 依赖 owner，缺失会崩溃；此处不吞静默，交由上层观察）
+        } catch (e: Exception) {
+            // 反射失败仅降级（Compose 依赖 owner，缺失会崩溃）；留日志定位是哪个 owner 挂接失败。
+            Log.w("LatticeIme", "挂 ViewTreeOwner 失败: $className", e)
         }
     }
 
