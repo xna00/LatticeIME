@@ -40,7 +40,6 @@ import androidx.compose.ui.unit.dp
 import com.xna.lattice.R
 import com.xna.lattice.core.enginePicks
 import com.xna.lattice.core.engineRest
-import com.xna.lattice.voice.VoiceController
 
 /** 候选栏：有拼音→候选行/面板；无拼音有联想→联想行；否则→空态工具条（语音激活时→语音状态条）。 */
 @Composable
@@ -49,7 +48,6 @@ fun CandArea(
     modifier: Modifier,
     onHideKb: () -> Unit = {},
     openPanel: (KbPanel) -> Unit = {},
-    voice: VoiceController? = null,
 ) {
     val gapX9 = kbMetrics().gapX9.dp
     if (controller.hasPinyin) {
@@ -69,11 +67,8 @@ fun CandArea(
     } else {
         Box(modifier) {
             ToolButtons(
+                openPanel = { p -> controller.tap(); openPanel(p) },
                 onHideKb = { controller.tap(); onHideKb() },
-                onEmoji = { controller.tap(); openPanel(KbPanel.Emoji) },
-                onSettings = { controller.tap(); openPanel(KbPanel.Settings) },
-                onCursor = { controller.tap(); openPanel(KbPanel.Cursor) },
-                onVoice = voice?.let { { controller.tap(); openPanel(KbPanel.Voice) } },
             )
         } // 工具条全宽（自定内边距，不受键区间隙影响）
     }
@@ -247,19 +242,17 @@ fun AssocRow(controller: NineKeyController) {
  *  图标在各槽内居中，与按压阴影同心（点击区/阴影都等于整槽，满行）。 */
 @Composable
 fun ToolButtons(
+    openPanel: (KbPanel) -> Unit,
     onHideKb: () -> Unit = {},
-    onEmoji: () -> Unit = {},
-    onSettings: () -> Unit = {},
-    onCursor: (() -> Unit)? = null,
-    onVoice: (() -> Unit)? = null,
 ) {
     // 顺序即百度工具条顺序；未接功能的键传空动作（占槽但仍出按压反馈，7 个按钮观感一致）。
+    // 面板类工具（设置/表情/光标/语音）统一由 openPanel 派生；语音门控由调用方决定（voice 恒非空）。
     val tools = listOf(
-        Tool(R.drawable.bd_toolbar_menu, "设置", onSettings),
+        Tool(R.drawable.bd_toolbar_menu, "设置") { openPanel(KbPanel.Settings) },
         Tool(R.drawable.bd_toolbar_keyboard, "键盘"),
-        Tool(R.drawable.bd_toolbar_emoji, "表情", onEmoji),
-        Tool(R.drawable.bd_toolbar_cursor, "光标控制", onCursor ?: {}),
-        Tool(R.drawable.bd_toolbar_voice, "语音", onVoice ?: {}),
+        Tool(R.drawable.bd_toolbar_emoji, "表情") { openPanel(KbPanel.Emoji) },
+        Tool(R.drawable.bd_toolbar_cursor, "光标控制") { openPanel(KbPanel.Cursor) },
+        Tool(R.drawable.bd_toolbar_voice, "语音") { openPanel(KbPanel.Voice) },
         Tool(R.drawable.bd_toolbar_read, "朗读"),
         Tool(R.drawable.bd_toolbar_collapse, "收起键盘", onHideKb),
     )

@@ -53,7 +53,6 @@ import com.xna.lattice.core.initialOf
 import com.xna.lattice.core.initialsOf
 import com.xna.lattice.core.keyHint
 import com.xna.lattice.core.syllablesOf
-import com.xna.lattice.voice.VoiceController
 import kotlin.math.abs
 
 /** 九键键盘根：候选区（可展开成面板）+ 键区 + 底行（纯 285dp 内容；底部 nav 留白由 LatticeImeRoot 统一加）。 */
@@ -64,8 +63,6 @@ fun NineKeyKeyboard(
     setPanel: (KbPanel) -> Unit,
     /** 收起键盘（工具条最右图标；由 IME 服务实现 requestHideSelf）。 */
     onHideKb: () -> Unit = {},
-    /** 语音输入控制器（实验：豆包内部接口）；null 时「语音」槽保持占位。 */
-    voice: VoiceController? = null,
 ) {
     val m = kbMetrics()
     val gapX = m.gapX9.dp
@@ -84,7 +81,7 @@ fun NineKeyKeyboard(
             } else {
                 Modifier.fillMaxWidth().height(m.candH.dp)
             }
-            CandArea(controller, candModifier, onHideKb, open, voice)
+            CandArea(controller, candModifier, onHideKb, open)
             if (!controller.candExpanded) {
                 // 键区：3 网格行 + 底行，行间用 gapY9（百度数字键纵隙）；键区整体 weight 撑满 = 26 键键区高。
                 Column(

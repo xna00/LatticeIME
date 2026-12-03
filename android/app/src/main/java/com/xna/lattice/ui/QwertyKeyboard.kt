@@ -76,8 +76,10 @@ fun QwertyKeyboard(
     val cycleShift = { shift = if (shift == ShiftMode.Off) ShiftMode.Lock else ShiftMode.Off }
     PanelShell {
         Box(Modifier.fillMaxWidth().height(m.candH.dp)) {
-            ToolButtons(onHideKb, onEmoji = { setPanel(KbPanel.Emoji) }, onSettings = { setPanel(KbPanel.Settings) },
-                onCursor = { setPanel(KbPanel.Cursor) })
+            ToolButtons(
+                openPanel = { p -> controller.tap(); setPanel(p) },
+                onHideKb = { controller.tap(); onHideKb() },
+            )
         }
         Spacer(Modifier.height(m.candGap.dp))
         // 键区 3 行

@@ -222,7 +222,6 @@ fun LatticeImeRoot(
                     controller,
                     setPanel = openPanel,
                     onHideKb = onHideKb,
-                    voice = voice,
                 )
                 KbPanel.Qwerty -> QwertyKeyboard(
                     host, controller,

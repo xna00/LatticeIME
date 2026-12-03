@@ -44,8 +44,10 @@ fun NumKeyboard(
     val actionLabel = editorActionLabel(imeAction)
     PanelShell {
         Box(Modifier.fillMaxWidth().height(m.candH.dp)) {
-            ToolButtons(onHideKb, onEmoji = { setPanel(KbPanel.Emoji) }, onSettings = { setPanel(KbPanel.Settings) },
-                onCursor = { setPanel(KbPanel.Cursor) })
+            ToolButtons(
+                openPanel = { p -> controller.tap(); setPanel(p) },
+                onHideKb = { controller.tap(); onHideKb() },
+            )
         }
         Spacer(Modifier.height(m.candGap.dp))
         // 4行×5列 grid：行1-3 键区、行4 底行；每行等高、列对齐。列宽按底行权重 [150,226,226,226,150]。
