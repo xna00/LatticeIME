@@ -9,11 +9,15 @@ package com.xna.lattice
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.util.Log
 import androidx.core.content.FileProvider
 import java.io.File
 import java.io.InputStream
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -37,15 +41,23 @@ object Updater {
     // releases/latest 自动指向最新 release，无需知道 tag；metadata.json 作为 asset 走代理池国内可达。
     private const val RELEASE_LATEST_META = "https://github.com/xna00/LatticeIME/releases/latest/download/metadata.json"
 
-    /** APK 下载前缀池：公共 gh 代理（整条 URL 拼在后面），最后回退直连。按序尝试。
+    /** APK 下载前缀池：公共 gh 代理（整条 URL 拼在后面），最后回退直连。
+     *  下载前并发探测各代理耗时，按最快优先（自适应当天网络，不固定顺序）；全失败回退本顺序。
      *  2026-12-03 实测（未缓存区间、与直连逐字节比对）：proxy.vvvv.ee 1.9MB/s、
-     *  cors.isteed.cc 1.76MB/s、ghfile.geekertao.top 579KB/s；原 gh-proxy.com 仅 61KB/s（淘汰）。 */
+     *  cors.isteed.cc 1.76MB/s、ghfile.geekertao.top 579KB/s；gh-proxy.com 当年实测仅 61KB/s
+     *  曾淘汰，但有的网络很快，且探测会自动按速排名，故加回池里（慢时自然排后）。 */
     private val PROXY_PREFIXES =
-        listOf("https://proxy.vvvv.ee/", "https://cors.isteed.cc/", "https://ghfile.geekertao.top/", "")
+        listOf("https://proxy.vvvv.ee/", "https://cors.isteed.cc/", "https://ghfile.geekertao.top/", "https://gh-proxy.com/", "")
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(8, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
+        .build()
+
+    /** 探测专用 client：短超时（只测连通/速度，不让死代理卡住下载选路）。 */
+    private val probeClient = OkHttpClient.Builder()
+        .connectTimeout(3, TimeUnit.SECONDS)
+        .readTimeout(4, TimeUnit.SECONDS)
         .build()
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -77,13 +89,38 @@ object Updater {
         null
     }
 
+    /** 探测代理下载速度：Range 取 64KB（与正式下载同链路），返回耗时 ms；失败/超时返回 null。 */
+    private fun probeProxy(prefix: String, asset: String): Long? = try {
+        val req = Request.Builder()
+            .url(prefix + asset)
+            .header("Range", "bytes=0-65535")
+            .build()
+        val t0 = System.nanoTime()
+        val ok = probeClient.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) return@use false
+            resp.body?.byteStream()?.use { s ->
+                val buf = ByteArray(8192)
+                var read = 0
+                while (read < 65536) {
+                    val n = s.read(buf)
+                    if (n < 0) break
+                    read += n
+                }
+            }
+            true
+        }
+        if (ok) (System.nanoTime() - t0) / 1_000_000 else null
+    } catch (_: Exception) {
+        null
+    }
+
     /** APK 缓存文件（cacheDir/updates/<fileName>）。 */
     fun apkFile(context: Context, meta: UpdateMeta): File =
         File(File(context.cacheDir, "updates").apply { mkdirs() }, meta.fileName)
 
     /**
      * 下载 APK（解压 .br）到 cacheDir/updates/，带进度回调（0..1；负 = 未知长度）。
-     * 地址 = GitHub Release asset，按 PROXY_PREFIXES 顺序逐个尝试，全失败返回 false；取消则删残留并抛出。
+     * 地址 = GitHub Release asset；先并发探测各代理选最快，失败按速度回退，全失败返回 false；取消则删残留并抛出。
      */
     suspend fun downloadApk(
         meta: UpdateMeta,
@@ -91,7 +128,15 @@ object Updater {
         onProgress: (Float) -> Unit = {},
     ): Boolean = withContext(Dispatchers.IO) {
         val asset = "$RELEASE/v${meta.versionCode}/${meta.fileName}.br"
-        for (prefix in PROXY_PREFIXES) {
+        // 下载前并发探测各代理耗时（Range 64KB，与正式下载同链路），按最快优先；全失败回退固定顺序。
+        val order = coroutineScope {
+            PROXY_PREFIXES.map { prefix -> async { prefix to probeProxy(prefix, asset) } }.awaitAll()
+        }.mapNotNull { (p, ms) -> if (ms != null) p to ms else null }
+            .sortedBy { it.second }
+            .map { it.first }
+            .ifEmpty { PROXY_PREFIXES }
+        Log.i("LatticeUpdate", "代理选路: ${order.map { it.ifEmpty { "直连" } }.joinToString(" > ")}")
+        for (prefix in order) {
             try {
                 ensureActive()
                 client.newCall(Request.Builder().url(prefix + asset).build()).execute().use { resp ->
