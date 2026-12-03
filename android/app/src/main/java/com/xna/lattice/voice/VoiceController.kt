@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import com.xna.lattice.ui.NineKeyHost
 import com.xna.lattice.BuildConfig
+import com.xna.lattice.ImeStatusBus
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -159,7 +160,13 @@ class VoiceController(
         mic?.stop(); mic = null
         state = VoiceState.Idle
         interim = ""
-        if (t.isNotEmpty()) host.commitText(t) else error = "未识别到内容"
+        if (t.isNotEmpty()) {
+            host.commitText(t)
+            // 上屏后自动回车（语音面板开关）：执行输入框动作（搜索/发送/前往）或换行，同九键回车语义。
+            if (ImeStatusBus.voiceAutoEnter.value) host.performImeAction()
+        } else {
+            error = "未识别到内容"
+        }
     }
 
     /** 失败/取消路径：清理，不回上屏。 */

@@ -240,7 +240,7 @@ fun LatticeImeRoot(
                 KbPanel.Settings -> SettingsPanel(host, onClose = closeOverlay)
                 KbPanel.Cursor -> CursorPanel(controller.cursor, controller, onClose = closeOverlay, onOpenClip = { openPanel(KbPanel.Clip) })
                 KbPanel.Clip -> ClipboardPanel(host, clipStore, onClose = closeOverlay)
-                KbPanel.Voice -> VoicePanel(voice, controller, onClose = closeOverlay)
+                KbPanel.Voice -> VoicePanel(voice, controller, host, onClose = closeOverlay)
                 }
                 // 底部 nav 空白盒（高度 = 导航栏）：原由各面板 padding 占位，改为统一空白盒，
                 //   空白区左下角放「切换输入法」图标（开关控制）。

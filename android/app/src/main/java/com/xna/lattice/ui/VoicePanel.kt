@@ -25,25 +25,31 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.xna.lattice.ImeSettings
+import com.xna.lattice.ImeStatusBus
 import com.xna.lattice.R
 import com.xna.lattice.voice.VoiceController
 import com.xna.lattice.voice.VoiceState
 
-/** 语音输入面板：识别预览卡（识别内容可视化）+ 波形条（录音反馈）+ 大麦克风圆钮（开始/停止）。 */
+/** 语音输入面板：识别预览卡（识别内容可视化）+ 波形条（录音反馈）+ 大麦克风圆钮（开始/停止）。
+ *  底部三键：退格 / 麦克风居中 / 回车；header center 放「自动回车」开关。 */
 @Composable
-fun VoicePanel(voice: VoiceController?, controller: NineKeyController, onClose: () -> Unit) {
+fun VoicePanel(voice: VoiceController?, controller: NineKeyController, host: NineKeyHost, onClose: () -> Unit) {
     val m = kbMetrics()
     if (voice == null) {
         // 理论不可达（语音槽仅在 voice 非空时接面板）；兜底提示。
@@ -57,7 +63,10 @@ fun VoicePanel(voice: VoiceController?, controller: NineKeyController, onClose: 
     }
     val listening = voice.state == VoiceState.Listening
     PanelShell {
-        OverlayHeader("语音输入", onClose, vibrate = { controller.tap() })
+        OverlayHeader(
+            "语音输入", onClose, vibrate = { controller.tap() },
+            center = { VoiceAutoEnterToggle() },
+        )
         Spacer(Modifier.height(m.candGap.dp))
         Column(
             Modifier.fillMaxWidth().weight(1f).padding(horizontal = m.gapX9.dp),
@@ -72,9 +81,15 @@ fun VoicePanel(voice: VoiceController?, controller: NineKeyController, onClose: 
                 Spacer(Modifier.height(24.dp))
             }
             Spacer(Modifier.height(8.dp))
-            // 3. 录音按钮区：中央大圆钮（点=开始/停止录音）+ 提示文字。
+            // 3. 录音按钮区：底部三键（退格 / 麦克风居中 / 回车）+ 提示文字。
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                VoiceRecordButton(voice, controller)
+                Box(Modifier.fillMaxWidth()) {
+                    VoiceSideButton(controller, R.drawable.bd_delete, "退格",
+                        Modifier.align(Alignment.CenterStart), onClick = { host.backspaceChar() })
+                    VoiceRecordButton(voice, controller, Modifier.align(Alignment.Center))
+                    VoiceSideButton(controller, R.drawable.bd_enter, "回车",
+                        Modifier.align(Alignment.CenterEnd), onClick = { host.performImeAction() })
+                }
                 Spacer(Modifier.height(6.dp))
                 Text(
                     "按一下开始说话，再按一下结束上屏",
@@ -83,6 +98,45 @@ fun VoicePanel(voice: VoiceController?, controller: NineKeyController, onClose: 
             }
             Spacer(Modifier.height(8.dp))
         }
+    }
+}
+
+/** 「自动回车」开关（header center）：上屏后自动执行输入框动作/换行；总线即时生效 + 持久化。 */
+@Composable
+private fun VoiceAutoEnterToggle() {
+    val ctx = LocalContext.current
+    val autoEnter by ImeStatusBus.voiceAutoEnter
+    Row(
+        Modifier.fillMaxSize().padding(end = 4.dp),
+        horizontalArrangement = Arrangement.End,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("自动回车", fontSize = fixedSp(13f), color = KbColors.Sub)
+        Spacer(Modifier.width(4.dp))
+        Switch(
+            checked = autoEnter,
+            onCheckedChange = { ImeSettings.setVoiceAutoEnter(ctx, it) },
+            modifier = Modifier.scale(0.72f),
+        )
+    }
+}
+
+/** 面板底部侧键（退格/回车）：56×48dp 圆角矩形，图标居中；点=震动 + 动作。 */
+@Composable
+private fun VoiceSideButton(
+    controller: NineKeyController,
+    iconRes: Int,
+    desc: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier.size(56.dp, 48.dp).clip(RoundedCornerShape(10.dp)).background(KbColors.Gray)
+            .clickable { controller.tap(); onClick() }
+            .semantics { contentDescription = desc },
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(painterResource(iconRes), contentDescription = null, modifier = Modifier.size(24.dp))
     }
 }
 
@@ -143,7 +197,7 @@ private fun VoiceWave(modifier: Modifier = Modifier) {
 
 /** 大麦克风圆钮：idle=蓝底白麦克风；listening=红底白「停止」方块；finishing=灰（不可点）。 */
 @Composable
-private fun VoiceRecordButton(voice: VoiceController, controller: NineKeyController) {
+private fun VoiceRecordButton(voice: VoiceController, controller: NineKeyController, modifier: Modifier = Modifier) {
     val listening = voice.state == VoiceState.Listening
     val bg = when {
         voice.state == VoiceState.Finishing -> KbColors.Gray
@@ -151,7 +205,7 @@ private fun VoiceRecordButton(voice: VoiceController, controller: NineKeyControl
         else -> KbColors.Blue
     }
     Box(
-        Modifier.size(64.dp).clip(CircleShape).background(bg)
+        modifier.size(64.dp).clip(CircleShape).background(bg)
             .clickable(enabled = voice.state != VoiceState.Finishing) { controller.tap(); voice.toggle() }
             .semantics { contentDescription = if (listening) "停止录音" else "开始录音" },
         contentAlignment = Alignment.Center,

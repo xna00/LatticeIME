@@ -10,6 +10,7 @@ object ImeSettings {
     private const val KEY_NAV_HEIGHT_DP = "navHeightDp"
     private const val KEY_KEY_HINTS = "keyHints"
     private const val KEY_AI_RERANK = "aiRerank"
+    private const val KEY_VOICE_AUTO_ENTER = "voiceAutoEnter"
 
     private var loaded = false
 
@@ -24,6 +25,8 @@ object ImeSettings {
             prefs(context).getBoolean(KEY_KEY_HINTS, false)
         ImeStatusBus.aiRerank.value =
             prefs(context).getBoolean(KEY_AI_RERANK, false)
+        ImeStatusBus.voiceAutoEnter.value =
+            prefs(context).getBoolean(KEY_VOICE_AUTO_ENTER, false)
         loaded = true
     }
 
@@ -49,6 +52,12 @@ object ImeSettings {
     fun setAiRerank(context: Context, v: Boolean) {
         ImeStatusBus.aiRerank.value = v
         prefs(context).edit().putBoolean(KEY_AI_RERANK, v).apply()
+    }
+
+    /** 改语音上屏后自动回车开关：同步总线（语音面板即时生效）+ 落盘。 */
+    fun setVoiceAutoEnter(context: Context, v: Boolean) {
+        ImeStatusBus.voiceAutoEnter.value = v
+        prefs(context).edit().putBoolean(KEY_VOICE_AUTO_ENTER, v).apply()
     }
 
     private fun prefs(context: Context) =
