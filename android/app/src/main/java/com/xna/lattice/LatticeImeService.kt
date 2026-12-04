@@ -2,7 +2,10 @@
 //   旧 librime/View 实现已废弃；此处只做 InputConnection 转发 + Compose 视图生命周期。
 package com.xna.lattice
 
+import android.content.ClipboardManager
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.AudioManager
 import android.util.Log
 import android.view.HapticFeedbackConstants
@@ -15,6 +18,7 @@ import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import androidx.core.content.ContextCompat
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -28,6 +32,8 @@ import android.content.BroadcastReceiver
 import android.content.IntentFilter
 import com.xna.lattice.ui.CursorDir
 import com.xna.lattice.ui.CursorHost
+import com.xna.lattice.ui.ClipboardStore
+import com.xna.lattice.ui.LocalClipboardStore
 import com.xna.lattice.ui.EditorActions
 import com.xna.lattice.ui.LatticeImeRoot
 import com.xna.lattice.ui.NineKeyController
@@ -36,11 +42,13 @@ import com.xna.lattice.ui.UserStore
 import com.xna.lattice.update.UpdateManager
 import com.xna.lattice.ui.editorAction
 import com.xna.lattice.voice.VoiceController
+import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class LatticeImeService : InputMethodService(), CursorHost,
     LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner {
@@ -55,6 +63,10 @@ class LatticeImeService : InputMethodService(), CursorHost,
     private val voice: VoiceController by lazy { VoiceController(this, this, serviceScope) }
     /** 光标/剪贴板操作（纯移动，从本类拆出；同生命周期持有）。 */
     private val cursorOps = CursorOps(this)
+    /** 剪贴板 store（服务级单实例）：系统剪贴板监听入历史 + 剪贴板候选 latestClip；Compose 根经 CompositionLocal 提供。 */
+    val clipStore: ClipboardStore by lazy { ClipboardStore.create(this) }
+    /** 系统剪贴板监听（onCreate 注册、onDestroy 注销；服务启动即监听，复制发生在输入法未开启也记录）。 */
+    private var clipListener: ClipboardManager.OnPrimaryClipChangedListener? = null
     private var testReceiver: BroadcastReceiver? = null
     private var updateTestReceiver: BroadcastReceiver? = null
 
@@ -78,6 +90,8 @@ class LatticeImeService : InputMethodService(), CursorHost,
         // IME 窗口根(parentPanel)由 InputMethodService 建；Compose 在其上 findViewTreeLifecycleOwner()
         // 只向上找。故把 owner 设在窗口 decorView（parentPanel 的祖先，向上可达）。
         window.window?.decorView?.let { attachComposeOwners(it) }
+        // 系统剪贴板监听：服务启动即注册（复制发生在输入法未开启也入历史 + 设剪贴板候选 latestClip）。
+        registerClipboardListener()
         // 实验：debug 包监听「流音频文件」广播（adb 触发，跳过 mic 验证 ASR 链路）。
         if (BuildConfig.DEBUG) {
             val receiver = object : BroadcastReceiver() {
@@ -120,14 +134,17 @@ class LatticeImeService : InputMethodService(), CursorHost,
         val composeView = ComposeView(this)
         attachComposeOwners(composeView)
         composeView.setContent {
-            LatticeImeRoot(
-                host = this,
-                userStore = userStore,
-                onControllerReady = { controller = it },
-                onImeSwitch = { showImePicker() },
-                onHideKb = { requestHideSelf(0) },
-                voice = voice,
-            )
+            // 服务级剪贴板 store 经 CompositionLocal 提供：九键候选/剪贴板面板直接读，无需逐层 prop 传。
+            CompositionLocalProvider(LocalClipboardStore provides clipStore) {
+                LatticeImeRoot(
+                    host = this,
+                    userStore = userStore,
+                    onControllerReady = { controller = it },
+                    onImeSwitch = { showImePicker() },
+                    onHideKb = { requestHideSelf(0) },
+                    voice = voice,
+                )
+            }
         }
         return composeView
     }
@@ -197,6 +214,10 @@ class LatticeImeService : InputMethodService(), CursorHost,
     override fun onDestroy() {
         lifecycleRegistry.currentState = Lifecycle.State.DESTROYED
         vmStore.clear()
+        clipListener?.let {
+            runCatching { (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).removePrimaryClipChangedListener(it) }
+        }
+        clipListener = null
         testReceiver?.let { runCatching { unregisterReceiver(it) } }
         testReceiver = null
         updateTestReceiver?.let { runCatching { unregisterReceiver(it) } }
@@ -205,6 +226,61 @@ class LatticeImeService : InputMethodService(), CursorHost,
         voice.cancel()
         serviceScope.cancel()
         super.onDestroy()
+    }
+
+    // ---- 剪贴板监听（服务级）：文本→历史 + 剪贴板候选 latestClip；图片→历史 + 清候选（防误导） ----
+
+    /** 注册系统剪贴板监听：任何 App 复制文本/图片自动入历史；文本同时设 latestClip（剪贴板候选源）。 */
+    private fun registerClipboardListener() {
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val ctx = this // LatticeImeService（Context）：coerceToText 用
+        val listener = ClipboardManager.OnPrimaryClipChangedListener {
+            // 回调在 AOSP ClipboardManager 的 mHandler（=主线程）：primaryClip/coerceToText 是 binder IPC
+            // + 可能 ContentResolver 查询，切 IO 防主线程阻塞/ANR（参考 expo-clipboard ANR 案例）；
+            // 状态写回（history/latestClip 是 Compose 快照）再切 Main。
+            serviceScope.launch(Dispatchers.IO) {
+                val clip = cm.primaryClip?.takeIf { it.itemCount > 0 } ?: return@launch
+                val item = clip.getItemAt(0)
+                when {
+                    clip.description.hasMimeType("image/*") -> {
+                        // 图片：后台解码 + 缩放缩略图（~256px）+ PNG 落盘；失败忽略。
+                        val id = "img_${System.currentTimeMillis()}"
+                        val bmp = runCatching {
+                            item.uri?.let { uri ->
+                                contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+                            }
+                        }.getOrNull() ?: return@launch
+                        val scaled = scaleImage(bmp, 256)
+                        val out = ByteArrayOutputStream()
+                        scaled.compress(Bitmap.CompressFormat.PNG, 90, out)
+                        val bytes = out.toByteArray()
+                        scaled.recycle(); bmp.recycle()
+                        withContext(Dispatchers.Main) {
+                            clipStore.addImage(id, bytes)
+                            clipStore.latestClip = null // 复制图片：最新内容非文本 → 清剪贴板候选（防误导）
+                        }
+                    }
+                    clip.description.hasMimeType("text/*") -> {
+                        val t = item.coerceToText(ctx)?.toString() ?: return@launch
+                        withContext(Dispatchers.Main) {
+                            clipStore.addText(t)
+                            clipStore.latestClip = t // 最新复制文本（剪贴板候选源）
+                        }
+                    }
+                    // 其余（纯 Intent/非文本 uri）不入历史、不清候选。
+                }
+            }
+        }
+        cm.addPrimaryClipChangedListener(listener)
+        clipListener = listener
+    }
+
+    /** 等比缩到位图长边 ≤ maxPx（剪贴板图片缩略图；返回新位图，原图不回收）。 */
+    private fun scaleImage(src: Bitmap, maxPx: Int): Bitmap {
+        val w = src.width; val h = src.height
+        if (w <= maxPx && h <= maxPx) return src
+        val scale = maxPx.toFloat() / maxOf(w, h)
+        return Bitmap.createScaledBitmap(src, (w * scale).toInt().coerceAtLeast(1), (h * scale).toInt().coerceAtLeast(1), true)
     }
 
     // ---- NineKeyHost ----

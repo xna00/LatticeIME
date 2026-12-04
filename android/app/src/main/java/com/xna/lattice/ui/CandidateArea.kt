@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,7 +40,8 @@ import com.xna.lattice.R
 import com.xna.lattice.core.enginePicks
 import com.xna.lattice.core.engineRest
 
-/** 候选栏：有拼音→候选行/面板；无拼音有联想→联想行；否则→空态工具条（语音激活时→语音状态条）。 */
+/** 候选栏：有拼音→候选行/面板；无拼音有联想或剪贴板候选→联想行（含剪贴板候选项）；否则→空态工具条。
+ *  剪贴板候选 = LocalClipboardStore.current.latestClip（复制时设置，激活读取，用过/收起/输入重置）。 */
 @Composable
 fun CandArea(
     controller: NineKeyController,
@@ -48,6 +50,13 @@ fun CandArea(
     openPanel: (KbPanel) -> Unit = {},
 ) {
     val gapX9 = kbMetrics().gapX9.dp
+    // 剪贴板候选源：服务在 Compose 根提供（LatticeImeService）；null = 未启用（测试可不包 provider）。
+    val clipStore = LocalClipboardStore.current
+    // 开始输入（有拼音）→ 重置剪贴板候选（正常打字后不再纠缠；下次复制重新出现）。
+    LaunchedEffect(controller.hasPinyin) {
+        if (controller.hasPinyin) clipStore?.latestClip = null
+    }
+    val clip = clipStore?.latestClip
     if (controller.hasPinyin) {
         // 拼音串已移到悬浮气泡（键盘根 Box），候选行/面板独占候选栏，不占流。
         Box(modifier.padding(horizontal = gapX9)) {
@@ -60,7 +69,7 @@ fun CandArea(
                 else -> CollapsedCand(controller, Modifier.fillMaxSize())
             }
         }
-    } else if (controller.suggestions.isNotEmpty()) {
+    } else if (controller.suggestions.isNotEmpty() || clip != null) {
         Box(modifier.padding(horizontal = gapX9)) { AssocRow(controller) }
     } else {
         Box(modifier) {
@@ -198,21 +207,26 @@ fun ExpandedPanel(controller: NineKeyController, modifier: Modifier) {
     }
 }
 
-/** 上屏后联想行：替换空态工具条；点词上屏（链式联想），× 收起。 */
+/** 上屏后联想行（替换空态工具条）：点词上屏（链式联想），× 收起。
+ *  LocalClipboardStore.current 非空且 latestClip 非空 → 其后追加剪贴板候选项（`贴` + 文本，点按粘贴并重置，× 收起并重置）；
+ *  仅剪贴板候选（无联想）时行前缀为 `贴`（替换空态工具条，见 CandArea 分支）。 */
 @Composable
 fun AssocRow(controller: NineKeyController) {
+    val hasAssoc = controller.suggestions.isNotEmpty()
+    val clipStore = LocalClipboardStore.current
+    val clipText = clipStore?.latestClip
     Row(
         Modifier.fillMaxSize().padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("联", fontSize = fixedSp(11.25f), color = Color(0xFF9E9EA6), modifier = Modifier.padding(start = 2.dp))
+        if (hasAssoc) Text("联", fontSize = fixedSp(11.25f), color = Color(0xFF9E9EA6), modifier = Modifier.padding(start = 2.dp))
         Row(
             Modifier.weight(1f).horizontalScroll(rememberScrollState()),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // 与候选栏词样式对齐：字号 21.4f、首词 CandBlue+Normal 其余 CandText+Light、间距 5+5=10（无 gap）、
             // 整行高可点；「联」前缀 + × 收起为联想行特有。
-            controller.suggestions.forEachIndexed { i, w ->
+            if (hasAssoc) controller.suggestions.forEachIndexed { i, w ->
                 Box(
                     Modifier.fillMaxHeight().clickable { controller.commitAssoc(w) }.padding(horizontal = 5.dp),
                     contentAlignment = Alignment.Center,
@@ -222,14 +236,38 @@ fun AssocRow(controller: NineKeyController) {
                         fontWeight = if (i == 0) FontWeight.Normal else FontWeight.Light)
                 }
             }
+            if (clipText != null) ClipCand(clipText, onPaste = {
+                controller.pasteClipText(clipText)
+                clipStore?.latestClip = null
+            })
         }
-        // × 触控盒：满行高 + 横向 8dp（视觉位置不变）。
-        Box(
+        // × 触控盒：满行高 + 横向 8dp（视觉位置不变）。剪贴板候选收起 + 联想收起（都有则并列）。
+        // 剪贴板 × = 重置 latestClip（下次复制重新出现）；联想 × = closeSuggestions（剪贴板候选不受影响）。
+        if (clipText != null) Box(
+            Modifier.fillMaxHeight().clickable { controller.tap(); clipStore?.latestClip = null }.padding(horizontal = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("×", fontSize = fixedSp(18f), color = Color(0xFF9E9EA6))
+        }
+        if (hasAssoc) Box(
             Modifier.fillMaxHeight().clickable { controller.tap(); controller.closeSuggestions() }.padding(horizontal = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text("×", fontSize = fixedSp(18f), color = Color(0xFF9E9EA6))
         }
+    }
+}
+
+/** 剪贴板候选项：`贴` 前缀（灰，同 `联`）+ 文本（可省略），整行高可点 → onPaste（粘贴并消费）。 */
+@Composable
+private fun ClipCand(text: String, onPaste: () -> Unit) {
+    Row(
+        Modifier.fillMaxHeight().clickable(onClick = onPaste).padding(horizontal = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("贴", fontSize = fixedSp(11.25f), color = Color(0xFF9E9EA6), modifier = Modifier.padding(end = 2.dp))
+        Text(text, fontSize = fixedSp(21.4f), color = KbColors.CandBlue, fontWeight = FontWeight.Normal,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

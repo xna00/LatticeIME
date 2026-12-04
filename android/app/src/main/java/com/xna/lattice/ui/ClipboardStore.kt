@@ -7,10 +7,14 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import com.xna.lattice.ImeSettings
 import java.io.File
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+
+/** 剪贴板 store 组合局部：LatticeImeService 在 Compose 根提供（服务级单实例）；默认 null = 不启用（测试可不包 provider）。 */
+val LocalClipboardStore = staticCompositionLocalOf<ClipboardStore?> { null }
 
 /** 剪贴板历史条目：文本 / 图片（id=落盘文件名，缩略图）。 */
 sealed class ClipItem {
@@ -26,6 +30,10 @@ class ClipboardStore(
 ) {
     var history by mutableStateOf(load())
         private set
+
+    /** 最新复制文本（剪贴板候选源）：系统剪贴板变化时设置；输入法激活时读取显示；
+     *  用过（粘贴）/收起/开始输入时重置为 null。Compose 状态，读它即响应。 */
+    var latestClip by mutableStateOf<String?>(null)
 
     /** 新文本条目：trim 后空白丢弃，去重置顶；文本超 TEXT_MAX 淘汰最旧文本。 */
     fun addText(text: String) {

@@ -326,6 +326,12 @@ class NineKeyController(
         userStore.saveCounts(es.userCounts)
     }
 
+    /** 剪贴板候选上屏（=粘贴）：直接 commitText，不触发联想/学词组；调用方负责消费（重置 latestClip）。 */
+    fun pasteClipText(text: String) {
+        host.vibrate()
+        host.commitText(text)
+    }
+
     fun closeSuggestions() { suggestions = emptyList() }
     fun expandCandidates(v: Boolean) { candExpanded = v }
 

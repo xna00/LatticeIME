@@ -48,7 +48,6 @@ import com.xna.lattice.core.parseScheme
 import com.xna.lattice.ImeStatusBus
 import com.xna.lattice.voice.VoiceController
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -109,43 +108,6 @@ fun LatticeImeRoot(
     } else {
         val scope = rememberCoroutineScope()
         val controller = remember(d) { NineKeyController(d.scheme, d.decoder, d.assoc, host, userStore, scope = scope) }
-        // 剪贴板历史（Service 级持久化 store）+ 系统剪贴板监听：任何 App 复制文本/图片自动入历史。
-        val clipStore = remember { ClipboardStore.create(context.applicationContext) }
-        DisposableEffect(clipStore) {
-            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-            val listener = android.content.ClipboardManager.OnPrimaryClipChangedListener {
-                val clip = cm.primaryClip?.takeIf { it.itemCount > 0 } ?: return@OnPrimaryClipChangedListener
-                val item = clip.getItemAt(0)
-                when {
-                    clip.description.hasMimeType("image/*") -> {
-                        // 图片：后台解码 + 缩放缩略图（~256px）+ PNG 落盘；失败忽略。
-                        val id = "img_${System.currentTimeMillis()}"
-                        scope.launch(Dispatchers.IO) {
-                            val bmp = runCatching {
-                                item.uri?.let { uri ->
-                                    context.contentResolver.openInputStream(uri)?.use {
-                                        android.graphics.BitmapFactory.decodeStream(it)
-                                    }
-                                }
-                            }.getOrNull() ?: return@launch
-                            val scaled = scaleImage(bmp, 256)
-                            val out = java.io.ByteArrayOutputStream()
-                            scaled.compress(android.graphics.Bitmap.CompressFormat.PNG, 90, out)
-                            val bytes = out.toByteArray()
-                            scaled.recycle(); bmp.recycle()
-                            // history 是 Compose 快照状态：写回须在主线程（IO 写不合规；且主线程串行化
-                            // 消除连续两次图片入库的读改写竞态）。文件写小（256px PNG），主线程可接受。
-                            withContext(Dispatchers.Main) { clipStore.addImage(id, bytes) }
-                        }
-                    }
-                    clip.description.hasMimeType("text/*") ->
-                        item.coerceToText(context)?.toString()?.let { clipStore.addText(it) }
-                    // 其余（纯 Intent/非文本 uri）不入历史。
-                }
-            }
-            cm.addPrimaryClipChangedListener(listener)
-            onDispose { cm.removePrimaryClipChangedListener(listener) }
-        }
         LaunchedEffect(controller) { onControllerReady(controller) }
         // AI 重排器：后台加载（8MB 模型）；失败降级（保持原序，不崩溃）。
         //   deps 就绪后启动（controller 已建）：加载完成同步 rerankerState，避免构造时竞态。
@@ -235,7 +197,7 @@ fun LatticeImeRoot(
                 KbPanel.Emoji -> EmojiKeyboard(host, onClose = closeOverlay)
                 KbPanel.Settings -> SettingsPanel(host, onClose = closeOverlay)
                 KbPanel.Cursor -> CursorPanel(controller.cursor, controller, onClose = closeOverlay, onOpenClip = { openPanel(KbPanel.Clip) })
-                KbPanel.Clip -> ClipboardPanel(host, clipStore, onClose = closeOverlay)
+                KbPanel.Clip -> ClipboardPanel(host, onClose = closeOverlay)
                 KbPanel.Voice -> VoicePanel(voice, controller, host, onClose = closeOverlay)
                 }
                 // 底部 nav 空白盒（高度 = 导航栏）：原由各面板 padding 占位，改为统一空白盒，
@@ -260,10 +222,3 @@ fun LatticeImeRoot(
     }
 }
 
-/** 等比缩到位图长边 ≤ maxPx（剪贴板图片缩略图；返回新位图，原图不回收）。 */
-private fun scaleImage(src: android.graphics.Bitmap, maxPx: Int): android.graphics.Bitmap {
-    val w = src.width; val h = src.height
-    if (w <= maxPx && h <= maxPx) return src
-    val scale = maxPx.toFloat() / maxOf(w, h)
-    return android.graphics.Bitmap.createScaledBitmap(src, (w * scale).toInt().coerceAtLeast(1), (h * scale).toInt().coerceAtLeast(1), true)
-}

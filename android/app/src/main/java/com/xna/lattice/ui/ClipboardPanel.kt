@@ -33,9 +33,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 /** 剪贴板面板（光标面板「剪贴板」按钮进入）：header + 历史条目列表 + 底部清空。
- *  条目白底圆角卡：点卡=粘贴（文本 commitText；图片 commitContent/降级）；右侧 ✕ 删单条。历史存 ClipboardStore（持久化）。 */
+ *  条目白底圆角卡：点卡=粘贴（文本 commitText；图片 commitContent/降级）；右侧 ✕ 删单条。历史存 ClipboardStore（持久化）。
+ *  store 经 LocalClipboardStore 取（服务在 Compose 根提供）；null 则不渲染（测试可不包 provider）。 */
 @Composable
-fun ClipboardPanel(host: CursorHost, store: ClipboardStore, onClose: () -> Unit) {
+fun ClipboardPanel(host: CursorHost, onClose: () -> Unit) {
+    val store = LocalClipboardStore.current ?: return
     val m = kbMetrics()
     val gapX = m.gapX.dp
     PanelShell {
