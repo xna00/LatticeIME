@@ -1,6 +1,7 @@
 // MainActivity.kt — 启动页（Compose）：引导启用输入法 + IME 测试输入框 + app 状态栏。
 //   旧 librime 冒烟壳已废弃。状态栏（IME 引擎状态，web 顶栏 status 线）经 ImeStatusBus 订阅，
 //   显示在 app 而非键盘里（web 蓝本同：状态线在 editor 上方）。
+//   沉浸式：品牌墨黑底延伸到系统栏（enableEdgeToEdge），内容经 statusBarsPadding 避开状态栏。
 package com.xna.lattice
 
 import android.Manifest
@@ -12,10 +13,14 @@ import android.os.Bundle
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,16 +28,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -43,11 +50,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -55,9 +64,20 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.xna.lattice.update.UpdateManager
 
+// 品牌色（与应用图标一致：墨黑底 + 深色分隔 + 灰次要文字）。
+private val BrandBg = Color(0xFF16181D)
+private val BrandDivider = Color(0xFF2A2D33)
+private val BrandGray = Color(0xFF8A8A90)
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 沉浸式：品牌墨黑底延伸到状态栏/导航栏（浅色图标），内容经 inset padding 避开。
+        val barColor = 0xFF16181D.toInt()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(barColor),
+            navigationBarStyle = SystemBarStyle.dark(barColor),
+        )
         // 用户设置（开关等）载入总线：幂等；IME 服务 onCreate 也会调。
         ImeSettings.load(this)
         setContent { AppScreen() }
@@ -69,6 +89,7 @@ fun AppScreen() {
     val context = LocalContext.current
     // 更新状态（IME service 调度）：Ready → 弹三按钮框；Downloading → 进度行。
     val updateState = UpdateManager.state
+    val scheme = remember { darkColorScheme() }
     // 通知权限（Android 13+）：打开设置页申请一次，便于通知呈现「新版本就绪」。
     val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     LaunchedEffect(Unit) {
@@ -78,145 +99,187 @@ fun AppScreen() {
             notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
-    MaterialTheme(darkColorScheme()) {
-        // 强制内容色白（本屏为纯黑背景；避免个别 Text 取到默认黑色 LocalContentColor）。
+    MaterialTheme(scheme) {
+        // 强制内容色白（本屏为深色背景；避免个别 Text 取到默认黑色 LocalContentColor）。
         CompositionLocalProvider(LocalContentColor provides Color.White) {
             Column(
-            Modifier.fillMaxSize().background(Color.Black).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text("晶格输入法\n（九键双拼 · Compose 复刻）", fontSize = 18.sp)
-            Button(
-                onClick = {
-                    // 已启用 → 直接弹输入法切换器（同键盘切换按钮）；未启用 → 跳系统设置启用。
-                    val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-                    if (imm.enabledInputMethodList.any { it.packageName == context.packageName }) {
-                        imm.showInputMethodPicker()
-                    } else {
-                        context.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("启用 / 切换输入法") }
-            Button(
-                onClick = { ImeStatusBus.resetUser.value++ },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("清用户词") }
-            // 「切换输入法」图标开关（持久化，默认关；键盘 nav 空白区显示）。
-            // 读写总线状态：IME 窗口（LatticeImeRoot）同订阅，改动即时响应、无需重开键盘。
-            val showImeSwitch by ImeStatusBus.showImeSwitch
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("显示键盘切换按钮", fontSize = 14.sp)
-                Spacer(Modifier.width(8.dp))
-                Switch(
-                    checked = showImeSwitch,
-                    onCheckedChange = { ImeSettings.setShowImeSwitch(context, it) },
-                )
-            }
-            // 键盘底部 nav 空白高度（调试）：留空 = 跟随系统；填 dp 覆盖，键盘即时重组并持久化。
-            val navHeight by ImeStatusBus.navHeightDp
-            var navText by remember { mutableStateOf(fmtDp(navHeight)) }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = navText,
-                    onValueChange = { s ->
-                        // 只收数字与小数点（过滤粘贴/输入法带出的其它字符）。
-                        val t = s.filter { it.isDigit() || it == '.' }
-                        navText = t
-                        // 非法输入（如两个小数点）不落盘，保留上次有效值。
-                        val v = t.toFloatOrNull()
-                        if (t.isBlank() || v != null) ImeSettings.setNavHeightDp(context, v ?: 0f)
-                    },
-                    label = { Text("底部 nav 高度 (dp)") },
-                    placeholder = { Text("空 = 系统值") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(onClick = {
-                    navText = ""
-                    ImeSettings.setNavHeightDp(context, 0f)
-                }) { Text("自动") }
-            }
-            Text("启用后，在任意输入框长按选择「晶格输入法」。\n下方输入框可测试九键双拼。", fontSize = 14.sp)
-            // 九键键面「声韵提示」开关（原键盘空态工具条；持久化，键盘即时生效）。
-            val keyHints by ImeStatusBus.keyHints
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("声韵提示", fontSize = 14.sp)
-                Spacer(Modifier.width(8.dp))
-                Switch(
-                    checked = keyHints,
-                    onCheckedChange = { ImeSettings.setKeyHints(context, it) },
-                )
-            }
-            // AI 候选重排开关（模型就绪后生效；持久化）。
-            val aiRerank by ImeStatusBus.aiRerank
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("AI 重排", fontSize = 14.sp)
-                Spacer(Modifier.width(8.dp))
-                Switch(
-                    checked = aiRerank,
-                    onCheckedChange = { ImeSettings.setAiRerank(context, it) },
-                )
-            }
-            // 状态栏：IME 引擎状态（web 顶栏 status 线；IME 九键经 ImeStatusBus 发布，空则隐藏）。
-            if (ImeStatusBus.text.value.isNotEmpty()) {
-                Text(
-                    ImeStatusBus.text.value,
-                    fontSize = 9.sp,
-                    color = Color(0xFF8A8A90),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            var text by remember { mutableStateOf("") }
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it },
-                placeholder = { Text("在这里测试九键双拼输入") },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            // 下载中进度（后台自动下载；非阻塞提示）。
-            val dl = updateState as? UpdateManager.State.Downloading
-            if (dl != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        if (dl.progress >= 0f) "正在下载更新 ${(dl.progress * 100).toInt()}%…" else "正在下载更新…",
-                        fontSize = 14.sp,
-                    )
-                }
+                Modifier
+                    .fillMaxSize()
+                    .background(BrandBg)
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text("晶格输入法", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text("九键双拼", fontSize = 12.sp, color = BrandGray)
+
+                SectionTitle("输入法")
+                EnableImeButton(context)
+
+                SectionTitle("设置")
+                val showImeSwitch by ImeStatusBus.showImeSwitch
+                SettingSwitchRow("显示键盘切换按钮", showImeSwitch) { ImeSettings.setShowImeSwitch(context, it) }
+                val keyHints by ImeStatusBus.keyHints
+                SettingSwitchRow("声韵提示", keyHints) { ImeSettings.setKeyHints(context, it) }
+                val aiRerank by ImeStatusBus.aiRerank
+                SettingSwitchRow("AI 重排", aiRerank) { ImeSettings.setAiRerank(context, it) }
+                NavHeightField(context)
+                // 清用户词：用户数据重置。
+                OutlinedButton(
+                    onClick = { ImeStatusBus.resetUser.value++ },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("清用户词") }
+
+                SectionTitle("测试")
+                TestInputField()
+
+                StatusLine()
+                DownloadProgress(updateState)
             }
         }
+        // 更新弹框（Ready）：安装 / 稍后提醒 / 忽略此版本（下载已自动完成）。
+        (updateState as? UpdateManager.State.Ready)?.let { UpdateDialog(context, it) }
     }
-    // 更新弹框（Ready）：安装 / 稍后提醒 / 忽略此版本（下载已自动完成）。
-    (updateState as? UpdateManager.State.Ready)?.let { ready ->
-        AlertDialog(
-            onDismissRequest = { UpdateManager.snooze(context) }, // 点外/返回 = 稍后提醒
-            title = { Text("发现新版本 v${ready.meta.versionName}") },
-            text = {
-                Column {
-                    Text("当前 v${currentVersionName(context)}，最新 v${ready.meta.versionName}。")
-                    ready.meta.releaseNotes?.takeIf { it.isNotBlank() }?.let {
-                        Spacer(Modifier.height(8.dp))
-                        Text("更新内容：", fontSize = 13.sp, color = Color(0xFFBBBBBB))
-                        Text(it, fontSize = 13.sp, color = Color(0xFFBBBBBB))
-                    }
-                }
+}
+
+/** 分区标题：小灰字 + 分隔线。 */
+@Composable
+private fun SectionTitle(text: String) {
+    Column {
+        Spacer(Modifier.height(4.dp))
+        Text(text, fontSize = 12.sp, color = BrandGray)
+        Spacer(Modifier.height(6.dp))
+        HorizontalDivider(color = BrandDivider)
+    }
+}
+
+/** 设置开关行：左文案 + 右开关。 */
+@Composable
+private fun SettingSwitchRow(title: String, checked: Boolean, onToggle: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(title, fontSize = 14.sp)
+        Switch(checked = checked, onCheckedChange = onToggle)
+    }
+}
+
+/** 已启用 → 弹输入法切换器（同键盘切换按钮）；未启用 → 跳系统设置启用。 */
+@Composable
+private fun EnableImeButton(context: Context) {
+    Button(
+        onClick = {
+            val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            if (imm.enabledInputMethodList.any { it.packageName == context.packageName }) {
+                imm.showInputMethodPicker()
+            } else {
+                context.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+    ) { Text("启用 / 切换输入法") }
+}
+
+/** 键盘底部 nav 空白高度：留空 = 跟随系统；填 dp 覆盖，键盘即时重组并持久化。 */
+@Composable
+private fun NavHeightField(context: Context) {
+    val navHeight by ImeStatusBus.navHeightDp
+    var navText by rememberSaveable { mutableStateOf(fmtDp(navHeight)) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        OutlinedTextField(
+            value = navText,
+            onValueChange = { s ->
+                // 只收数字与小数点（过滤粘贴/输入法带出的其它字符）。
+                val t = s.filter { it.isDigit() || it == '.' }
+                navText = t
+                // 非法输入（如两个小数点）不落盘，保留上次有效值。
+                val v = t.toFloatOrNull()
+                if (t.isBlank() || v != null) ImeSettings.setNavHeightDp(context, v ?: 0f)
             },
-            confirmButton = {
-                TextButton(onClick = { UpdateManager.install(context) }) { Text("安装") }
-            },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = { UpdateManager.snooze(context) }) { Text("稍后提醒") }
-                    TextButton(onClick = { UpdateManager.ignore(context) }) { Text("忽略此版本") }
-                }
-            },
+            label = { Text("nav 高度 (dp)") },
+            placeholder = { Text("空 = 系统值") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = {
+            navText = ""
+            ImeSettings.setNavHeightDp(context, 0f)
+        }) { Text("自动") }
+    }
+}
+
+/** 状态栏：IME 引擎状态（web 顶栏 status 线；IME 九键经 ImeStatusBus 发布，空则隐藏）。 */
+@Composable
+private fun StatusLine() {
+    val status = ImeStatusBus.text.value
+    if (status.isNotEmpty()) {
+        Text(status, fontSize = 11.sp, color = BrandGray, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** 九键双拼测试输入框。 */
+@Composable
+private fun TestInputField() {
+    var text by rememberSaveable { mutableStateOf("") }
+    OutlinedTextField(
+        value = text,
+        onValueChange = { text = it },
+        placeholder = { Text("在这里测试九键双拼输入") },
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+/** 下载中进度（后台自动下载；非阻塞提示）。 */
+@Composable
+private fun DownloadProgress(updateState: UpdateManager.State) {
+    val dl = updateState as? UpdateManager.State.Downloading ?: return
+    Column(Modifier.fillMaxWidth()) {
+        if (dl.progress >= 0f) {
+            LinearProgressIndicator(progress = { dl.progress }, modifier = Modifier.fillMaxWidth())
+        } else {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            if (dl.progress >= 0f) "正在下载更新 ${(dl.progress * 100).toInt()}%…" else "正在下载更新…",
+            fontSize = 13.sp,
+            color = BrandGray,
         )
     }
 }
+
+/** 更新弹框：安装 / 稍后提醒 / 忽略此版本。 */
+@Composable
+private fun UpdateDialog(context: Context, ready: UpdateManager.State.Ready) {
+    val cur = remember { currentVersionName(context) }
+    AlertDialog(
+        onDismissRequest = { UpdateManager.snooze(context) }, // 点外/返回 = 稍后提醒
+        title = { Text("发现新版本 v${ready.meta.versionName}") },
+        text = {
+            Column {
+                Text("当前 v$cur，最新 v${ready.meta.versionName}。")
+                ready.meta.releaseNotes?.takeIf { it.isNotBlank() }?.let {
+                    Spacer(Modifier.height(8.dp))
+                    Text("更新内容：", fontSize = 13.sp, color = BrandGray)
+                    Text(it, fontSize = 13.sp, color = BrandGray)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { UpdateManager.install(context) }) { Text("安装") }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = { UpdateManager.snooze(context) }) { Text("稍后提醒") }
+                TextButton(onClick = { UpdateManager.ignore(context) }) { Text("忽略此版本") }
+            }
+        },
+    )
 }
 
 /** dp 值显示：0/负 = 空串（跟随系统）；整数不带小数点，否则保留一位。 */
