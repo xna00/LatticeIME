@@ -160,7 +160,8 @@ export function lruPush(recent: readonly string[], item: string): string[] {
   return [item, ...recent.filter((x) => x !== item)].slice(0, RECENT_MAX);
 }
 
-/** 最近列表 → SymItem（空回退默认常用；成对条目在最近里 cb=0，与 android recentDefault 一致）。 */
+/** 最近列表 → SymItem（空回退默认常用）。web 编辑器为纯字符串、无光标定位，cursorBack 恒 0（不回中）；
+ *  android 侧 recentDefault 会从分类项补回 cursorBack（成对符号回中）——两端此处有意不同。 */
 export function recentDefault(recent: readonly string[]): SymItem[] {
   const list = recent.length > 0 ? recent : DEFAULT_RECENT;
   return list.map((text) => ({ text, cursorBack: 0 }));

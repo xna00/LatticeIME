@@ -43,9 +43,11 @@ fun SymbolKeyboard(host: NineKeyHost, onClose: () -> Unit) {
     val context = LocalContext.current
     var category by remember { mutableStateOf(0) }
     var recent by remember { mutableStateOf(loadRecentSymbols(context)) }
-    // 「最近」显示快照：点击只更新 LRU（持久化），不即时重排；切回「最近」tab 时才刷新。
-    var recentShown by remember { mutableStateOf<List<SymItem>>(recentDefault(recent)) }
     val baseCats = rememberSymbolCats()
+    // 成对符号在「最近」也需光标回退：recent 只存文本，重建 SymItem 时从分类项补回 cursorBack。
+    val cbByText = remember(baseCats) { baseCats.flatMap { it.items }.associate { it.text to it.cursorBack } }
+    // 「最近」显示快照：点击只更新 LRU（持久化），不即时重排；切回「最近」tab 时才刷新。
+    var recentShown by remember { mutableStateOf<List<SymItem>>(recentDefault(recent, cbByText)) }
     // 「最近」置首：空时回退默认常用（百度同款）。持久化上限 24，LRU 置顶。
     val cats = remember(recentShown, baseCats) {
         listOf(SymbolCat("最近", 4, recentShown)) + baseCats
@@ -76,7 +78,7 @@ fun SymbolKeyboard(host: NineKeyHost, onClose: () -> Unit) {
                         Box(
                             Modifier.fillParentMaxHeight(0.25f).fillMaxWidth().clickable {
                                 host.vibrate(); category = i
-                                if (i == 0) recentShown = recentDefault(recent) // 切回最近：刷新快照
+                                if (i == 0) recentShown = recentDefault(recent, cbByText) // 切回最近：刷新快照
                             },
                             contentAlignment = Alignment.Center,
                         ) {
@@ -141,9 +143,10 @@ private const val RECENT_KEY = "recent"
 /** 默认常用（最近空时展示；与百度「最近」初始一致，常用中文标点）。 */
 private val DEFAULT_RECENT = listOf("，", "。", "、", "？", "！", "：", "；", "…", "—", "～", "《》", "（）")
 
-private fun recentDefault(recent: List<String>): List<SymItem> {
+internal fun recentDefault(recent: List<String>, cbByText: Map<String, Int>): List<SymItem> {
     val list = if (recent.isEmpty()) DEFAULT_RECENT else recent
-    return list.map { SymItem(it) }
+    // cursorBack 从分类项补回（recent 只存文本；成对项须保留回中，未知符号 0）。
+    return list.map { SymItem(it, cbByText[it] ?: 0) }
 }
 
 private fun loadRecentSymbols(context: android.content.Context): List<String> =
