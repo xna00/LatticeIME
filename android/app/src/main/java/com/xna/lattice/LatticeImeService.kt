@@ -2,9 +2,6 @@
 //   旧 librime/View 实现已废弃；此处只做 InputConnection 转发 + Compose 视图生命周期。
 package com.xna.lattice
 
-import android.content.ClipData
-import android.content.ClipDescription
-import android.content.ClipboardManager
 import android.content.Context
 import android.media.AudioManager
 import android.util.Log
@@ -17,12 +14,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
-import android.widget.Toast
 import androidx.core.content.ContextCompat
-import androidx.core.content.FileProvider
-import androidx.core.view.inputmethod.EditorInfoCompat
-import androidx.core.view.inputmethod.InputConnectionCompat
-import androidx.core.view.inputmethod.InputContentInfoCompat
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -48,7 +40,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import java.io.File
 
 class LatticeImeService : InputMethodService(), CursorHost,
     LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner {
@@ -61,6 +52,8 @@ class LatticeImeService : InputMethodService(), CursorHost,
     /** 语音输入控制器（实验：豆包内部接口；Compose 根 + 测试广播共用）。 */
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val voice: VoiceController by lazy { VoiceController(this, this, serviceScope) }
+    /** 光标/剪贴板操作（纯移动，从本类拆出；同生命周期持有）。 */
+    private val cursorOps = CursorOps(this)
     private var testReceiver: BroadcastReceiver? = null
     private var updateTestReceiver: BroadcastReceiver? = null
 
@@ -243,21 +236,8 @@ class LatticeImeService : InputMethodService(), CursorHost,
         currentInputConnection?.deleteSurroundingText(1, 0)
     }
 
-    /** 清空当前输入框全部文本（退格上划手势）：取全文本按光标位置删光前后；取不到时按前后长度兜底。 */
-    override fun clearInput() {
-        val ic = currentInputConnection ?: return
-        val ext = ic.getExtractedText(ExtractedTextRequest(), 0)
-        if (ext != null && ext.text.isNotEmpty()) {
-            val total = ext.text.length
-            val start = ext.selectionStart.coerceIn(0, total)
-            ic.deleteSurroundingText(start, total - start)
-        } else {
-            // 兜底：getExtractedText 失败（个别输入框）时，按光标前/后文本长度分别删。
-            val before = ic.getTextBeforeCursor(1024, 0)?.length ?: 0
-            val after = ic.getTextAfterCursor(1024, 0)?.length ?: 0
-            ic.deleteSurroundingText(before, after)
-        }
-    }
+    /** 清空当前输入框全部文本（退格上划手势；实现见 CursorOps）。 */
+    override fun clearInput() = cursorOps.clearInput()
 
     /**
      * 回车键动作：输入框声明了动作（搜索/发送/前往…）→ performEditorAction；
@@ -289,141 +269,25 @@ class LatticeImeService : InputMethodService(), CursorHost,
         currentInputConnection?.getTextBeforeCursor(RERANK_CONTEXT_CHARS, 0)?.toString() ?: ""
 
     // ---- NineKeyHost：光标控制面板（工具栏 `‹I›`；InputConnection + 系统剪贴板） ----
+    //   实现拆到 CursorOps（纯操作类，持 Service 引用）；此处仅逐行委托。
 
-    override fun cursorSelectingChanged(selecting: Boolean) {
-        selAnchor = -1 // 选择模式开关变化：重置选区锚点（下次扩展移动时 lazy 记录）
-    }
+    override fun cursorSelectingChanged(selecting: Boolean) = cursorOps.selectingChanged(selecting)
 
-    override fun cursorMove(dir: CursorDir, extend: Boolean) {
-        val ic = currentInputConnection ?: return
-        val ext = ic.getExtractedText(ExtractedTextRequest(), 0) ?: return
-        val text = ext.text.toString()
-        val selStart = ext.selectionStart.coerceIn(0, text.length)
-        val selEnd = ext.selectionEnd.coerceIn(0, text.length)
-        // 用 setSelection 精确移动（不依赖编辑器对 DPAD 的处理；部分输入框 sendKeyEvent 不移动光标）。
-        if (extend) {
-            if (selAnchor < 0) selAnchor = selStart // 首次扩展记录锚点（collapsed 时 selStart==selEnd）
-            // 活动端 = 选区中非锚点端（反向选择时锚点可能是 selEnd，活动端是 selStart）。
-            val active = if (selAnchor == selEnd) selStart else selEnd
-            val newActive = cursorMoveBy(text, active, dir)
-            ic.setSelection(selAnchor, newActive)
-        } else {
-            selAnchor = -1
-            val newPos = cursorMoveBy(text, selEnd, dir)
-            ic.setSelection(newPos, newPos)
-        }
-    }
+    override fun cursorMove(dir: CursorDir, extend: Boolean) = cursorOps.move(dir, extend)
 
-    /** 选区锚点（「开始选择」进入选择模式时记录；扩展移动保持锚点、移动活动端）。 */
-    private var selAnchor = -1
+    override fun cursorHome() = cursorOps.home()
 
-    /** 按方向计算光标新位置：左右±1；上下按行（保持列偏移，首行→行首、末行→行尾）。 */
-    private fun cursorMoveBy(text: String, pos: Int, dir: CursorDir): Int = when (dir) {
-        CursorDir.Left -> (pos - 1).coerceAtLeast(0)
-        CursorDir.Right -> (pos + 1).coerceAtMost(text.length)
-        CursorDir.Up -> {
-            val lineStart = text.lastIndexOf('\n', pos - 1) + 1
-            if (lineStart == 0) 0 else {
-                val prevEnd = lineStart - 1
-                val prevStart = text.lastIndexOf('\n', prevEnd - 1) + 1
-                minOf(prevStart + (pos - lineStart), prevEnd)
-            }
-        }
-        CursorDir.Down -> {
-            val nl = text.indexOf('\n', pos)
-            if (nl == -1) text.length else {
-                val lineStart = text.lastIndexOf('\n', pos - 1) + 1
-                val nextStart = nl + 1
-                val nextNl = text.indexOf('\n', nextStart)
-                val nextEnd = if (nextNl == -1) text.length else nextNl
-                minOf(nextStart + (pos - lineStart), nextEnd)
-            }
-        }
-    }
+    override fun cursorEnd() = cursorOps.end()
 
-    override fun cursorHome() {
-        val ic = currentInputConnection ?: return
-        val ext = ic.getExtractedText(ExtractedTextRequest(), 0) ?: return
-        val sel = ext.selectionStart.coerceIn(0, ext.text.length)
-        val lineStart = ext.text.lastIndexOf('\n', sel - 1) + 1 // 多行按 \n 分行；单行 = 0
-        ic.setSelection(lineStart, lineStart)
-    }
+    override fun cursorSelectAll() = cursorOps.selectAll()
 
-    override fun cursorEnd() {
-        val ic = currentInputConnection ?: return
-        val ext = ic.getExtractedText(ExtractedTextRequest(), 0) ?: return
-        val sel = ext.selectionStart.coerceIn(0, ext.text.length)
-        val nl = ext.text.indexOf('\n', sel)
-        val lineEnd = if (nl == -1) ext.text.length else nl
-        ic.setSelection(lineEnd, lineEnd)
-    }
+    override fun cursorCopy(): String? = cursorOps.copy()
 
-    override fun cursorSelectAll() {
-        val ic = currentInputConnection ?: return
-        val ext = ic.getExtractedText(ExtractedTextRequest(), 0) ?: return
-        ic.setSelection(0, ext.text.length)
-    }
+    override fun cursorPaste() = cursorOps.paste()
 
-    override fun cursorCopy(): String? {
-        val ic = currentInputConnection ?: return null
-        val ext = ic.getExtractedText(ExtractedTextRequest(), 0) ?: return null
-        val text = ext.text.toString()
-        val s = ext.selectionStart.coerceIn(0, text.length)
-        val e = ext.selectionEnd.coerceIn(0, text.length)
-        val start = minOf(s, e)
-        val end = maxOf(s, e)
-        val copied = if (start != end) {
-            text.substring(start, end)
-        } else {
-            // 无选区 → 复制光标所在行（行首到行尾，同主流编辑器「复制行」）。
-            val ls = text.lastIndexOf('\n', start - 1) + 1
-            val le = text.indexOf('\n', start).let { if (it == -1) text.length else it }
-            text.substring(ls, le)
-        }
-        if (copied.isEmpty()) return null
-        clipboard()?.setPrimaryClip(ClipData.newPlainText("lattice", copied))
-        return copied
-    }
+    override fun cursorPasteText(text: String) = cursorOps.pasteText(text)
 
-    override fun cursorPaste() {
-        val ic = currentInputConnection ?: return
-        val clip = clipboard()?.primaryClip?.takeIf { it.itemCount > 0 } ?: return
-        val text = clip.getItemAt(0).coerceToText(this)?.toString() ?: return
-        ic.commitText(text, 1) // commitText 覆盖当前选区
-    }
-
-    override fun cursorPasteText(text: String) {
-        currentInputConnection?.commitText(text, 1)
-    }
-
-    /** 粘贴剪贴板图片条目：编辑器支持 commitContent image 则直插；不支持/插入失败仅 Toast（不写回系统剪贴板——这类编辑器贴图片基本无效，且 setPrimaryClip 会触发监听重复入库）。 */
-    override fun pasteImage(id: String) {
-        val file = File(filesDir, "clipboard_imgs/$id.png")
-        if (!file.exists()) return
-        val ic = currentInputConnection ?: return
-        val editorInfo = currentInputEditorInfo
-        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
-        if (editorInfo != null) {
-            val supported = EditorInfoCompat.getContentMimeTypes(editorInfo).any { it.startsWith("image/") }
-            if (supported) {
-                val info = InputContentInfoCompat(
-                    uri, ClipDescription("image", arrayOf("image/png", "image/jpeg", "image/gif")), null,
-                )
-                // 发送方侧先授予 URI 读权限（微信收到 commitContent 后要读 URI；不先 grant 会 SecurityException → 编辑器拒收）。
-                // 异常时 flags=0 重试；仍失败才走提示。
-                try {
-                    info.requestPermission()
-                    if (InputConnectionCompat.commitContent(ic, editorInfo, info, InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null)) return
-                } catch (e: Exception) {
-                    if (InputConnectionCompat.commitContent(ic, editorInfo, info, 0, null)) return
-                }
-            }
-        }
-        Toast.makeText(this, "当前输入框不支持图片", Toast.LENGTH_SHORT).show()
-    }
-
-    private fun clipboard(): ClipboardManager? =
-        getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+    override fun pasteImage(id: String) = cursorOps.pasteImage(id)
 
     companion object {
         /** AI 重排上下文窗口 = model.json context_chars（64 字符）。 */
