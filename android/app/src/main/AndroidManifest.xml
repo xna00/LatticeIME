@@ -11,6 +11,8 @@
 
     <application
         android:label="晶格输入法"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:allowBackup="true">
 
         <!-- 分享下载的 APK 给系统安装器（cache-path updates/）。 -->

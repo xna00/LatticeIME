@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- android/tools/gen_launcher_icons.py 生成：晶格图标几何（108dp 视口；主体 48dp 居中，落在 66dp 安全区内）。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+  <path
+      android:fillColor="#FFFFFF"
+      android:pathData="M48.07,29.86 H59.93 A4.66,4.66 0 0 1 64.58,34.52 V46.37 A4.66,4.66 0 0 1 59.93,51.03 H48.07 A4.66,4.66 0 0 1 43.42,46.37 V34.52 A4.66,4.66 0 0 1 48.07,29.86 Z" />
+  <path
+      android:fillColor="#FFFFFF"
+      android:pathData="M34.52,56.97 H46.37 A4.66,4.66 0 0 1 51.03,61.63 V73.48 A4.66,4.66 0 0 1 46.37,78.14 H34.52 A4.66,4.66 0 0 1 29.86,73.48 V61.63 A4.66,4.66 0 0 1 34.52,56.97 Z" />
+  <path
+      android:fillColor="#FFFFFF"
+      android:pathData="M61.63,56.97 H73.48 A4.66,4.66 0 0 1 78.14,61.63 V73.48 A4.66,4.66 0 0 1 73.48,78.14 H61.63 A4.66,4.66 0 0 1 56.97,73.48 V61.63 A4.66,4.66 0 0 1 61.63,56.97 Z" />
+</vector>
