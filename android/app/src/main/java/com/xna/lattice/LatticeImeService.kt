@@ -26,12 +26,12 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import android.content.BroadcastReceiver
 import android.content.IntentFilter
-import com.xna.lattice.core.UserCounts
 import com.xna.lattice.ui.CursorDir
 import com.xna.lattice.ui.CursorHost
 import com.xna.lattice.ui.EditorActions
 import com.xna.lattice.ui.LatticeImeRoot
 import com.xna.lattice.ui.NineKeyController
+import com.xna.lattice.ui.PrefsUserStore
 import com.xna.lattice.ui.UserStore
 import com.xna.lattice.ui.editorAction
 import com.xna.lattice.voice.VoiceController
@@ -292,24 +292,5 @@ class LatticeImeService : InputMethodService(), CursorHost,
     companion object {
         /** AI 重排上下文窗口 = model.json context_chars（64 字符）。 */
         const val RERANK_CONTEXT_CHARS = 64
-    }
-}
-
-/** 用户词频持久化（SharedPreferences；格式 "词=频,词=频"）。 */
-class PrefsUserStore(context: Context) : UserStore {
-    private val prefs = context.getSharedPreferences(ImeSettings.PREFS_NAME, Context.MODE_PRIVATE)
-
-    override fun loadCounts(): UserCounts {
-        val s = prefs.getString("userCounts", null) ?: return emptyMap()
-        return s.split(",").mapNotNull { pair ->
-            val i = pair.lastIndexOf('=')
-            if (i <= 0) return@mapNotNull null
-            val w = pair.substring(i + 1).toIntOrNull() ?: return@mapNotNull null
-            pair.substring(0, i) to w
-        }.toMap()
-    }
-
-    override fun saveCounts(counts: UserCounts) {
-        prefs.edit().putString("userCounts", counts.entries.joinToString(",") { "${it.key}=${it.value}" }).apply()
     }
 }
