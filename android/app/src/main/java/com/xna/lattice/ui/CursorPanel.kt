@@ -173,30 +173,3 @@ private fun CursorArrow(dir: CursorDir, onClick: () -> Unit, modifier: Modifier)
         }
     }
 }
-
-/** 行首/行尾图标（竖线 + 箭头；leading=行首 `|←`，否则行尾 `→|`）。 */
-@Composable
-private fun LineEndIcon(leading: Boolean, modifier: Modifier = Modifier.size(30.dp, 20.dp)) {
-    Canvas(modifier) {
-        val sw = 2.6.dp.toPx()
-        val c = KbColors.Chevron
-        val inset = 3.dp.toPx()
-        val midY = size.height / 2f
-        val wing = 8.dp.toPx()
-        if (leading) {
-            // |←：竖线左，箭头尖朝左。
-            drawLine(c, Offset(inset, inset), Offset(inset, size.height - inset), sw, StrokeCap.Round)
-            val tipX = inset + 15.dp.toPx()
-            drawLine(c, Offset(tipX, midY), Offset(tipX + wing, midY - wing * 0.72f), sw, StrokeCap.Round)
-            drawLine(c, Offset(tipX, midY), Offset(tipX + wing, midY + wing * 0.72f), sw, StrokeCap.Round)
-            drawLine(c, Offset(tipX, midY), Offset(tipX + wing * 1.5f, midY), sw, StrokeCap.Round)
-        } else {
-            // →|：箭头尖朝右，竖线右。
-            drawLine(c, Offset(size.width - inset, inset), Offset(size.width - inset, size.height - inset), sw, StrokeCap.Round)
-            val tipX = size.width - inset - 15.dp.toPx()
-            drawLine(c, Offset(tipX, midY), Offset(tipX - wing, midY - wing * 0.72f), sw, StrokeCap.Round)
-            drawLine(c, Offset(tipX, midY), Offset(tipX - wing, midY + wing * 0.72f), sw, StrokeCap.Round)
-            drawLine(c, Offset(tipX, midY), Offset(tipX - wing * 1.5f, midY), sw, StrokeCap.Round)
-        }
-    }
-}

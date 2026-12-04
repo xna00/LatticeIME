@@ -3,7 +3,6 @@
 package com.xna.lattice.ui
 
 import android.content.Context
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -31,11 +30,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.xna.lattice.R
 import com.xna.lattice.core.Assoc
 import com.xna.lattice.core.Decoder
 import com.xna.lattice.core.Lexicon
@@ -261,12 +258,6 @@ fun LatticeImeRoot(
             }
         }
     }
-}
-
-/** 地球图标（切换输入法）：百度 intl_keymap_select_icon_earth 实心经纬地球。 */
-@Composable
-private fun ImeSwitchIcon(modifier: Modifier = Modifier) {
-    Image(painterResource(R.drawable.bd_globe), contentDescription = null, modifier = modifier)
 }
 
 /** 等比缩到位图长边 ≤ maxPx（剪贴板图片缩略图；返回新位图，原图不回收）。 */

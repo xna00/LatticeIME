@@ -3,7 +3,6 @@
 package com.xna.lattice.ui
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,7 +30,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -280,13 +278,4 @@ private fun ToolSlot(
             .semantics { if (desc != null) contentDescription = desc },
         contentAlignment = Alignment.Center,
     ) { content() }
-}
-
-/** 工具条图标（百度 PNG 复用；先只放图标不接功能）。 */
-@Composable
-private fun ToolIcon(res: Int, modifier: Modifier = Modifier, desc: String? = null) {
-    Image(
-        painterResource(res), contentDescription = desc,
-        modifier = modifier.size(21.dp),
-    )
 }

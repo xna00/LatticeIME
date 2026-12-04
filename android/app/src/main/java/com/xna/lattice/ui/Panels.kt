@@ -2,7 +2,6 @@
 //   各覆盖面板（数字/符号/emoji/设置/光标控制/剪贴板）共用；KbPanel 切换由 LatticeImeRoot 持有。
 package com.xna.lattice.ui
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,8 +19,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -95,19 +92,4 @@ fun HeaderAction(
             .semantics { if (desc != null) contentDescription = desc },
         contentAlignment = Alignment.Center,
     ) { content() }
-}
-
-/** 返回箭头图标（←，左尖 + 横线；对齐工具条图标大小）。 */
-@Composable
-private fun BackArrowIcon(modifier: Modifier = Modifier.size(21.dp)) {
-    Canvas(modifier) {
-        val sw = 2.4.dp.toPx()
-        val c = KbColors.CandText
-        val midY = size.height / 2f
-        val tipX = size.width * 0.34f
-        val wing = 7.dp.toPx()
-        drawLine(c, Offset(tipX, midY), Offset(tipX + wing, midY - wing * 0.72f), sw, StrokeCap.Round)
-        drawLine(c, Offset(tipX, midY), Offset(tipX + wing, midY + wing * 0.72f), sw, StrokeCap.Round)
-        drawLine(c, Offset(tipX, midY), Offset(tipX + wing * 1.6f, midY), sw, StrokeCap.Round)
-    }
 }

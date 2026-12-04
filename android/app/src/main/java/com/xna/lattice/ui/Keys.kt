@@ -3,6 +3,7 @@
 package com.xna.lattice.ui
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -24,6 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -142,4 +145,61 @@ fun BackspaceIcon(modifier: Modifier = Modifier.size(20.dp)) {
 @Composable
 fun MicIcon(modifier: Modifier = Modifier.size(20.dp)) {
     Image(painterResource(R.drawable.bd_voice), contentDescription = null, modifier = modifier)
+}
+
+/** 地球图标（切换输入法）：百度 intl_keymap_select_icon_earth 实心经纬地球。 */
+@Composable
+internal fun ImeSwitchIcon(modifier: Modifier = Modifier) {
+    Image(painterResource(R.drawable.bd_globe), contentDescription = null, modifier = modifier)
+}
+
+/** 工具条图标（百度 PNG 复用；先只放图标不接功能）。 */
+@Composable
+internal fun ToolIcon(res: Int, modifier: Modifier = Modifier, desc: String? = null) {
+    Image(
+        painterResource(res), contentDescription = desc,
+        modifier = modifier.size(21.dp),
+    )
+}
+
+/** 返回箭头图标（←，左尖 + 横线；对齐工具条图标大小）。 */
+@Composable
+internal fun BackArrowIcon(modifier: Modifier = Modifier.size(21.dp)) {
+    Canvas(modifier) {
+        val sw = 2.4.dp.toPx()
+        val c = KbColors.CandText
+        val midY = size.height / 2f
+        val tipX = size.width * 0.34f
+        val wing = 7.dp.toPx()
+        drawLine(c, Offset(tipX, midY), Offset(tipX + wing, midY - wing * 0.72f), sw, StrokeCap.Round)
+        drawLine(c, Offset(tipX, midY), Offset(tipX + wing, midY + wing * 0.72f), sw, StrokeCap.Round)
+        drawLine(c, Offset(tipX, midY), Offset(tipX + wing * 1.6f, midY), sw, StrokeCap.Round)
+    }
+}
+
+/** 行首/行尾图标（竖线 + 箭头；leading=行首 `|←`，否则行尾 `→|`）。 */
+@Composable
+internal fun LineEndIcon(leading: Boolean, modifier: Modifier = Modifier.size(30.dp, 20.dp)) {
+    Canvas(modifier) {
+        val sw = 2.6.dp.toPx()
+        val c = KbColors.Chevron
+        val inset = 3.dp.toPx()
+        val midY = size.height / 2f
+        val wing = 8.dp.toPx()
+        if (leading) {
+            // |←：竖线左，箭头尖朝左。
+            drawLine(c, Offset(inset, inset), Offset(inset, size.height - inset), sw, StrokeCap.Round)
+            val tipX = inset + 15.dp.toPx()
+            drawLine(c, Offset(tipX, midY), Offset(tipX + wing, midY - wing * 0.72f), sw, StrokeCap.Round)
+            drawLine(c, Offset(tipX, midY), Offset(tipX + wing, midY + wing * 0.72f), sw, StrokeCap.Round)
+            drawLine(c, Offset(tipX, midY), Offset(tipX + wing * 1.5f, midY), sw, StrokeCap.Round)
+        } else {
+            // →|：箭头尖朝右，竖线右。
+            drawLine(c, Offset(size.width - inset, inset), Offset(size.width - inset, size.height - inset), sw, StrokeCap.Round)
+            val tipX = size.width - inset - 15.dp.toPx()
+            drawLine(c, Offset(tipX, midY), Offset(tipX - wing, midY - wing * 0.72f), sw, StrokeCap.Round)
+            drawLine(c, Offset(tipX, midY), Offset(tipX - wing, midY + wing * 0.72f), sw, StrokeCap.Round)
+            drawLine(c, Offset(tipX, midY), Offset(tipX - wing * 1.5f, midY), sw, StrokeCap.Round)
+        }
+    }
 }
