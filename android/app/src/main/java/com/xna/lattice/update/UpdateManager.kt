@@ -13,6 +13,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import androidx.compose.runtime.getValue
 import com.xna.lattice.MainActivity
@@ -50,6 +51,8 @@ object UpdateManager {
 
     private var started = false
     private var job: Job? = null
+    /** 进度通知/状态节流：系统按包限流 ~5 次/秒，超出的通知会被丢弃（含「已就绪」）。 */
+    private var lastProgressAt = 0L
 
     // 独立操作作用域（通知动作/安装），不依赖 IME service 存活。
     private val opScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -101,7 +104,14 @@ object UpdateManager {
         if (apk.exists() && apk.length() > 0) { ready(context, meta); return } // 已下载好
         Log.i(TAG, "开始下载 v${meta.versionCode} ${meta.fileName}")
         state = State.Downloading(0f)
+        postProgress(context, meta, 0f)
+        lastProgressAt = SystemClock.elapsedRealtime()
         val ok = Updater.downloadApk(meta, apk) { p ->
+            // 固定 1s 一次：压缩流每读一块就回调（万级/次），逐条 notify 会触发系统包级限流并丢弃后续通知
+            //   （含 ready 那条），表现为「卡在 100%、安装通知迟到」。节流后余量足够，ready 立即生效。
+            val now = SystemClock.elapsedRealtime()
+            if (now - lastProgressAt < 1000) return@downloadApk
+            lastProgressAt = now
             state = State.Downloading(p)
             postProgress(context, meta, p)
         }
@@ -197,6 +207,7 @@ object UpdateManager {
             .setContentTitle("正在下载更新")
             .setContentText(if (pct != null) "新版本 v${meta.versionName} · $pct%" else "新版本 v${meta.versionName}")
             .setOngoing(true)
+            .setOnlyAlertOnce(true) // 进度更新不重复响铃/振动（1s 一条仍可能触发，部分机型会吵）
             .setProgress(if (pct != null) 100 else 0, pct ?: 0, pct == null)
             .build()
         try { nm(context).notify(NOTIF_ID, notif) } catch (_: Exception) {}
