@@ -9,11 +9,15 @@ package com.xna.lattice.core
 /** 词条（文本 + 权重）。 */
 data class Word(val text: String, val weight: Long)
 
-/** 不可变词库数据（按码聚合的词表 + 码→索引 + 词→音节表）。 */
+/** 不可变词库数据（按码聚合的词表 + 码→索引 + 词→音节表 + 增量层）。
+ *  extra/extraSyls 是「增量层」：学习新词时 O(1) 追加，不复制全库（mergeLexicon 全量复制慢，
+ *  见 withWord）。查询 wordsOf/wordSylsOf 先看增量层再回落基表。 */
 data class Lexicon(
     val words: List<List<Word>>,
     val codeIndex: Map<String, Int>,
     val wordSyls: Map<String, String>,
+    val extra: Map<String, List<Word>> = emptyMap(),
+    val extraSyls: Map<String, String> = emptyMap(),
 )
 
 /**
@@ -52,12 +56,25 @@ fun codeCount(lex: Lexicon): Int = lex.words.size
 
 fun wordCount(lex: Lexicon): Int = lex.words.sumOf { it.size }
 
-/** 词 → "syl1 syl2 …"（Rime 拼音，按最高频读音）。无则 null。 */
-fun wordSylsOf(lex: Lexicon, text: String): String? = lex.wordSyls[text]
+/** 词 → "syl1 syl2 …"（Rime 拼音，按最高频读音）。无则 null。增量层优先。 */
+fun wordSylsOf(lex: Lexicon, text: String): String? = lex.extraSyls[text] ?: lex.wordSyls[text]
 
+/** 词码 → 词表（基表组 + 增量层追加词；增量层空时返回基表同一引用，零拷贝）。 */
 fun wordsOf(lex: Lexicon, code: String): List<Word> {
-    val i = lex.codeIndex[code] ?: return emptyList()
-    return lex.words.getOrElse(i) { emptyList() }
+    val base = lex.codeIndex[code]?.let { lex.words.getOrElse(it) { emptyList() } } ?: emptyList()
+    val ex = lex.extra[code] ?: return base
+    return base + ex
+}
+
+/** 增量加词（学习新词）：只在增量层追加，O(1)，不复制全库。
+ *  同码词追加到该码增量组尾；新码由基表缺省（wordsOf 回落）。syls 非空且词首次出现时补音节。 */
+fun Lexicon.withWord(code: String, syls: String, word: String, weight: Long): Lexicon {
+    val nw = Word(word, weight)
+    val ex = extra[code]
+    val newExtra = if (ex == null) extra + (code to listOf(nw)) else extra + (code to (ex + nw))
+    val newExtraSyls = if (syls.isNotEmpty() && word !in wordSyls && word !in extraSyls)
+        extraSyls + (word to syls) else extraSyls
+    return copy(extra = newExtra, extraSyls = newExtraSyls)
 }
 
 /**
@@ -80,5 +97,5 @@ fun mergeLexicon(base: Lexicon, extra: Lexicon): Lexicon {
         }
     }
     for ((w, s) in extra.wordSyls) if (w !in wordSyls) wordSyls[w] = s
-    return Lexicon(words, codeIndex, wordSyls)
+    return Lexicon(words, codeIndex, wordSyls, base.extra, base.extraSyls)
 }

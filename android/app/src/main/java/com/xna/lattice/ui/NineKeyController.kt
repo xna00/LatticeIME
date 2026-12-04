@@ -31,6 +31,7 @@ import com.xna.lattice.core.createDecoder
 import com.xna.lattice.core.createEngine
 import com.xna.lattice.core.createLexicon
 import com.xna.lattice.core.mergeLexicon
+import com.xna.lattice.core.withWord
 import com.xna.lattice.core.wordsOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -223,7 +224,9 @@ class NineKeyController(
         userLexiconTsv = if (userLexiconTsv.isEmpty()) line else "$userLexiconTsv\n$line"
         userStore.saveUserLexicon(userLexiconTsv)
         userLexicon = createLexicon(userLexiconTsv)
-        effDecoder = createDecoder(mergeLexicon(staticLexicon, userLexicon), scheme)
+        // 增量并入合并词典（O(1)，替代全库复制 mergeLexicon）：学习新词立即生效，上屏不卡。
+        val merged = effDecoder.lexicon.withWord(key, syls, text, USER_WORD_W)
+        effDecoder = createDecoder(merged, scheme)
         engine = createEngine(scheme, effDecoder)
     }
 
