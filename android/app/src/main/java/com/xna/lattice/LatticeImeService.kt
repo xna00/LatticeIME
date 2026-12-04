@@ -234,7 +234,15 @@ class LatticeImeService : InputMethodService(), CursorHost,
     }
 
     override fun backspaceChar() {
-        currentInputConnection?.deleteSurroundingText(1, 0)
+        val ic = currentInputConnection ?: return
+        ic.beginBatchEdit()
+        // 有选中内容 → 删选中（commitText("") 替换选区）；无 → 删光标前一字符。
+        if (!ic.getSelectedText(0).isNullOrEmpty()) {
+            ic.commitText("", 1)
+        } else {
+            ic.deleteSurroundingText(1, 0)
+        }
+        ic.endBatchEdit()
     }
 
     /** 清空当前输入框全部文本（退格上划手势；实现见 CursorOps）。 */
