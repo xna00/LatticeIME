@@ -41,8 +41,11 @@ class NineKeyControllerTest {
 
     class FakeStore : UserStore {
         var counts: UserCounts = emptyMap()
+        var userLexicon: String = ""
         override fun loadCounts(): UserCounts = counts
         override fun saveCounts(counts: UserCounts) { this.counts = counts }
+        override fun loadUserLexicon(): String = userLexicon
+        override fun saveUserLexicon(tsv: String) { userLexicon = tsv }
     }
 
     private fun controller(): Pair<NineKeyController, FakeHost> {
@@ -202,5 +205,30 @@ class NineKeyControllerTest {
         host.copied = "甲"
         c.cursor.copy()
         assertEquals("甲", host.copyCalls.lastOrNull())
+    }
+
+    @Test
+    fun `学词组：分两段确认 你看看你 → 记入用户词库并再次输入成候选`() {
+        val scheme = TestData.scheme()
+        val lexicon = TestData.lexicon()
+        val assoc = createAssoc(read("assoc.tsv"))
+        val host = FakeHost()
+        val store = FakeStore()
+        val c = NineKeyController(scheme, createDecoder(lexicon, scheme), assoc, host, store)
+        // 按 64555564（ni kan kan ni）
+        for (d in "64555564") c.onKey(d.toString())
+        val i1 = c.es.cands.indexOfFirst { it.text == "你看看" }
+        assertTrue("候选应含你看看", i1 >= 0)
+        c.commitAt(i1) // 确认前 3 音节（ni kan kan）
+        val i2 = c.es.cands.indexOfFirst { it.text == "你" }
+        assertTrue("剩余候选应含你", i2 >= 0)
+        c.commitAt(i2) // 确认末音节（ni）→ 全确认
+        // 整段「你看看你」一次上屏 + 用户词库存该词组
+        assertEquals(listOf("你看看你"), host.committed)
+        assertTrue("用户词库应记录你看看你: ${store.userLexicon}", store.userLexicon.contains("你看看你"))
+        // 再次输入同键序 → 候选含「你看看你」（用户词库并入词典）
+        for (d in "64555564") c.onKey(d.toString())
+        val i3 = c.es.cands.indexOfFirst { it.text == "你看看你" }
+        assertTrue("再次输入候选应含你看看你: ${c.es.cands.take(6).map { it.text }}", i3 >= 0)
     }
 }

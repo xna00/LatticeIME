@@ -14,9 +14,11 @@ import com.xna.lattice.core.Decoder
 import com.xna.lattice.core.El
 import com.xna.lattice.core.Engine
 import com.xna.lattice.core.EngineAction
+import com.xna.lattice.core.Lexicon
 import com.xna.lattice.core.RerankerHolder
 import com.xna.lattice.core.RerankerStatus
 import com.xna.lattice.core.Scheme
+import com.xna.lattice.core.USER_WORD_W
 import com.xna.lattice.core.UserCounts
 import com.xna.lattice.core.assocKeyOf
 import com.xna.lattice.core.assocOf
@@ -25,7 +27,11 @@ import com.xna.lattice.core.bumpCounts
 import com.xna.lattice.core.commitText
 import com.xna.lattice.core.computeRerankOrder
 import com.xna.lattice.core.count
+import com.xna.lattice.core.createDecoder
 import com.xna.lattice.core.createEngine
+import com.xna.lattice.core.createLexicon
+import com.xna.lattice.core.mergeLexicon
+import com.xna.lattice.core.wordsOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -55,6 +61,9 @@ interface NineKeyHost {
 interface UserStore {
     fun loadCounts(): UserCounts
     fun saveCounts(counts: UserCounts)
+    /** 用户词库（学过的词组）：lexicon 同格式 TSV 行（code\tsyls\tword\tweight）；无则空串。 */
+    fun loadUserLexicon(): String
+    fun saveUserLexicon(tsv: String)
 }
 
 class NineKeyController(
@@ -65,7 +74,12 @@ class NineKeyController(
     private val userStore: UserStore,
     private val scope: CoroutineScope? = null,
 ) {
-    private val engine = createEngine(scheme, decoder)
+    // 静态词库（用户词库合并基）+ 用户词库（学过的词组）：合并词典才是解码查询用的词典。
+    private val staticLexicon: Lexicon = decoder.lexicon
+    private var userLexiconTsv: String = userStore.loadUserLexicon()
+    private var userLexicon: Lexicon = createLexicon(userLexiconTsv)
+    private var effDecoder: Decoder = createDecoder(mergeLexicon(staticLexicon, userLexicon), scheme)
+    private var engine = createEngine(scheme, effDecoder)
 
     /** 光标控制面板（状态 + 分发）——独立关注点，从本类拆出（CursorController.kt）。 */
     val cursor = CursorController(host)
@@ -112,11 +126,16 @@ class NineKeyController(
     /** 关 AI 时清重排缓存（总线开关在 MainActivity 改，本方法由 Deps 观察调用）。 */
     fun clearRerank() { rerank = null }
 
-    /** 清用户词（app「清用户词」按钮触发）：清组合 + 词频归零持久化 + 清重排缓存。 */
+    /** 清用户词（app「清用户词」按钮触发）：清组合 + 词频归零持久化 + 清用户词库 + 清重排缓存。 */
     fun resetUserCounts() {
         undoStack.clear()
         val empty = emptyMap<String, Int>()
         userStore.saveCounts(empty)
+        userStore.saveUserLexicon("")
+        userLexiconTsv = ""
+        userLexicon = createLexicon("")
+        effDecoder = createDecoder(mergeLexicon(staticLexicon, userLexicon), scheme)
+        engine = createEngine(scheme, effDecoder)
         es = engine.empty(empty)
         candExpanded = false
         suggestions = emptyList()
@@ -177,14 +196,35 @@ class NineKeyController(
         if (auto != null) {
             undoStack.clear() // 上屏即重置组合级撤销历史
             commit(auto)
-            next = r.clear().withCounts(bumpCounts(r.userCounts, auto))
-            userStore.saveCounts(next.userCounts)
+            val counts = bumpCounts(r.userCounts, auto)
+            userStore.saveCounts(counts)
+            // 学词组（多字新词 → 用户词库并重建引擎）；上屏后 es 由当前引擎重建（elts 空）。
+            learnPhrase(r.elts, auto)
+            next = engine.empty(counts)
         } else {
             next = r
         }
         es = next
         // 候选集变化 → 触发重排（AI 重排在事件里闭环；未开启/模型未就绪为 no-op）
         maybeRerank(next)
+    }
+
+    /**
+     * 学词组：整段上屏 ≥2 字、且静态/用户词库均无此码词 → 记入用户词库（lexicon TSV）并重建引擎。
+     * 学过的词组再次上屏不重复记录（词频 bumpCounts 已覆盖）。
+     */
+    private fun learnPhrase(elts: List<El>, text: String) {
+        if (text.length < 2) return
+        val key = elts.joinToString("") { it.code }
+        val syls = elts.joinToString(" ") { (it as El.ConfirmChar).syl }
+        if (wordsOf(staticLexicon, key).any { it.text == text }) return
+        if (wordsOf(userLexicon, key).any { it.text == text }) return
+        val line = "$key\t$syls\t$text\t$USER_WORD_W"
+        userLexiconTsv = if (userLexiconTsv.isEmpty()) line else "$userLexiconTsv\n$line"
+        userStore.saveUserLexicon(userLexiconTsv)
+        userLexicon = createLexicon(userLexiconTsv)
+        effDecoder = createDecoder(mergeLexicon(staticLexicon, userLexicon), scheme)
+        engine = createEngine(scheme, effDecoder)
     }
 
     fun commitAt(idx: Int) {

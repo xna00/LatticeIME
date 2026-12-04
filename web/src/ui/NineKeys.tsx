@@ -6,10 +6,11 @@ import { createPortal } from "react-dom";
 import { assocKeyOf, assocOf } from "../assoc.js";
 import { bufferText, commitText, createEngine, type Engine, type EngineAction } from "../engine.js";
 import { createDecoder } from "../decoder.js";
+import { createLexicon, mergeLexicon, wordsOf } from "../lexicon.js";
 import type { El } from "../composer.js";
 import { keyHint, type Scheme } from "../scheme.js";
 import { getReranker, getRerankerState, rerankerPromise, score } from "../reranker.js";
-import { bumpCounts, count, loadCounts, persistCounts } from "../user.js";
+import { USER_WORD_W, bumpCounts, count, loadCounts, loadUserLexicon, persistCounts, persistUserLexicon } from "../user.js";
 import { useDeps } from "../deps.js";
 import { candKey, pinyinRaw, slotCount, statusText, vibrate } from "./helpers.js";
 import { BACKSPACE_ICON, ENTER_ICON, GRID_LABELS, MIC_ICON, CAND_BAR_H, type RerankerState } from "./const.js";
@@ -121,7 +122,11 @@ export function NineKeys({ toolButtons, editor, keyHints, aiRerank,
 }) {
   // scheme/lexicon/assoc 来自 useDeps()（Suspense 挂起加载）；引擎本地派生（一次）。
   const { scheme, lexicon, assoc } = useDeps();
-  const engine = useMemo(() => createEngine(scheme, createDecoder(lexicon, scheme)), [scheme, lexicon]);
+  // 用户词库（学过的词组）：TSV 持久化；并入静态词典后才参与解码（decoder 只查合并词典）。
+  const [userLexiconTsv, setUserLexiconTsv] = useState(() => loadUserLexicon());
+  const userLexicon = useMemo(() => createLexicon(userLexiconTsv), [userLexiconTsv]);
+  const effLexicon = useMemo(() => mergeLexicon(lexicon, userLexicon), [lexicon, userLexicon]);
+  const engine = useMemo(() => createEngine(scheme, createDecoder(effLexicon, scheme)), [scheme, effLexicon]);
   const [es, setEs] = useState<Engine>(() => engine.empty(loadCounts()));
   // 撤销栈（外部管理）：elts 快照，backspace 弹栈恢复；上屏/清空时清空。组合级撤销（非文档级）。
   const undoStack = useRef<(readonly El[])[]>([]);
@@ -194,6 +199,17 @@ export function NineKeys({ toolButtons, editor, keyHints, aiRerank,
   };
 
   // ---- 引擎动作（可撤销；上屏/清空由这里统一处理） ----
+  // 学词组：整段上屏 ≥2 字、且静态/用户词库均无此码词 → 生成用户词库 TSV 行（含 code/音节/词/权重）。
+  //   返回新 TSV（未变返回原值）；学过的词组再次上屏不重复记录（词频 bumpCounts 已覆盖）。
+  const learnPhrase = (elts: readonly El[], text: string): string => {
+    if (text.length < 2) return userLexiconTsv;
+    const key = elts.map((el) => (el.kind === "confirmChar" ? el.code : "")).join("");
+    const syls = elts.map((el) => (el.kind === "confirmChar" ? el.syl : "")).join(" ");
+    if (wordsOf(lexicon, key).some((w) => w.text === text)) return userLexiconTsv;
+    if (wordsOf(userLexicon, key).some((w) => w.text === text)) return userLexiconTsv;
+    const line = `${key}\t${syls}\t${text}\t${USER_WORD_W}`;
+    return userLexiconTsv.length === 0 ? line : `${userLexiconTsv}\n${line}`;
+  };
   const engineDispatch = (a: EngineAction) => {
     const r = es.reduce(a);
     // 候选集变化（el 变了）→ 压撤销栈（外部管理，组合级）。
@@ -206,7 +222,17 @@ export function NineKeys({ toolButtons, editor, keyHints, aiRerank,
     if (auto !== null) {
       undoStack.current = []; // 上屏即重置组合级撤销历史
       commit(auto);
-      next = r.clear().withCounts(bumpCounts(r.userCounts, auto));
+      const counts = bumpCounts(r.userCounts, auto);
+      const newTsv = learnPhrase(r.elts, auto);
+      if (newTsv !== userLexiconTsv) {
+        // 学到的词组并入用户词库 → 重建合并词典/引擎（上屏后 elts 已空，重建安全廉价）。
+        setUserLexiconTsv(newTsv);
+        persistUserLexicon(newTsv);
+        const newEngine = createEngine(scheme, createDecoder(mergeLexicon(lexicon, createLexicon(newTsv)), scheme));
+        next = newEngine.empty(counts);
+      } else {
+        next = r.clear().withCounts(counts);
+      }
     } else {
       next = r;
     }

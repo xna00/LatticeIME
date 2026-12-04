@@ -59,3 +59,26 @@ fun wordsOf(lex: Lexicon, code: String): List<Word> {
     val i = lex.codeIndex[code] ?: return emptyList()
     return lex.words.getOrElse(i) { emptyList() }
 }
+
+/**
+ * 合并词库：base 在前，extra 追加（同码词追加到该码组尾；新码追加新组；词→音节表补缺）。
+ * 用户词库（学过的词组）并入静态词典后供解码查询。extra 空 → 返回 base（同一引用，免拷贝）。
+ */
+fun mergeLexicon(base: Lexicon, extra: Lexicon): Lexicon {
+    if (extra.words.isEmpty()) return base
+    val words = base.words.toMutableList()
+    val codeIndex = LinkedHashMap(base.codeIndex)
+    val wordSyls = LinkedHashMap(base.wordSyls)
+    for ((code, idx) in extra.codeIndex) {
+        val extraWords = extra.words[idx]
+        val baseIdx = codeIndex[code]
+        if (baseIdx != null) {
+            words[baseIdx] = words[baseIdx] + extraWords
+        } else {
+            codeIndex[code] = words.size
+            words.add(extraWords)
+        }
+    }
+    for ((w, s) in extra.wordSyls) if (w !in wordSyls) wordSyls[w] = s
+    return Lexicon(words, codeIndex, wordSyls)
+}

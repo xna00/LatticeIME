@@ -6,6 +6,9 @@ package com.xna.lattice.core
 /** 用户词频权重（与 web 一致 USER_W=0.5）。 */
 const val USER_W = 0.5
 
+/** 用户词库（学过的词组）基础权重：进词典的基准；词频叠加 +1 后通常位于其音节组前列。 */
+const val USER_WORD_W = 200L
+
 /** 用户词频表（不可变）。 */
 typealias UserCounts = Map<String, Int>
 

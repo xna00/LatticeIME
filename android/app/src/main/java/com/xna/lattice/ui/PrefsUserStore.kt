@@ -23,4 +23,10 @@ class PrefsUserStore(context: Context) : UserStore {
     override fun saveCounts(counts: UserCounts) {
         prefs.edit().putString("userCounts", counts.entries.joinToString(",") { "${it.key}=${it.value}" }).apply()
     }
+
+    override fun loadUserLexicon(): String = prefs.getString("userLexicon", "") ?: ""
+
+    override fun saveUserLexicon(tsv: String) {
+        prefs.edit().putString("userLexicon", tsv).apply()
+    }
 }

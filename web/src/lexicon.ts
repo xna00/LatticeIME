@@ -75,3 +75,28 @@ export function wordsOf(lex: Lexicon, code: string): readonly Word[] {
   const i = lex.codeIndex.get(code);
   return i === undefined ? [] : lex.words[i] ?? [];
 }
+
+/**
+ * 合并词库：base 在前，extra 追加（同码词追加到该码组尾；新码追加新组；词→音节表补缺）。
+ * 用户词库（学过的词组）并入静态词典后供解码查询。extra 空 → 返回 base（同一引用，免拷贝）。
+ */
+export function mergeLexicon(base: Lexicon, extra: Lexicon): Lexicon {
+  if (extra.words.length === 0) return base;
+  const words = [...base.words];
+  const codeIndex = new Map(base.codeIndex);
+  const wordSyls = new Map(base.wordSyls);
+  for (const [code, idx] of extra.codeIndex) {
+    const extraWords = extra.words[idx];
+    if (extraWords === undefined) continue;
+    const baseIdx = codeIndex.get(code);
+    if (baseIdx !== undefined) {
+      const baseWords = words[baseIdx];
+      if (baseWords !== undefined) words[baseIdx] = [...baseWords, ...extraWords];
+    } else {
+      codeIndex.set(code, words.length);
+      words.push(extraWords);
+    }
+  }
+  for (const [w, s] of extra.wordSyls) if (!wordSyls.has(w)) wordSyls.set(w, s);
+  return { words, codeIndex, wordSyls };
+}

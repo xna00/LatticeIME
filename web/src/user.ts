@@ -5,7 +5,10 @@
 // 由调用方在 IO 边界执行。状态更新与副作用分离，便于测试/回放。
 
 const KEY = "lattice.user.counts";
+const KEY_USER_LEXICON = "lattice.user.lexicon";
 const USER_W = 0.5;
+/** 用户词库（学过的词组）基础权重：进词典的基准；词频叠加 +1 后通常位于其音节组前列。 */
+export const USER_WORD_W = 200;
 
 /** 用户词频表（不可变）。 */
 export type UserCounts = ReadonlyMap<string, number>;
@@ -54,6 +57,35 @@ export function persistCounts(counts: UserCounts): void {
 export function clearUser(): void {
   try {
     localStorage.removeItem(KEY);
+  } catch {
+    // 仅内存
+  }
+}
+
+// ---- 用户词库（学过的词组）：lexicon 同格式 TSV（code\tsyls\tword\tweight），持久化到 localStorage ----
+
+/** 读取用户词库 TSV（副作用；不可用 → 空串）。 */
+export function loadUserLexicon(): string {
+  try {
+    return localStorage.getItem(KEY_USER_LEXICON) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+/** 持久化用户词库 TSV（副作用；学词组上屏时调用）。 */
+export function persistUserLexicon(tsv: string): void {
+  try {
+    localStorage.setItem(KEY_USER_LEXICON, tsv);
+  } catch {
+    // localStorage 不可用（隐私模式等）：仅内存
+  }
+}
+
+/** 清空用户词库（副作用；重置按钮用）。 */
+export function clearUserLexicon(): void {
+  try {
+    localStorage.removeItem(KEY_USER_LEXICON);
   } catch {
     // 仅内存
   }

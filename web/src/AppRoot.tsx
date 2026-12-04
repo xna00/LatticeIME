@@ -5,7 +5,7 @@
 //   其他键盘（Qwerty/Num/Symbol）纯 editor 上屏，不碰 es。
 //   子组件按用途拆分到 ui/（顶栏/候选区/各键盘），常量与纯函数在 ui/const.ts、ui/helpers.ts。
 import { Component, Suspense, useCallback, useRef, useState, type ReactNode } from "react";
-import { clearUser } from "./user.js";
+import { clearUser, clearUserLexicon } from "./user.js";
 import { KEY_HINTS_STORE, type Keyboard } from "./ui/const.js";
 import { copyStatus } from "./ui/helpers.js";
 import { ToolButtons } from "./ui/CandArea.js";
@@ -78,6 +78,7 @@ export function AppRoot() {
       <Toolbar
         onReset={() => {
           clearUser();
+          clearUserLexicon();
           for (const k of ["lattice.aiRerank", KEY_HINTS_STORE]) { try { localStorage.removeItem(k); } catch { /* ignore */ } }
           location.reload();
         }}
