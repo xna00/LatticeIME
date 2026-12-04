@@ -1,5 +1,5 @@
 // UpdateReceiver.kt — 更新通知动作（安装/稍后提醒/忽略此版本）接收器：转调 UpdateManager。
-package com.xna.lattice
+package com.xna.lattice.update
 
 import android.content.BroadcastReceiver
 import android.content.Context

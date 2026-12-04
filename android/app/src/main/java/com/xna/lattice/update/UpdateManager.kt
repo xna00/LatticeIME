@@ -3,7 +3,7 @@
 //   → 后台自动下载（进度写 state + 通知）→ 完成 → Ready → 发「就绪」通知（安装/稍后提醒/忽略此版本）
 //   + MainActivity 观察 state 弹三按钮框。持久化：ignored_version / later_version + later_at。
 //   通知无权限（Android 13+）时降级：仅 MainActivity 弹框兜底。
-package com.xna.lattice
+package com.xna.lattice.update
 
 import android.Manifest
 import android.app.NotificationChannel
@@ -15,6 +15,8 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
 import androidx.compose.runtime.getValue
+import com.xna.lattice.MainActivity
+import com.xna.lattice.R
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.app.NotificationCompat

@@ -57,7 +57,7 @@
 
         <!-- 更新通知动作（安装/稍后提醒/忽略此版本）：显式 PendingIntent 广播，无需 intent-filter。 -->
         <receiver
-            android:name=".UpdateReceiver"
+            android:name=".update.UpdateReceiver"
             android:exported="false" />
 
     </application>

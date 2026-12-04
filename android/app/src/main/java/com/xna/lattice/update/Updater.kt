@@ -4,13 +4,14 @@
 //   APK 在 GitHub Release（tag = v<versionCode>），国内直连慢，下载走公共代理池，失败逐个回退。
 //   下载与安装分离：UpdateManager 负责调度/状态/通知，Updater 只做「查版本 + 下载 + 拉起安装器」。
 //   网络统一用 okhttp（语音 WebSocket 已引入，无新依赖）。
-package com.xna.lattice
+package com.xna.lattice.update
 
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.util.Log
 import androidx.core.content.FileProvider
+import com.xna.lattice.BuildConfig
 import java.io.File
 import java.io.InputStream
 import java.util.concurrent.TimeUnit

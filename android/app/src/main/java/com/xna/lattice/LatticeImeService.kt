@@ -33,6 +33,7 @@ import com.xna.lattice.ui.LatticeImeRoot
 import com.xna.lattice.ui.NineKeyController
 import com.xna.lattice.ui.PrefsUserStore
 import com.xna.lattice.ui.UserStore
+import com.xna.lattice.update.UpdateManager
 import com.xna.lattice.ui.editorAction
 import com.xna.lattice.voice.VoiceController
 import kotlinx.coroutines.CoroutineScope
