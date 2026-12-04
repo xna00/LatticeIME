@@ -67,6 +67,9 @@ fun EmojiKeyboard(host: NineKeyHost, onClose: () -> Unit) {
     PanelShell {
         OverlayHeader("表情", onClose, vibrate = { host.vibrate() }, center = {
             // 分类 tab 横条：宽 tab（52dp）+ 横向滚动（能滚所以不必挤窄），选中蓝字；整 header 高可点。
+            // 已知差异：clickable 位于滚动容器内时，Compose 会把按压反馈延迟 ~100ms（避免滑动时闪），
+            // 快按常整段被吞、无变暗（实测按下 60ms 帧 2/6 命中；同 HeaderAction 的「返回」在滚动容器外 6/6）。
+            // 视觉与其余按键一致，暂不改为显式按压态（如需改：MutableInteractionSource + indication = null）。
             Row(
                 Modifier.fillMaxWidth().fillMaxHeight().horizontalScroll(rememberScrollState()),
                 verticalAlignment = Alignment.CenterVertically,

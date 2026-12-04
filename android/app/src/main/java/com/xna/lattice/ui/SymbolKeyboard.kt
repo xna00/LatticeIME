@@ -69,6 +69,8 @@ fun SymbolKeyboard(host: NineKeyHost, onClose: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(gapX),
         ) {
             // 左列：分类选择器（灰底圆角卡 + 1/4 视高项、超出可滚；对齐百度）。
+            // 已知差异：tab 的 clickable 在 LazyColumn 内，按压反馈被 Compose 延迟 ~100ms（防滑动闪），
+            // 快按常无变暗（实测 60ms 帧 3/6 命中），与滚动容器外的按键/返回不一致；暂保持默认。
             Column(Modifier.weight(0.15f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(m.gapY.dp)) {
                 LazyColumn(
                     Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(KEY_RADIUS_DP.dp)).background(KbColors.Gray).padding(4.dp),

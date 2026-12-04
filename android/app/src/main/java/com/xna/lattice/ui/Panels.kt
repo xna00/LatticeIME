@@ -78,7 +78,9 @@ fun OverlayHeader(title: String, onBack: () -> Unit, modifier: Modifier = Modifi
 }
 
 /** header 内可点控件统一触控区：调用方给定宽度 × 整 header 高（点击区=整个矩形），内容居中；
- *  desc 非空写入无障碍描述。返回键/分类 tab/清空等共用，避免各处 28dp/文字大小的小点击区。 */
+ *  desc 非空写入无障碍描述。返回键/分类 tab/清空等共用，避免各处 28dp/文字大小的小点击区。
+ *  按压反馈走 clickable 默认 indication；放在滚动容器里时会被 Compose 延迟 ~100ms（快按可能无变暗），
+ *  属已知差异，见 EmojiKeyboard / SymbolKeyboard 分类 tab 处注释。 */
 @Composable
 fun HeaderAction(
     onClick: () -> Unit,
