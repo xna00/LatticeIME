@@ -6,6 +6,10 @@ import android.content.Context
 
 object ImeSettings {
     const val PREFS_NAME = "lattice"
+    /** nav 高度覆盖（dp）上限：防止超限值使 Compose Constraints 打包溢出（巨大 .height →
+     *  "Can't represent a width of 0 and height of … in Constraints" 崩溃）。默认 31.4dp，
+     *  100dp 远超任何实际 nav 留白，且远低于崩溃阈值（≈74.9k dp @3.5x）。 */
+    const val MAX_NAV_H_DP = 100f
     private const val KEY_SHOW_IME_SWITCH = "showImeSwitch"
     private const val KEY_NAV_HEIGHT_DP = "navHeightDp"
     private const val KEY_KEY_HINTS = "keyHints"
@@ -20,7 +24,7 @@ object ImeSettings {
         ImeStatusBus.showImeSwitch.value =
             prefs(context).getBoolean(KEY_SHOW_IME_SWITCH, false)
         ImeStatusBus.navHeightDp.value =
-            prefs(context).getFloat(KEY_NAV_HEIGHT_DP, 0f)
+            prefs(context).getFloat(KEY_NAV_HEIGHT_DP, 0f).coerceIn(0f, MAX_NAV_H_DP)
         ImeStatusBus.keyHints.value =
             prefs(context).getBoolean(KEY_KEY_HINTS, false)
         ImeStatusBus.aiRerank.value =
@@ -36,10 +40,12 @@ object ImeSettings {
         prefs(context).edit().putBoolean(KEY_SHOW_IME_SWITCH, v).apply()
     }
 
-    /** 改 nav 高度覆盖（dp）：同步总线（键盘即时重组）+ 落盘。0 = 跟随系统。 */
+    /** 改 nav 高度覆盖（dp）：同步总线（键盘即时重组）+ 落盘。0 = 跟随系统。
+     *  上限截断（MAX_NAV_H_DP）防超限值崩溃。 */
     fun setNavHeightDp(context: Context, v: Float) {
-        ImeStatusBus.navHeightDp.value = v
-        prefs(context).edit().putFloat(KEY_NAV_HEIGHT_DP, v).apply()
+        val clamped = v.coerceIn(0f, MAX_NAV_H_DP)
+        ImeStatusBus.navHeightDp.value = clamped
+        prefs(context).edit().putFloat(KEY_NAV_HEIGHT_DP, clamped).apply()
     }
 
     /** 改声韵提示开关：同步总线（键盘即时重组）+ 落盘。 */

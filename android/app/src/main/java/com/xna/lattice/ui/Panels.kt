@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.xna.lattice.ImeSettings
 import com.xna.lattice.ImeStatusBus
 
 /** 键盘面板类型（web Keyboard：9keys/qwerty/num/symbols/emoji/settings；光标控制/剪贴板为 IME 面板）。 */
@@ -38,7 +39,8 @@ private const val BAIDU_NAV_H_DP = 31.4f
  *  IME 窗口 fitSides 不含 BOTTOM、不接收 bottom nav inset，故用百度固定值而非系统 nav（偏大）。 */
 @Composable
 fun navBarBottomDp(): Dp {
-    val override = ImeStatusBus.navHeightDp.value
+    // 截断防超限：即使 prefs 残留坏值（旧版本可写入任意大数），也不让 .height() 巨大 dp 崩 Compose。
+    val override = ImeStatusBus.navHeightDp.value.coerceIn(0f, ImeSettings.MAX_NAV_H_DP)
     return if (override > 0f) override.dp else BAIDU_NAV_H_DP.dp
 }
 
