@@ -57,6 +57,7 @@ fun fmtEl(e: El): String {
 
 /** rest 默认读音：与首候选词音节一致（候选词以已选音节为前缀且码匹配时），
  *  否则回退 partialDisplay 第一个组合。保证顶栏读音 = 显示首位候选词（6447 → ni'hao，非 mi'gao）；
+ *  候选词为输入前缀（覆盖部分码块）时 = 候选读音 + 尾码默认读音（64555564 → ni'kan'kan'mi，非 mi'kan'kan'mi）；
  *  重排生效时按 rerankedOrder 的显示首位取读音，避免顶栏与首位不一致。 */
 fun restDisplay(es: Engine, scheme: Scheme, rerankedOrder: List<Int>? = null): String {
     val rest = engineRest(es)
@@ -86,6 +87,11 @@ fun restDisplay(es: Engine, scheme: Scheme, rerankedOrder: List<Int>? = null): S
             if (subCode != null && subCode.startsWith(rest)) {
                 val last = sub.last()
                 return (sub.dropLast(1) + initialOf(scheme, last)).joinToString(" ")
+            }
+            // 候选词为输入严格前缀（覆盖部分码块）：候选读音 + 剩余尾码默认读音。
+            if (subCode != null && subCode.isNotEmpty() && rest.startsWith(subCode)) {
+                val tail = rest.removePrefix(subCode)
+                return (sub + partialDisplay(scheme, tail).orEmpty()).joinToString(" ")
             }
         }
     }

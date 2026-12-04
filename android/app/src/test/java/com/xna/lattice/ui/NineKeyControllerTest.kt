@@ -231,4 +231,16 @@ class NineKeyControllerTest {
         val i3 = c.es.cands.indexOfFirst { it.text == "你看看你" }
         assertTrue("再次输入候选应含你看看你: ${c.es.cands.take(6).map { it.text }}", i3 >= 0)
     }
+
+    @Test
+    fun `restDisplay 首候选为输入前缀时顶栏读音随候选`() {
+        val scheme = TestData.scheme()
+        val lexicon = TestData.lexicon()
+        val c = NineKeyController(scheme, createDecoder(lexicon, scheme), createAssoc(read("assoc.tsv")), FakeHost(), FakeStore())
+        for (d in "64555564") c.onKey(d.toString())
+        // 前置：首候选「你看看」(ni kan kan) 是输入 64555564 的前缀（未覆盖尾码 64）
+        assertEquals("你看看", c.es.cands[0].text)
+        // 修复前回退 partialDisplay 得 mi kan kan mi（mi≠ni）；修复后随候选读音 + 尾码默认
+        assertEquals("ni kan kan mi", restDisplay(c.es, scheme))
+    }
 }
