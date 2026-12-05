@@ -122,17 +122,7 @@ fun CollapsedCand(controller: NineKeyController, modifier: Modifier) {
             val shown = displayCands(controller.es, controller.rerankedOrder)
             shown.forEachIndexed { i, c ->
                 val realIdx = controller.rerankedOrder?.get(i) ?: i
-                Box(
-                    Modifier.fillMaxHeight().clickable { controller.commitAt(realIdx) }.padding(horizontal = 5.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        c.text,
-                        fontSize = fixedSp(21.4f),
-                        color = if (i == 0) KbColors.CandBlue else KbColors.CandText,
-                        fontWeight = if (i == 0) FontWeight.Normal else FontWeight.Light,
-                    )
-                }
+                CandWord(c.text, i == 0) { controller.commitAt(realIdx) }
             }
         }
         Box(
@@ -205,6 +195,20 @@ fun ExpandedPanel(controller: NineKeyController, modifier: Modifier) {
     }
 }
 
+/** 候选词统一样式（收起候选行 / 顶栏统一候选行共用）：字号 21.4、首词 CandBlue+Normal 其余 CandText+Light、
+ *  无容器 padding/无 gap（词对称内边距 5+5=10）、整行高可点。 */
+@Composable
+private fun CandWord(text: String, first: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.fillMaxHeight().clickable(onClick = onClick).padding(horizontal = 5.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, fontSize = fixedSp(21.4f),
+            color = if (first) KbColors.CandBlue else KbColors.CandText,
+            fontWeight = if (first) FontWeight.Normal else FontWeight.Light)
+    }
+}
+
 /** 统一候选行（普通联想 / 邮箱域名 / 粘贴文本共用）：无标签、单个 × 清空当前顶栏候选。 */
 @Composable
 fun SuggestionRow(
@@ -220,17 +224,7 @@ fun SuggestionRow(
             Modifier.weight(1f).horizontalScroll(rememberScrollState()),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // 与候选栏词样式对齐：字号 21.4f、首词 CandBlue+Normal 其余 CandText+Light、间距 5+5=10（无 gap）、整行高可点。
-            words.forEachIndexed { i, w ->
-                Box(
-                    Modifier.fillMaxHeight().clickable { onPick(w) }.padding(horizontal = 5.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(w, fontSize = fixedSp(21.4f),
-                        color = if (i == 0) KbColors.CandBlue else KbColors.CandText,
-                        fontWeight = if (i == 0) FontWeight.Normal else FontWeight.Light)
-                }
-            }
+            words.forEachIndexed { i, w -> CandWord(w, i == 0) { onPick(w) } }
         }
         // 单个 ×：清空整行候选（联想/邮箱/剪贴板），回到工具条。
         Box(
@@ -290,7 +284,7 @@ fun TopBar(
         return
     }
     val onPick: (String) -> Unit = when {
-        email.isNotEmpty() -> controller::pickEmailDomain
+        email.isNotEmpty() -> controller::commitChar
         assoc.isNotEmpty() -> controller::commitAssoc
         else -> { text -> controller.pasteClipText(text); clipStore?.latestClip = null }
     }

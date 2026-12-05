@@ -127,6 +127,12 @@ class NineKeyController(
     val hasPinyin: Boolean get() = es.elts.isNotEmpty()
     val buffer: String get() = bufferText(es)
 
+    /** 按给定词典重建解码器 + 引擎（用户词库变化后调用；合并词典 = 静态基 + 用户词库）。 */
+    private fun rebuildEngine(lexicon: Lexicon) {
+        effDecoder = createDecoder(lexicon, scheme)
+        engine = createEngine(scheme, effDecoder)
+    }
+
     /** 关 AI 时清重排缓存（总线开关在 MainActivity 改，本方法由 Deps 观察调用）。 */
     fun clearRerank() { rerank = null }
 
@@ -138,8 +144,7 @@ class NineKeyController(
         userStore.saveUserLexicon("")
         userLexiconTsv = ""
         userLexicon = createLexicon("")
-        effDecoder = createDecoder(mergeLexicon(staticLexicon, userLexicon), scheme)
-        engine = createEngine(scheme, effDecoder)
+        rebuildEngine(mergeLexicon(staticLexicon, userLexicon))
         es = engine.empty(empty)
         candExpanded = false
         suggestions = emptyList()
@@ -228,9 +233,7 @@ class NineKeyController(
         userStore.saveUserLexicon(userLexiconTsv)
         userLexicon = createLexicon(userLexiconTsv)
         // 增量并入合并词典（O(1)，替代全库复制 mergeLexicon）：学习新词立即生效，上屏不卡。
-        val merged = effDecoder.lexicon.withWord(key, syls, text, USER_WORD_W)
-        effDecoder = createDecoder(merged, scheme)
-        engine = createEngine(scheme, effDecoder)
+        rebuildEngine(effDecoder.lexicon.withWord(key, syls, text, USER_WORD_W))
     }
 
     fun commitAt(idx: Int) {
@@ -336,18 +339,12 @@ class NineKeyController(
         host.commitText(text)
     }
 
-    /** 英文/数字面板字符上屏：振动 + 上屏 + 触发邮箱域名候选（`@` 结尾）。 */
+    /** 英文/数字面板字符上屏：振动 + 上屏 + 触发邮箱域名候选（`@` 结尾）。
+     *  点邮箱域名也走这里：域名不以 `@` 结尾 → 上屏并清空候选（等价原 pickEmailDomain）。 */
     fun commitChar(text: String) {
         host.vibrate()
         host.commitText(text)
         emailSuggestions = if (text.endsWith("@")) EMAIL_SUFFIXES else emptyList()
-    }
-
-    /** 点邮箱域名：补全到光标处（纯 editor，不触发中文联想/词频）。 */
-    fun pickEmailDomain(domain: String) {
-        host.vibrate()
-        host.commitText(domain)
-        emailSuggestions = emptyList()
     }
 
     /** 清空顶栏候选（普通联想 + 邮箱；剪贴板候选由 UI 侧清）。 */

@@ -258,9 +258,9 @@ class NineKeyControllerTest {
         assertTrue(c.emailSuggestions.isNotEmpty())
         c.clearTopBarSuggestions()
         assertTrue(c.emailSuggestions.isEmpty())
-        // 点域名：直接上屏域名并清空候选，不影响中文联想
+        // 点域名：直接上屏域名并清空候选（走 commitChar，域名不以 @ 结尾），不影响中文联想
         c.commitChar("@")
-        c.pickEmailDomain("gmail.com")
+        c.commitChar("gmail.com")
         assertEquals("gmail.com", host.committed.last())
         assertTrue(c.emailSuggestions.isEmpty())
         assertTrue(c.suggestions.isEmpty())
