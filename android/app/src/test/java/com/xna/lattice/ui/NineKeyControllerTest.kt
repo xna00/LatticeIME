@@ -243,4 +243,26 @@ class NineKeyControllerTest {
         // 修复前回退 partialDisplay 得 mi kan kan mi（mi≠ni）；修复后随候选读音 + 尾码默认
         assertEquals("ni kan kan mi", restDisplay(c.es, scheme))
     }
+
+    @Test
+    fun `上屏 @ 出邮箱域名候选；其它字符清空；点域名上屏并清空`() {
+        val (c, host) = controller()
+        c.commitChar("@")
+        assertEquals(EMAIL_SUFFIXES, c.emailSuggestions)
+        assertEquals(listOf("@"), host.committed)
+        // 继续输入 → 候选清空（不再纠缠）
+        c.commitChar("a")
+        assertTrue(c.emailSuggestions.isEmpty())
+        // 清空顶栏候选（面板切换 / × / 退格共用）
+        c.commitChar("@")
+        assertTrue(c.emailSuggestions.isNotEmpty())
+        c.clearTopBarSuggestions()
+        assertTrue(c.emailSuggestions.isEmpty())
+        // 点域名：直接上屏域名并清空候选，不影响中文联想
+        c.commitChar("@")
+        c.pickEmailDomain("gmail.com")
+        assertEquals("gmail.com", host.committed.last())
+        assertTrue(c.emailSuggestions.isEmpty())
+        assertTrue(c.suggestions.isEmpty())
+    }
 }

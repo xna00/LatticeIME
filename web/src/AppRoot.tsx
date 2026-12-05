@@ -7,7 +7,7 @@
 import { Component, Suspense, useCallback, useRef, useState, type ReactNode } from "react";
 import { clearUser, clearUserLexicon } from "./user.js";
 import { KEY_HINTS_STORE, type Keyboard } from "./ui/const.js";
-import { EMAIL_SUFFIXES } from "./emailAssoc.js";
+import { emailSuggestionsFor } from "./emailAssoc.js";
 import { copyStatus } from "./ui/helpers.js";
 import { SuggestionRow, ToolButtons } from "./ui/CandArea.js";
 import { NineKeys } from "./ui/NineKeys.js";
@@ -50,7 +50,7 @@ export function AppRoot() {
   const commitText = (text: string) => {
     setEditor((prev) => prev + text);
     // 上屏 `@` → 显示邮箱域名候选；其它上屏（含点选域名本身）→ 清空。
-    setEmailSugg(text.endsWith("@") ? EMAIL_SUFFIXES : []);
+    setEmailSugg(emailSuggestionsFor(text));
   };
   const backspaceChar = () => {
     setEditor((prev) => prev.slice(0, -1));

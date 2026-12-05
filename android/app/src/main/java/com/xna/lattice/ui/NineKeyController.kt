@@ -335,10 +335,10 @@ class NineKeyController(
         host.commitText(text)
     }
 
-    fun closeSuggestions() { suggestions = emptyList() }
-
-    /** 文本上屏后调用：`@` → 显示邮箱域名候选；其它字符 → 清空（域名候选只在刚上屏 @ 后有效）。 */
-    fun onTextCommitted(text: String) {
+    /** 英文/数字面板字符上屏：振动 + 上屏 + 触发邮箱域名候选（`@` 结尾）。 */
+    fun commitChar(text: String) {
+        host.vibrate()
+        host.commitText(text)
         emailSuggestions = if (text.endsWith("@")) EMAIL_SUFFIXES else emptyList()
     }
 
@@ -348,8 +348,6 @@ class NineKeyController(
         host.commitText(domain)
         emailSuggestions = emptyList()
     }
-
-    fun clearEmailSuggestions() { emailSuggestions = emptyList() }
 
     /** 清空顶栏候选（普通联想 + 邮箱；剪贴板候选由 UI 侧清）。 */
     fun clearTopBarSuggestions() {

@@ -60,13 +60,9 @@ fun QwertyKeyboard(
     var shift by remember { mutableStateOf(ShiftMode.Off) }
     val upper = shift != ShiftMode.Off
     val letter: (String) -> String = { if (upper) it.uppercase() else it }
-    val pressKey: (String) -> Unit = { ch ->
-        host.vibrate()
-        host.commitText(ch)
-        controller.onTextCommitted(ch)
-    }
-    // 上划输入上标符号、下划输入大写字母：均直接上屏（不触发 shift 回退）。
-    val swipeChar: (String) -> Unit = { s -> host.vibrate(); host.commitText(s); controller.onTextCommitted(s) }
+    // 字符上屏统一走 controller.commitChar（振动 + 上屏 + 邮箱域名候选触发）；
+    // 上划符号、下划大写同样直接上屏（不触发 shift 回退）。
+    val typeChar: (String) -> Unit = controller::commitChar
     val cycleShift = { shift = if (shift == ShiftMode.Off) ShiftMode.Lock else ShiftMode.Off }
     PanelShell {
         Box(Modifier.fillMaxWidth().height(m.candH.dp)) {
@@ -79,16 +75,16 @@ fun QwertyKeyboard(
         Spacer(Modifier.height(m.candGap.dp))
         // 键区 3 行
         Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(m.gapY.dp)) {
-            QwertyRow(QWERTY_ROWS[0], QWERTY_SUP_ROW0, letter, pressKey, swipeChar, indent = false, gapX)
-            QwertyRow(QWERTY_ROWS[1], QWERTY_SUP_ROW1, letter, pressKey, swipeChar, indent = true, gapX)
+            QwertyRow(QWERTY_ROWS[0], QWERTY_SUP_ROW0, letter, typeChar, indent = false, gapX)
+            QwertyRow(QWERTY_ROWS[1], QWERTY_SUP_ROW1, letter, typeChar, indent = true, gapX)
             // 行3：⇧ zxcvbnm ⌫。Shift/⌫ 加宽（weight SHIFT_WEIGHT ≈ 行2 缩进比），使 7 个字母与行2 等宽、
             // z/x/c… 中线对齐 s/d/f…（标准 QWERTY 阶梯错位，z 在 s 正下方）。
             Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = gapX), horizontalArrangement = Arrangement.spacedBy(gapX)) {
                 ShiftKey(shift, { host.vibrate(); cycleShift() }, Modifier.weight(SHIFT_WEIGHT).fillMaxHeight())
                 QWERTY_ROWS[2].forEachIndexed { i, ch ->
-                    QwertyKey(ch, QWERTY_SUP_ROW2.getOrNull(i), letter(ch), { pressKey(letter(ch)) }, swipeChar, Modifier.weight(1f).fillMaxHeight())
+                    QwertyKey(ch, QWERTY_SUP_ROW2.getOrNull(i), letter(ch), { typeChar(letter(ch)) }, typeChar, Modifier.weight(1f).fillMaxHeight())
                 }
-                RepeatKeySurface(Modifier.weight(SHIFT_WEIGHT).fillMaxHeight(), KbColors.Gray, onPress = { host.vibrate(); controller.clearEmailSuggestions(); host.backspaceChar() }, onSwipeUp = { host.vibrate(); host.clearInput() }, desc = "退格") {
+                RepeatKeySurface(Modifier.weight(SHIFT_WEIGHT).fillMaxHeight(), KbColors.Gray, onPress = { host.vibrate(); controller.clearTopBarSuggestions(); host.backspaceChar() }, onSwipeUp = { host.vibrate(); host.clearInput() }, desc = "退格") {
                     BackspaceIcon()
                 }
             }
@@ -98,11 +94,11 @@ fun QwertyKeyboard(
         Row(Modifier.fillMaxWidth().height(m.keyH.dp).padding(horizontal = gapX), horizontalArrangement = Arrangement.spacedBy(gapX)) {
             KeySurface(Modifier.weight(146f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); setPanel(KbPanel.Symbols) }) { Text("符", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
             KeySurface(Modifier.weight(146f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); setPanel(KbPanel.Num) }) { Text("123", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
-            KeySurface(Modifier.weight(93f).fillMaxHeight(), KbColors.Key, onClick = { pressKey(",") }) { Text(",", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
-            KeySurface(Modifier.weight(265f).fillMaxHeight(), KbColors.Key, onClick = { pressKey(" ") }, desc = "空格") { MicIcon() }
-            KeySurface(Modifier.weight(93f).fillMaxHeight(), KbColors.Key, onClick = { pressKey(".") }) { Text(".", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
+            KeySurface(Modifier.weight(93f).fillMaxHeight(), KbColors.Key, onClick = { typeChar(",") }) { Text(",", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
+            KeySurface(Modifier.weight(265f).fillMaxHeight(), KbColors.Key, onClick = { typeChar(" ") }, desc = "空格") { MicIcon() }
+            KeySurface(Modifier.weight(93f).fillMaxHeight(), KbColors.Key, onClick = { typeChar(".") }) { Text(".", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
             KeySurface(Modifier.weight(108f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); setPanel(KbPanel.Nine) }, desc = "中英") { LangToggleLabel(activeCn = false) } // Qwerty=英文态：英 激活
-            KeySurface(Modifier.weight(147f).fillMaxHeight(), KbColors.Blue, onClick = { host.vibrate(); controller.clearEmailSuggestions(); host.performImeAction() }, desc = "回车") {
+            KeySurface(Modifier.weight(147f).fillMaxHeight(), KbColors.Blue, onClick = { host.vibrate(); controller.clearTopBarSuggestions(); host.performImeAction() }, desc = "回车") {
                 if (actionLabel != null) {
                     Text(actionLabel, fontSize = fixedSp(15f), color = Color.White, fontWeight = FontWeight.SemiBold)
                 } else {
@@ -120,8 +116,7 @@ private fun ColumnScope.QwertyRow(
     chars: List<String>,
     sups: List<String>?,
     letter: (String) -> String,
-    pressKey: (String) -> Unit,
-    onSwipe: (String) -> Unit,
+    typeChar: (String) -> Unit,
     indent: Boolean,
     gapX: Dp,
 ) {
@@ -133,7 +128,7 @@ private fun ColumnScope.QwertyRow(
         horizontalArrangement = Arrangement.spacedBy(gapX),
     ) {
         chars.forEachIndexed { i, ch ->
-            QwertyKey(ch, sups?.getOrNull(i), letter(ch), { pressKey(letter(ch)) }, onSwipe, Modifier.weight(1f).fillMaxHeight())
+            QwertyKey(ch, sups?.getOrNull(i), letter(ch), { typeChar(letter(ch)) }, typeChar, Modifier.weight(1f).fillMaxHeight())
         }
     }
 }

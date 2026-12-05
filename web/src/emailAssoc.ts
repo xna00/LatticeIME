@@ -16,3 +16,8 @@ export const EMAIL_SUFFIXES: readonly string[] = [
   "139.com",
   "189.com",
 ];
+
+/** 一次上屏后的邮箱候选：仅当上屏文本以 `@` 结尾才显示（其它字符/点选域名本身都清空）。 */
+export function emailSuggestionsFor(committed: string): readonly string[] {
+  return committed.endsWith("@") ? EMAIL_SUFFIXES : [];
+}

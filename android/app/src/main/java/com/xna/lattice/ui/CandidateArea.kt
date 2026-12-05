@@ -280,29 +280,27 @@ fun TopBar(
     modifier: Modifier = Modifier.fillMaxSize(),
 ) {
     val clipStore = LocalClipboardStore.current
+    // 同一时刻只显示一组候选（邮箱 > 联想 > 粘贴）；都没有 → 工具条。
     val clip = clipStore?.latestClip
     val email = controller.emailSuggestions
     val assoc = controller.suggestions
+    val words = email.ifEmpty { assoc }.ifEmpty { listOfNotNull(clip) }
+    if (words.isEmpty()) {
+        Box(modifier) { ToolButtons(openPanel, onHideKb) }
+        return
+    }
+    val onPick: (String) -> Unit = when {
+        email.isNotEmpty() -> controller::pickEmailDomain
+        assoc.isNotEmpty() -> controller::commitAssoc
+        else -> { text -> controller.pasteClipText(text); clipStore?.latestClip = null }
+    }
     val dismiss: () -> Unit = {
         controller.tap()
         controller.clearTopBarSuggestions()
         clipStore?.latestClip = null
     }
-    when {
-        // 邮箱候选优先，出现时压掉其它来源（同一时刻只显示一组）。
-        email.isNotEmpty() -> Box(modifier.padding(horizontal = kbMetrics().gapX9.dp)) {
-            SuggestionRow(email, controller::pickEmailDomain, dismiss)
-        }
-        assoc.isNotEmpty() -> Box(modifier.padding(horizontal = kbMetrics().gapX9.dp)) {
-            SuggestionRow(assoc, controller::commitAssoc, dismiss)
-        }
-        clip != null -> Box(modifier.padding(horizontal = kbMetrics().gapX9.dp)) {
-            SuggestionRow(listOf(clip), onPick = {
-                controller.pasteClipText(it)
-                clipStore?.latestClip = null
-            }, onClose = dismiss)
-        }
-        else -> Box(modifier) { ToolButtons(openPanel, onHideKb) }
+    Box(modifier.padding(horizontal = kbMetrics().gapX9.dp)) {
+        SuggestionRow(words, onPick, dismiss)
     }
 }
 
