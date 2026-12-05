@@ -33,5 +33,5 @@ podman run --rm --entrypoint bash -v $PWD:/project:z \
   web↔android 同步改动（同一提交改两端）用双 scope：`类型(web,android): 描述`（如 `fix(web,android): 空格候选上屏防双振动`）。
 - **web ↔ android 同步**：引擎逻辑以 web 为蓝本移植，语义一致；改一端须同步另一端，或注明「仅单端」。
   `git log --oneline | grep -E "\((web|android)\)"` 逐对对照，单端无对应即不同步。
-- 变更与现仓风格一致；android 源码零 `Log.*`。
+- 变更与现仓风格一致。
 - AI 改动先展示 `git diff`，批准后才提交。

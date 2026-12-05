@@ -129,6 +129,8 @@ object Updater {
         onProgress: (Float) -> Unit = {},
     ): Boolean = withContext(Dispatchers.IO) {
         val asset = "$RELEASE/v${meta.versionCode}/${meta.fileName}.br"
+        // 清理旧版本 APK 缓存（保留本次文件名），防止 updates/ 无限堆积占存储（实测可积 2.4GB+）。
+        apk.parentFile?.listFiles()?.forEach { if (it.isFile && it.name != apk.name) it.delete() }
         // 下载前并发探测各代理耗时（Range 64KB，与正式下载同链路），按最快优先；全失败回退固定顺序。
         val order = coroutineScope {
             PROXY_PREFIXES.map { prefix -> async { prefix to probeProxy(prefix, asset) } }.awaitAll()

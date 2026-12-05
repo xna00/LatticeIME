@@ -62,5 +62,15 @@
             android:name=".update.UpdateReceiver"
             android:exported="false" />
 
+        <!-- 存储占用自检（调试）：adb 广播触发，写数据目录文件清单到外部 files（shell 可读，无需 root）。
+             exported 仅用于让 adb shell 能触发；只写应用自身外部目录，不对外暴露数据。 -->
+        <receiver
+            android:name=".StorageDumpReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.xna.lattice.STORAGE_DUMP" />
+            </intent-filter>
+        </receiver>
+
     </application>
 </manifest>
