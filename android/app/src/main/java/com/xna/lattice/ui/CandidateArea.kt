@@ -7,6 +7,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -112,15 +114,16 @@ fun PinyinBubble(controller: NineKeyController, modifier: Modifier) {
 fun CollapsedCand(controller: NineKeyController, modifier: Modifier) {
     // 展开箭头右侧留白对齐百度（30dp 触控盒 + 8.5dp 外边距，实拍 › 中心 x≈1340 与百度对齐）。
     Row(modifier.padding(end = 8.5.dp), verticalAlignment = Alignment.CenterVertically) {
-        Row(
-            Modifier.weight(1f).fillMaxHeight().horizontalScroll(rememberScrollState()),
+        LazyRow(
+            Modifier.weight(1f).fillMaxHeight(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // 重排生效时按 rerankedOrder 渲染（显示序）；点击映射回真实候选索引。
             // 字号/字重对齐百度（cand1.cnd STYLE160/210：FONT_SIZE=57→21.4sp；首候选无字重=400、其余 300）。
             // 无容器 padding/无 gap：词对称内边距 5+5=10（等价原 spacedBy10），边缘留白=单侧 5；整行高可点。
+            // 懒加载：只 compose 可见候选（候选上百时避免每次按键全量建节点）。
             val shown = displayCands(controller.es, controller.rerankedOrder)
-            shown.forEachIndexed { i, c ->
+            itemsIndexed(shown) { i, c ->
                 val realIdx = controller.rerankedOrder?.get(i) ?: i
                 CandWord(c.text, i == 0) { controller.commitAt(realIdx) }
             }
@@ -160,34 +163,38 @@ fun ExpandedPanel(controller: NineKeyController, modifier: Modifier) {
         }
         // 候选方格：共享 1px 细灰分隔线（对齐符号面板），整格可点；长词省略。
         Column(
-            Modifier.weight(0.85f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(4.dp),
+            Modifier.weight(0.85f).fillMaxHeight().padding(4.dp),
         ) {
             val shown = displayCands(controller.es, controller.rerankedOrder)
             val line = Color(0xFFE4E4E4)
             val lineW = with(LocalDensity.current) { 1.toDp() } // 1 物理像素细线
             // 网格卡片圆角对齐百度符号面板（实测 r≈30px≈11dp）：clip 使格底不溢出 + 圆角描边。
             val cardShape = RoundedCornerShape(11.dp)
-            Column(Modifier.fillMaxWidth().clip(cardShape).border(lineW, line, cardShape)) {
-                shown.chunked(4).forEachIndexed { ri, rowCands ->
-                    if (ri > 0) Box(Modifier.fillMaxWidth().height(lineW).background(line))
-                    Row(Modifier.fillMaxWidth().height(48.dp)) {
-                        repeat(4) { ci ->
-                            if (ci > 0) Box(Modifier.width(lineW).fillMaxHeight().background(line))
-                            val item = rowCands.getOrNull(ci)
-                            Box(
-                                Modifier.weight(1f).fillMaxHeight().background(Color.White)
-                                    .then(if (item != null) Modifier.clickable {
-                                        controller.commitAt(controller.rerankedOrder?.get(ri * 4 + ci) ?: (ri * 4 + ci))
-                                    } else Modifier)
-                                    .padding(horizontal = 4.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                if (item != null) {
-                                    Text(item.text, fontSize = fixedSp(16.5f), color = KbColors.CandText,
-                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // 懒加载：每行一个 lazy item（行内 4 格 + 竖分隔线），滚动只建可见行；行间横分隔线随行。
+            val rows = shown.chunked(4)
+            Column(Modifier.fillMaxWidth().fillMaxHeight().clip(cardShape).border(lineW, line, cardShape)) {
+                LazyColumn(Modifier.fillMaxWidth().fillMaxHeight()) {
+                    itemsIndexed(rows) { ri, rowCands ->
+                        Row(Modifier.fillMaxWidth().height(48.dp)) {
+                            repeat(4) { ci ->
+                                if (ci > 0) Box(Modifier.width(lineW).fillMaxHeight().background(line))
+                                val item = rowCands.getOrNull(ci)
+                                Box(
+                                    Modifier.weight(1f).fillMaxHeight().background(Color.White)
+                                        .then(if (item != null) Modifier.clickable {
+                                            controller.commitAt(controller.rerankedOrder?.get(ri * 4 + ci) ?: (ri * 4 + ci))
+                                        } else Modifier)
+                                        .padding(horizontal = 4.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (item != null) {
+                                        Text(item.text, fontSize = fixedSp(16.5f), color = KbColors.CandText,
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
                                 }
                             }
                         }
+                        if (ri < rows.lastIndex) Box(Modifier.fillMaxWidth().height(lineW).background(line))
                     }
                 }
             }
