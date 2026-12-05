@@ -159,8 +159,8 @@ private fun QwertyKey(ch: String, sup: String?, display: String, onClick: () -> 
     // pointerInput(sup) 不重启，但上/下划与点按仍走当前 shift 态的字符，避免捕获旧闭包（如大写锁定关闭后仍出大写）。
     val curOnClick by rememberUpdatedState(onClick)
     val curOnSwipe by rememberUpdatedState(onSwipe)
-    // 上/下划阈值 ≈ 1/4 键高（约 12dp），垂直主导才触发（避免横滑/抖动误触）。
-    val swipeThresh = with(LocalDensity.current) { 12.dp.toPx() }
+    // 上/下划阈值（SWIPE_THRESH_DP，约 2/5 键高），垂直主导才触发（避免横滑/抖动误触）。
+    val swipeThresh = with(LocalDensity.current) { SWIPE_THRESH_DP.dp.toPx() }
     Box(
         modifier.clip(shape).background(if (pressed) darken(KbColors.Key) else KbColors.Key)
             .pointerInput(sup) {

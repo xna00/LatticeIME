@@ -75,8 +75,8 @@ fun RepeatKeySurface(
 ) {
     var pressed by remember { mutableStateOf(false) }
     var longPressed by remember { mutableStateOf(false) }
-    // 上划阈值 ≈ 16dp（约 1/4 键高）：垂直主导且向上超阈值才触发，避免横滑/抖动误触。
-    val swipeThresh = with(androidx.compose.ui.platform.LocalDensity.current) { 16.dp.toPx() }
+    // 上划阈值（SWIPE_THRESH_DP，约 2/5 键高）：垂直主导且向上超阈值才触发，避免横滑/抖动误触。
+    val swipeThresh = with(androidx.compose.ui.platform.LocalDensity.current) { SWIPE_THRESH_DP.dp.toPx() }
     // 长按重复：pressed 期间 500ms 后每 60ms 一次；pressed 结束（松手/上划）自动取消。
     LaunchedEffect(pressed) {
         if (pressed) {

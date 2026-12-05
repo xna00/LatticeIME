@@ -131,8 +131,8 @@ fun Grid(controller: NineKeyController, modifier: Modifier) {
 @Composable
 fun GridKey(d: String, controller: NineKeyController, modifier: Modifier) {
     var pressed by remember { mutableStateOf(false) }
-    // 上划阈值 ≈ 1/4 键高（约 12dp），上滑 + 垂直主导才触发（避免横滑/抖动误触）。
-    val swipeThresh = with(LocalDensity.current) { 12.dp.toPx() }
+    // 上划阈值（SWIPE_THRESH_DP，约 2/5 键高），上滑 + 垂直主导才触发（避免横滑/抖动误触）。
+    val swipeThresh = with(LocalDensity.current) { SWIPE_THRESH_DP.dp.toPx() }
     Box(
         modifier.clip(shape).background(if (pressed) darken(KbColors.Key) else KbColors.Key)
             .pointerInput(d) {
