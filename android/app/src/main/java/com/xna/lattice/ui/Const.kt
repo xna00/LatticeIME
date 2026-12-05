@@ -119,6 +119,11 @@ val GRID_LABELS = mapOf(
 /** 未输入拼音时，九键拼音区（左列）显示的常用符号，点按直接上屏。 */
 val COMMON_SYMBOLS = listOf("，", "。", "、", "？", "！", "：")
 
+/** 邮箱域名候选（上屏 `@` 后顶栏联想；与 web/src/emailAssoc.ts 保持同步）。 */
+val EMAIL_SUFFIXES = listOf(
+    "gmail.com", "outlook.com", "qq.com", "163.com", "126.com", "sina.com",
+    "foxmail.com", "hotmail.com", "yahoo.com", "icloud.com", "139.com", "189.com",
+)
 
 // ---- 英文 QWERTY（移植自 web/src/ui/const.ts QWERTY_ROWS/QWERTY_SUP_*） ----
 

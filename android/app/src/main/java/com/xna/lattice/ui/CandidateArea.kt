@@ -209,8 +209,13 @@ fun ExpandedPanel(controller: NineKeyController, modifier: Modifier) {
  *  LocalClipboardStore.current 非空且 latestClip 非空 → 其后追加剪贴板候选项（`贴` + 文本，点按粘贴并重置，× 收起并重置）；
  *  仅剪贴板候选（无联想）时行前缀为 `贴`（替换空态工具条，见 CandArea 分支）。 */
 @Composable
-fun AssocRow(controller: NineKeyController) {
-    val hasAssoc = controller.suggestions.isNotEmpty()
+fun AssocRow(
+    controller: NineKeyController,
+    words: List<String> = controller.suggestions,
+    onPick: (String) -> Unit = controller::commitAssoc,
+    onClose: () -> Unit = { controller.closeSuggestions() },
+) {
+    val hasAssoc = words.isNotEmpty()
     val clipStore = LocalClipboardStore.current
     val clipText = clipStore?.latestClip
     Row(
@@ -224,9 +229,9 @@ fun AssocRow(controller: NineKeyController) {
         ) {
             // 与候选栏词样式对齐：字号 21.4f、首词 CandBlue+Normal 其余 CandText+Light、间距 5+5=10（无 gap）、
             // 整行高可点；「联」前缀 + × 收起为联想行特有。
-            if (hasAssoc) controller.suggestions.forEachIndexed { i, w ->
+            if (hasAssoc) words.forEachIndexed { i, w ->
                 Box(
-                    Modifier.fillMaxHeight().clickable { controller.commitAssoc(w) }.padding(horizontal = 5.dp),
+                    Modifier.fillMaxHeight().clickable { onPick(w) }.padding(horizontal = 5.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(w, fontSize = fixedSp(21.4f),
@@ -248,7 +253,7 @@ fun AssocRow(controller: NineKeyController) {
             Text("×", fontSize = fixedSp(18f), color = Color(0xFF9E9EA6))
         }
         if (hasAssoc) Box(
-            Modifier.fillMaxHeight().clickable { controller.tap(); controller.closeSuggestions() }.padding(horizontal = 8.dp),
+            Modifier.fillMaxHeight().clickable { controller.tap(); onClose() }.padding(horizontal = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text("×", fontSize = fixedSp(18f), color = Color(0xFF9E9EA6))
@@ -305,10 +310,15 @@ fun ToolBarWithClip(
     openPanel: (KbPanel) -> Unit,
     onHideKb: () -> Unit = {},
     modifier: Modifier = Modifier.fillMaxSize(),
+    suggestions: List<String> = controller.suggestions,
+    onPickAssoc: (String) -> Unit = controller::commitAssoc,
+    onCloseAssoc: () -> Unit = { controller.closeSuggestions() },
 ) {
     val clip = LocalClipboardStore.current?.latestClip
-    if (controller.suggestions.isNotEmpty() || clip != null) {
-        Box(modifier.padding(horizontal = kbMetrics().gapX9.dp)) { AssocRow(controller) }
+    if (suggestions.isNotEmpty() || clip != null) {
+        Box(modifier.padding(horizontal = kbMetrics().gapX9.dp)) {
+            AssocRow(controller, words = suggestions, onPick = onPickAssoc, onClose = onCloseAssoc)
+        }
     } else {
         Box(modifier) { ToolButtons(openPanel, onHideKb) }
     }

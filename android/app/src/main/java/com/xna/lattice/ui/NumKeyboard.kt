@@ -42,12 +42,17 @@ fun NumKeyboard(
     val gapX = m.gapX.dp
     val imeAction by ImeStatusBus.imeAction
     val actionLabel = editorActionLabel(imeAction)
+    // 文本上屏统一入口：振动 + 上屏 + 通知 controller（上屏 `@` 后显示邮箱域名候选）。
+    val key: (String) -> Unit = { d -> host.vibrate(); host.commitText(d); controller.onTextCommitted(d) }
     PanelShell {
         Box(Modifier.fillMaxWidth().height(m.candH.dp)) {
             ToolBarWithClip(
                 controller = controller,
                 openPanel = { p -> controller.tap(); setPanel(p) },
                 onHideKb = { controller.tap(); onHideKb() },
+                suggestions = controller.emailSuggestions,
+                onPickAssoc = controller::pickEmailDomain,
+                onCloseAssoc = controller::clearEmailSuggestions,
             )
         }
         Spacer(Modifier.height(m.candGap.dp))
@@ -65,7 +70,7 @@ fun NumKeyboard(
                     ) {
                         // 4 个符号（各占 1/4 区域高，紧贴无 gap）可上下滚动；不与数字行对齐。
                         NUM_COMMON_SYMBOLS.forEach { s ->
-                            KeySurface(Modifier.fillMaxWidth().height(((rowH * 3f + m.gapX * 2f) / 4f).dp), Color.Transparent, onClick = { host.vibrate(); host.commitText(s) }) {
+                            KeySurface(Modifier.fillMaxWidth().height(((rowH * 3f + m.gapX * 2f) / 4f).dp), Color.Transparent, onClick = { key(s) }) {
                                 Text(s, fontSize = fixedSp(16.125f), color = KbColors.CandText)
                             }
                         }
@@ -75,30 +80,30 @@ fun NumKeyboard(
                 // 列2：1 4 7 返回
                 Column(Modifier.weight(226f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gapX)) {
                     for (d in listOf("1", "4", "7")) {
-                        KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Key, onClick = { host.vibrate(); host.commitText(d) }) { Text(d, fontSize = fixedSp(18.75f), color = KbColors.CandText) }
+                        KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Key, onClick = { key(d) }) { Text(d, fontSize = fixedSp(18.75f), color = KbColors.CandText) }
                     }
                     KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onClick = { host.vibrate(); onBack() }) { Text("返回", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
                 }
                 // 列3：2 5 8 0
                 Column(Modifier.weight(226f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gapX)) {
                     for (d in listOf("2", "5", "8")) {
-                        KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Key, onClick = { host.vibrate(); host.commitText(d) }) { Text(d, fontSize = fixedSp(18.75f), color = KbColors.CandText) }
+                        KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Key, onClick = { key(d) }) { Text(d, fontSize = fixedSp(18.75f), color = KbColors.CandText) }
                     }
-                    KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Key, onClick = { host.vibrate(); host.commitText("0") }) { Text("0", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
+                    KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Key, onClick = { key("0") }) { Text("0", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
                 }
                 // 列4：3 6 9 空格
                 Column(Modifier.weight(226f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gapX)) {
                     for (d in listOf("3", "6", "9")) {
-                        KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Key, onClick = { host.vibrate(); host.commitText(d) }) { Text(d, fontSize = fixedSp(18.75f), color = KbColors.CandText) }
+                        KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Key, onClick = { key(d) }) { Text(d, fontSize = fixedSp(18.75f), color = KbColors.CandText) }
                     }
-                    KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Key, onClick = { host.vibrate(); host.commitText(" ") }, desc = "空格") { Text("空格", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
+                    KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Key, onClick = { key(" ") }, desc = "空格") { Text("空格", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
                 }
                 // 列5：⌫ . @ 确认
                 Column(Modifier.weight(150f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gapX)) {
-                    RepeatKeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onPress = { host.vibrate(); host.backspaceChar() }, onSwipeUp = { host.vibrate(); host.clearInput() }, desc = "退格") { BackspaceIcon() }
-                    KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onClick = { host.vibrate(); host.commitText(".") }) { Text(".", fontSize = fixedSp(16.125f), color = KbColors.CandText) }
-                    KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onClick = { host.vibrate(); host.commitText("@") }) { Text("@", fontSize = fixedSp(16.125f), color = KbColors.CandText) }
-                    KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Blue, onClick = { host.vibrate(); host.performImeAction() }, desc = actionLabel ?: "确认") {
+                    RepeatKeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onPress = { host.vibrate(); controller.clearEmailSuggestions(); host.backspaceChar() }, onSwipeUp = { host.vibrate(); host.clearInput() }, desc = "退格") { BackspaceIcon() }
+                    KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onClick = { key(".") }) { Text(".", fontSize = fixedSp(16.125f), color = KbColors.CandText) }
+                    KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onClick = { key("@") }) { Text("@", fontSize = fixedSp(16.125f), color = KbColors.CandText) }
+                    KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Blue, onClick = { host.vibrate(); controller.clearEmailSuggestions(); host.performImeAction() }, desc = actionLabel ?: "确认") {
                         Text(actionLabel ?: "确认", fontSize = fixedSp(16.5f), color = Color.White, fontWeight = FontWeight.SemiBold)
                     }
                 }

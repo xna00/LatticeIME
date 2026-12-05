@@ -136,7 +136,7 @@ fun LatticeImeRoot(
         val lifecycle = LocalLifecycleOwner.current.lifecycle
         DisposableEffect(lifecycle) {
             val obs = LifecycleEventObserver { _, event ->
-                if (event == Lifecycle.Event.ON_PAUSE) { panel = KbPanel.Nine; panelStack.clear() }
+                if (event == Lifecycle.Event.ON_PAUSE) { panel = KbPanel.Nine; panelStack.clear(); controller.clearEmailSuggestions() }
             }
             lifecycle.addObserver(obs)
             onDispose { lifecycle.removeObserver(obs) }
@@ -147,10 +147,11 @@ fun LatticeImeRoot(
         val openPanel: (KbPanel) -> Unit = { p ->
             val isOverlay = p == KbPanel.Num || p == KbPanel.Symbols || p == KbPanel.Emoji || p == KbPanel.Settings || p == KbPanel.Cursor || p == KbPanel.Clip || p == KbPanel.Voice
             if (isOverlay && !(p == KbPanel.Emoji && panel == KbPanel.Num) && !(p == KbPanel.Clip && panel == KbPanel.Cursor)) panelStack.add(panel)
+            controller.clearEmailSuggestions()
             panel = p
         }
         // 覆盖面板「返回/关闭」：弹栈回源（栈空兜底回九键）。
-        val closeOverlay: () -> Unit = { panel = panelStack.removeLastOrNull() ?: KbPanel.Nine }
+        val closeOverlay: () -> Unit = { controller.clearEmailSuggestions(); panel = panelStack.removeLastOrNull() ?: KbPanel.Nine }
         // 左下角「切换输入法」按钮开关（app 主界面设置；ImeSettings 已在 onCreate 载入）。
         // 读总线状态：AppScreen 改动即时触发本窗口重组（无需重开键盘）。
         val showImeSwitch by ImeStatusBus.showImeSwitch

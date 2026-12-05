@@ -91,6 +91,9 @@ class NineKeyController(
         private set
     var suggestions by mutableStateOf<List<String>>(emptyList())
         private set
+    /** 邮箱域名候选（上屏 `@` 后显示；空=不显示）。与中文联想分开，避免互相覆盖。 */
+    var emailSuggestions by mutableStateOf<List<String>>(emptyList())
+        private set
     /** 声韵提示开关：总线共享（MainActivity 设置 ↔ 键盘渲染；持久化见 ImeSettings）。 */
     val keyHints get() = ImeStatusBus.keyHints.value
 
@@ -333,6 +336,20 @@ class NineKeyController(
     }
 
     fun closeSuggestions() { suggestions = emptyList() }
+
+    /** 文本上屏后调用：`@` → 显示邮箱域名候选；其它字符 → 清空（域名候选只在刚上屏 @ 后有效）。 */
+    fun onTextCommitted(text: String) {
+        emailSuggestions = if (text.endsWith("@")) EMAIL_SUFFIXES else emptyList()
+    }
+
+    /** 点邮箱域名：补全到光标处（纯 editor，不触发中文联想/词频）。 */
+    fun pickEmailDomain(domain: String) {
+        host.vibrate()
+        host.commitText(domain)
+        emailSuggestions = emptyList()
+    }
+
+    fun clearEmailSuggestions() { emailSuggestions = emptyList() }
     fun expandCandidates(v: Boolean) { candExpanded = v }
 
     /** 纯 UI 动作（面板切换/候选展开等）的按键反馈：统一在这里震动。 */

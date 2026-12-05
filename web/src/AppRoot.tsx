@@ -7,8 +7,9 @@
 import { Component, Suspense, useCallback, useRef, useState, type ReactNode } from "react";
 import { clearUser, clearUserLexicon } from "./user.js";
 import { KEY_HINTS_STORE, type Keyboard } from "./ui/const.js";
+import { EMAIL_SUFFIXES } from "./emailAssoc.js";
 import { copyStatus } from "./ui/helpers.js";
-import { ToolButtons } from "./ui/CandArea.js";
+import { AssocRow, ToolButtons } from "./ui/CandArea.js";
 import { NineKeys } from "./ui/NineKeys.js";
 import { NumKeyboard } from "./ui/NumKeyboard.js";
 import { Qwerty } from "./ui/Qwerty.js";
@@ -40,15 +41,20 @@ export function AppRoot() {
   const keyboardStack = useRef<Keyboard[]>([]);
   const [keyHints, setKeyHints] = useState(() => localStorage.getItem(KEY_HINTS_STORE) === "1");
   const [aiRerank, setAiRerank] = useState(() => localStorage.getItem("lattice.aiRerank") === "1");
+  // 邮箱域名候选：上屏 `@` 后显示（其它字符/退格/切面板清空）；与九键中文联想互不影响。
+  const [emailSugg, setEmailSugg] = useState<readonly string[]>([]);
   // 状态栏文本（NineKeys 上报，仅复制按钮读取 → ref 避免重渲染）。
   const statusRef = useRef("");
 
   // ---- 事件处理器（editor 层，各键盘共用） ----
   const commitText = (text: string) => {
     setEditor((prev) => prev + text);
+    // 上屏 `@` → 显示邮箱域名候选；其它上屏（含点选域名本身）→ 清空。
+    setEmailSugg(text.endsWith("@") ? EMAIL_SUFFIXES : []);
   };
   const backspaceChar = () => {
     setEditor((prev) => prev.slice(0, -1));
+    setEmailSugg([]);
   };
   const onStatusChange = useCallback((s: string) => { statusRef.current = s; }, []);
 
@@ -57,11 +63,18 @@ export function AppRoot() {
   const openOverlay = (kb: "num" | "symbols" | "emoji") => {
     if (!(kb === "emoji" && keyboard === "num")) keyboardStack.current.push(keyboard);
     setKeyboard(kb);
+    setEmailSugg([]);
   };
   /** 覆盖键盘「返回/关闭」：弹栈回源（栈空兜底回九键）。 */
-  const closeOverlay = () => setKeyboard(keyboardStack.current.pop() ?? "9keys");
+  const closeOverlay = () => {
+    setKeyboard(keyboardStack.current.pop() ?? "9keys");
+    setEmailSugg([]);
+  };
   /** 中/英切换：九键 ↔ QWERTY（es 随 NineKeys 卸载复位）。 */
-  const toggleKeyboard = () => setKeyboard(keyboard === "qwerty" ? "9keys" : "qwerty");
+  const toggleKeyboard = () => {
+    setKeyboard(keyboard === "qwerty" ? "9keys" : "qwerty");
+    setEmailSugg([]);
+  };
 
   // 九键/QWERTY 工具条含 emoji 入口；数字面板不接（对齐 android，用户要求）。
   const toolButtons = <ToolButtons keyHints={keyHints} aiRerank={aiRerank}
@@ -73,6 +86,11 @@ export function AppRoot() {
     onHints={() => { setKeyHints(!keyHints); localStorage.setItem(KEY_HINTS_STORE, keyHints ? "0" : "1"); }}
     onAi={() => { setAiRerank(!aiRerank); localStorage.setItem("lattice.aiRerank", aiRerank ? "0" : "1"); }}
   />
+  // 上屏 `@` 后：顶栏显示邮箱域名候选（复用 AssocRow，前缀「联」）；否则用原工具条。
+  const withEmailAssoc = (fallback: ReactNode): ReactNode =>
+    emailSugg.length > 0
+      ? <AssocRow words={emailSugg} onPick={(w) => commitText(w)} onClose={() => setEmailSugg([])} />
+      : fallback;
   return (
     <div className="w-full max-w-[375px] mx-auto h-full flex flex-col gap-2">
       <Toolbar
@@ -94,13 +112,13 @@ export function AppRoot() {
           <EmojiKeyboard onSymbol={commitText} onClose={closeOverlay} />
         ) : keyboard === "qwerty" ? (
           <Qwerty
-            candArea={toolButtons}
+            candArea={withEmailAssoc(toolButtons)}
             onKey={(ch) => commitText(ch)} onBackspace={backspaceChar}
             onNum={() => openOverlay("num")} onToggleKb={toggleKeyboard} onEnter={() => commitText("\n")} onSymbols={() => openOverlay("symbols")}
           />
         ) : keyboard === "num" ? (
           <NumKeyboard
-            candArea={toolButtonsPlain} onKey={commitText} onBackspace={backspaceChar} onSpace={() => commitText(" ")}
+            candArea={withEmailAssoc(toolButtonsPlain)} onKey={commitText} onBackspace={backspaceChar} onSpace={() => commitText(" ")}
             onConfirm={() => commitText("\n")} onSymbols={() => openOverlay("symbols")}
             onBack={closeOverlay}
           />
