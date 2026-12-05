@@ -5,8 +5,6 @@ package com.xna.lattice.ui
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Arrangement
@@ -33,15 +31,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.input.pointer.changedToUp
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 
 import com.xna.lattice.R
@@ -53,7 +47,6 @@ import com.xna.lattice.core.initialOf
 import com.xna.lattice.core.initialsOf
 import com.xna.lattice.core.keyHint
 import com.xna.lattice.core.syllablesOf
-import kotlin.math.abs
 
 /** 九键键盘根：候选区（可展开成面板）+ 键区 + 底行（纯 285dp 内容；底部 nav 留白由 LatticeImeRoot 统一加）。 */
 @Composable
@@ -127,40 +120,17 @@ fun Grid(controller: NineKeyController, modifier: Modifier) {
     }
 }
 
-/** 九键数字键：点按 → 拼音组合；上划 → 直接上屏该数字。手势同 QwertyKey（垂直主导、>12dp 阈值）。 */
+/** 九键数字键：点按 → 拼音组合；上划 → 直接上屏该数字。手势走公共 keySwipe（垂直主导、SWIPE_THRESH_DP 阈值）。 */
 @Composable
 fun GridKey(d: String, controller: NineKeyController, modifier: Modifier) {
     var pressed by remember { mutableStateOf(false) }
-    // 上划阈值（SWIPE_THRESH_DP，约 2/5 键高），上滑 + 垂直主导才触发（避免横滑/抖动误触）。
-    val swipeThresh = with(LocalDensity.current) { SWIPE_THRESH_DP.dp.toPx() }
     Box(
         modifier.clip(shape).background(if (pressed) darken(KbColors.Key) else KbColors.Key)
-            .pointerInput(d) {
-                awaitEachGesture {
-                    val down = awaitFirstDown()
-                    pressed = true
-                    var swiped = false
-                    var totalDy = 0f
-                    var totalDx = 0f
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.first { it.id == down.id }
-                        if (change.changedToUp()) {
-                            if (!swiped) controller.onKey(d) // 未上划 → 点按（拼音组合）
-                            pressed = false
-                            break
-                        }
-                        totalDy += change.positionChange().y
-                        totalDx += change.positionChange().x
-                        if (!swiped && totalDy < -swipeThresh && abs(totalDy) > abs(totalDx)) {
-                            swiped = true
-                            controller.digit(d) // 上划 → 直接上屏数字
-                            pressed = false
-                        }
-                        if (swiped) change.consume()
-                    }
-                }
-            },
+            .keySwipe(
+                onPressChange = { pressed = it },
+                onTap = { controller.onKey(d) }, // 未上划 → 点按（拼音组合）
+                onSwipeUp = { controller.digit(d) }, // 上划 → 直接上屏数字
+            ),
         contentAlignment = Alignment.Center,
     ) {
         val h = keyHint(controller.scheme, d)

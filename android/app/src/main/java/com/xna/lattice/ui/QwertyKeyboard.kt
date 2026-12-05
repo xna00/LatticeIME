@@ -3,8 +3,6 @@ package com.xna.lattice.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,17 +28,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.input.pointer.changedToUp
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.xna.lattice.ImeStatusBus
 import com.xna.lattice.R
-import kotlin.math.abs
 
 /** QWERTY 行2 缩进 = 横隙 × 此系数：使行2 键宽 = 行1 键宽 → s 落在 w/e 中线（标准阶梯错位）。
  *  推导 indent=(W-GX)/20=3.5503·GX（W=屏宽、GX=横隙）；随宽度缩放保持 s=(w+e)/2。 */
@@ -156,38 +149,17 @@ private fun QwertyKey(ch: String, sup: String?, display: String, onClick: () -> 
     }
     var pressed by remember { mutableStateOf(false) }
     // 手势闭包经 rememberUpdatedState 引用最新值：shift 切换（onClick/onSwipe 换新 lambda）时
-    // pointerInput(sup) 不重启，但上/下划与点按仍走当前 shift 态的字符，避免捕获旧闭包（如大写锁定关闭后仍出大写）。
+    // keySwipe 不重启，但上/下划与点按仍走当前 shift 态的字符，避免捕获旧闭包（如大写锁定关闭后仍出大写）。
     val curOnClick by rememberUpdatedState(onClick)
     val curOnSwipe by rememberUpdatedState(onSwipe)
-    // 上/下划阈值（SWIPE_THRESH_DP，约 2/5 键高），垂直主导才触发（避免横滑/抖动误触）。
-    val swipeThresh = with(LocalDensity.current) { SWIPE_THRESH_DP.dp.toPx() }
     Box(
         modifier.clip(shape).background(if (pressed) darken(KbColors.Key) else KbColors.Key)
-            .pointerInput(sup) {
-                awaitEachGesture {
-                    val down = awaitFirstDown()
-                    pressed = true
-                    var swiped = false
-                    var totalDy = 0f
-                    var totalDx = 0f
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.first { it.id == down.id }
-                        if (change.changedToUp()) {
-                            if (!swiped) curOnClick() // 未划动 → 点按字母
-                            pressed = false
-                            break
-                        }
-                        totalDy += change.positionChange().y
-                        totalDx += change.positionChange().x
-                        if (!swiped && abs(totalDy) > abs(totalDx)) {
-                            if (totalDy < -swipeThresh) { swiped = true; curOnSwipe(sup); pressed = false } // 上划 → 上标符号
-                            else if (totalDy > swipeThresh) { swiped = true; curOnSwipe(ch.uppercase()); pressed = false } // 下划 → 大写字母
-                        }
-                        if (swiped) change.consume()
-                    }
-                }
-            },
+            .keySwipe(
+                onPressChange = { pressed = it },
+                onTap = { curOnClick() }, // 未划动 → 点按字母
+                onSwipeUp = { curOnSwipe(sup) }, // 上划 → 上标符号
+                onSwipeDown = { curOnSwipe(ch.uppercase()) }, // 下划 → 大写字母
+            ),
         contentAlignment = Alignment.Center,
     ) {
         // 上标/字母两格布局：上标格 weight 2（40%）基线对齐（BottomCenter）、字母格 weight 3（60%）居中。

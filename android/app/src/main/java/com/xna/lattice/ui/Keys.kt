@@ -19,6 +19,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,6 +31,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -61,6 +63,56 @@ fun KeySurface(
     ) { content() }
 }
 
+/** 键盘按键公共竖直手势：按下回调 true → 上/下划超阈值触发（垂直主导）→ 未划动松手点按。
+ *  三处复用：QWERTY（上划符号/下划大写）、九键（上划数字）、退格（上划清空）。
+ *  上/下划仅当对应回调非空才触发，否则视为点按；阈值 SWIPE_THRESH_DP。 */
+@Composable
+internal fun Modifier.keySwipe(
+    onPressChange: (Boolean) -> Unit,
+    onTap: () -> Unit,
+    onSwipeUp: (() -> Unit)? = null,
+    onSwipeDown: (() -> Unit)? = null,
+): Modifier {
+    val press by rememberUpdatedState(onPressChange)
+    val tap by rememberUpdatedState(onTap)
+    val swipeUp by rememberUpdatedState(onSwipeUp)
+    val swipeDown by rememberUpdatedState(onSwipeDown)
+    val thresh = with(LocalDensity.current) { SWIPE_THRESH_DP.dp.toPx() }
+    return pointerInput(thresh) {
+        awaitEachGesture {
+            val down = awaitFirstDown()
+            press(true)
+            var swiped = false
+            var totalDy = 0f
+            var totalDx = 0f
+            while (true) {
+                val event = awaitPointerEvent()
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                if (change.changedToUp()) {
+                    if (!swiped) tap() // 未划动 → 点按
+                    press(false)
+                    break
+                }
+                totalDy += change.positionChange().y
+                totalDx += change.positionChange().x
+                if (!swiped && abs(totalDy) > abs(totalDx)) {
+                    val cb = when {
+                        totalDy < -thresh && swipeUp != null -> swipeUp // 上划
+                        totalDy > thresh && swipeDown != null -> swipeDown // 下划
+                        else -> null
+                    }
+                    if (cb != null) {
+                        swiped = true
+                        cb.invoke()
+                        press(false)
+                    }
+                }
+                if (swiped) change.consume()
+            }
+        }
+    }
+}
+
 /** 长按连续重复键面（退格）：单击立即删除一次；长按 500ms 后每 60ms 连续重复，松手取消。
  *  onSwipeUp 非空时支持上划手势（垂直主导 + 向上超阈值）→ 触发回调（如退格上划清空输入框）；
  *  上划不触发单击/长按重复。 */
@@ -75,8 +127,6 @@ fun RepeatKeySurface(
 ) {
     var pressed by remember { mutableStateOf(false) }
     var longPressed by remember { mutableStateOf(false) }
-    // 上划阈值（SWIPE_THRESH_DP，约 2/5 键高）：垂直主导且向上超阈值才触发，避免横滑/抖动误触。
-    val swipeThresh = with(androidx.compose.ui.platform.LocalDensity.current) { SWIPE_THRESH_DP.dp.toPx() }
     // 长按重复：pressed 期间 500ms 后每 60ms 一次；pressed 结束（松手/上划）自动取消。
     LaunchedEffect(pressed) {
         if (pressed) {
@@ -93,35 +143,11 @@ fun RepeatKeySurface(
     Box(
         modifier.semantics { if (desc != null) contentDescription = desc }
             .clip(shape).background(if (pressed) darken(bg) else bg)
-            .pointerInput(onSwipeUp, onPress) {
-                awaitEachGesture {
-                    val down = awaitFirstDown()
-                    pressed = true
-                    longPressed = false
-                    var swiped = false
-                    var totalDy = 0f
-                    var totalDx = 0f
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (change.changedToUp()) {
-                            if (!swiped && !longPressed) onPress() // 未划动且未长按 → 单击删除一次
-                            pressed = false
-                            break
-                        }
-                        totalDy += change.positionChange().y
-                        totalDx += change.positionChange().x
-                        // 上划（垂直主导 + 向上超阈值）→ onSwipeUp，不触发点击/长按。
-                        if (onSwipeUp != null && !swiped && abs(totalDy) > abs(totalDx) && totalDy < -swipeThresh) {
-                            swiped = true
-                            change.consume()
-                            pressed = false
-                            onSwipeUp()
-                            break
-                        }
-                    }
-                }
-            },
+            .keySwipe(
+                onPressChange = { p -> pressed = p; if (p) longPressed = false },
+                onTap = { if (!longPressed) onPress() }, // 未划动且未长按 → 单击删除一次
+                onSwipeUp = onSwipeUp, // 上划清空（不触发点击/长按）
+            ),
         contentAlignment = Alignment.Center,
     ) { content() }
 }
