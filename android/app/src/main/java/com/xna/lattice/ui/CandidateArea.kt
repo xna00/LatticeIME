@@ -299,6 +299,38 @@ fun ToolButtons(
     }
 }
 
+/** 顶栏：有剪贴板候选（最新复制文本）则独占显示「贴」候选（点贴=粘贴、× 收起清除），否则显示工具条。
+ *  供不走 CandArea 的面板（QWERTY/123 等）复用，使复制内容候选在这些面板也可用（行为对齐九键 AssocRow 剪贴板分支）。 */
+@Composable
+fun ToolBarWithClip(
+    controller: NineKeyController,
+    openPanel: (KbPanel) -> Unit,
+    onHideKb: () -> Unit = {},
+) {
+    val clipStore = LocalClipboardStore.current
+    val clipText = clipStore?.latestClip
+    if (clipText != null) {
+        Row(
+            Modifier.fillMaxSize().padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                ClipCand(clipText, onPaste = {
+                    controller.pasteClipText(clipText)
+                    clipStore?.latestClip = null
+                })
+            }
+            // × = 收起并重置最新复制文本（下次复制重新出现），同九键 AssocRow 的剪贴板 × 行为。
+            Box(
+                Modifier.fillMaxHeight().clickable { controller.tap(); clipStore?.latestClip = null }.padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text("×", fontSize = fixedSp(18f), color = Color(0xFF9E9EA6)) }
+        }
+    } else {
+        ToolButtons(openPanel, onHideKb)
+    }
+}
+
 /** 工具条一项：图标 + 无障碍描述 + 点击动作（未实现的功能给空动作，保留按压反馈）。 */
 private class Tool(val icon: Int, val desc: String?, val onClick: () -> Unit = {})
 

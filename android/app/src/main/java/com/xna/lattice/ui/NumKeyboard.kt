@@ -44,7 +44,8 @@ fun NumKeyboard(
     val actionLabel = editorActionLabel(imeAction)
     PanelShell {
         Box(Modifier.fillMaxWidth().height(m.candH.dp)) {
-            ToolButtons(
+            ToolBarWithClip(
+                controller = controller,
                 openPanel = { p -> controller.tap(); setPanel(p) },
                 onHideKb = { controller.tap(); onHideKb() },
             )
