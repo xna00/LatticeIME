@@ -84,7 +84,7 @@ fun QwertyKeyboard(
                 QWERTY_ROWS[2].forEachIndexed { i, ch ->
                     QwertyKey(ch, QWERTY_SUP_ROW2.getOrNull(i), letter(ch), { typeChar(letter(ch)) }, typeChar, Modifier.weight(1f).fillMaxHeight())
                 }
-                RepeatKeySurface(Modifier.weight(SHIFT_WEIGHT).fillMaxHeight(), KbColors.Gray, onPress = { host.vibrate(); controller.clearTopBarSuggestions(); host.backspaceChar() }, onSwipeUp = { host.vibrate(); host.clearInput() }, desc = "退格") {
+                RepeatKeySurface(Modifier.weight(SHIFT_WEIGHT).fillMaxHeight(), KbColors.Gray, onPress = { host.vibrate(); controller.clearTopBarSuggestions(); host.backspaceChar() }, onSwipeUp = { host.vibrate(); controller.clearTopBarSuggestions(); host.clearInput() }, desc = "退格") {
                     BackspaceIcon()
                 }
             }

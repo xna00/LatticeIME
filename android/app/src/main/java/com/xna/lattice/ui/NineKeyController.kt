@@ -251,6 +251,7 @@ class NineKeyController(
     /** 退格上划：清空当前输入框全部文本（九键退格键手势；直接走 host，不碰组合/撤销栈）。 */
     fun clearInputField() {
         host.vibrate()
+        clearTopBarSuggestions()
         host.clearInput()
     }
 

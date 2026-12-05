@@ -97,7 +97,7 @@ fun NumKeyboard(
                 }
                 // 列5：⌫ . @ 确认
                 Column(Modifier.weight(150f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gapX)) {
-                    RepeatKeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onPress = { host.vibrate(); controller.clearTopBarSuggestions(); host.backspaceChar() }, onSwipeUp = { host.vibrate(); host.clearInput() }, desc = "退格") { BackspaceIcon() }
+                    RepeatKeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onPress = { host.vibrate(); controller.clearTopBarSuggestions(); host.backspaceChar() }, onSwipeUp = { host.vibrate(); controller.clearTopBarSuggestions(); host.clearInput() }, desc = "退格") { BackspaceIcon() }
                     KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onClick = { key(".") }) { Text(".", fontSize = fixedSp(16.125f), color = KbColors.CandText) }
                     KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onClick = { key("@") }) { Text("@", fontSize = fixedSp(16.125f), color = KbColors.CandText) }
                     KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Blue, onClick = { host.vibrate(); controller.clearTopBarSuggestions(); host.performImeAction() }, desc = actionLabel ?: "确认") {
