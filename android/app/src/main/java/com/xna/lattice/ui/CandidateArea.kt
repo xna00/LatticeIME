@@ -56,7 +56,6 @@ fun CandArea(
     LaunchedEffect(controller.hasPinyin) {
         if (controller.hasPinyin) clipStore?.latestClip = null
     }
-    val clip = clipStore?.latestClip
     if (controller.hasPinyin) {
         // 拼音串已移到悬浮气泡（键盘根 Box），候选行/面板独占候选栏，不占流。
         Box(modifier.padding(horizontal = gapX9)) {
@@ -69,15 +68,14 @@ fun CandArea(
                 else -> CollapsedCand(controller, Modifier.fillMaxSize())
             }
         }
-    } else if (controller.suggestions.isNotEmpty() || clip != null) {
-        Box(modifier.padding(horizontal = gapX9)) { AssocRow(controller) }
     } else {
-        Box(modifier) {
-            ToolButtons(
-                openPanel = { p -> controller.tap(); openPanel(p) },
-                onHideKb = { controller.tap(); onHideKb() },
-            )
-        } // 工具条全宽（自定内边距，不受键区间隙影响）
+        // 无拼音：有联想/剪贴板候选 → AssocRow（联/贴），否则工具条（统一逻辑见 ToolBarWithClip）。
+        ToolBarWithClip(
+            controller = controller,
+            openPanel = { p -> controller.tap(); openPanel(p) },
+            onHideKb = { controller.tap(); onHideKb() },
+            modifier = modifier,
+        )
     }
 }
 
@@ -299,35 +297,20 @@ fun ToolButtons(
     }
 }
 
-/** 顶栏：有剪贴板候选（最新复制文本）则独占显示「贴」候选（点贴=粘贴、× 收起清除），否则显示工具条。
- *  供不走 CandArea 的面板（QWERTY/123 等）复用，使复制内容候选在这些面板也可用（行为对齐九键 AssocRow 剪贴板分支）。 */
+/** 顶栏（无拼音时）：有联想词或剪贴板候选（最新复制文本）→ AssocRow（`联`词 / `贴`文本；
+ *  点贴=粘贴、× 收起清除）；否则工具条。九键 CandArea 与 QWERTY/123 顶栏共用，剪贴板候选只此一处实现。 */
 @Composable
 fun ToolBarWithClip(
     controller: NineKeyController,
     openPanel: (KbPanel) -> Unit,
     onHideKb: () -> Unit = {},
+    modifier: Modifier = Modifier.fillMaxSize(),
 ) {
-    val clipStore = LocalClipboardStore.current
-    val clipText = clipStore?.latestClip
-    if (clipText != null) {
-        Row(
-            Modifier.fillMaxSize().padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                ClipCand(clipText, onPaste = {
-                    controller.pasteClipText(clipText)
-                    clipStore?.latestClip = null
-                })
-            }
-            // × = 收起并重置最新复制文本（下次复制重新出现），同九键 AssocRow 的剪贴板 × 行为。
-            Box(
-                Modifier.fillMaxHeight().clickable { controller.tap(); clipStore?.latestClip = null }.padding(horizontal = 8.dp),
-                contentAlignment = Alignment.Center,
-            ) { Text("×", fontSize = fixedSp(18f), color = Color(0xFF9E9EA6)) }
-        }
+    val clip = LocalClipboardStore.current?.latestClip
+    if (controller.suggestions.isNotEmpty() || clip != null) {
+        Box(modifier.padding(horizontal = kbMetrics().gapX9.dp)) { AssocRow(controller) }
     } else {
-        ToolButtons(openPanel, onHideKb)
+        Box(modifier) { ToolButtons(openPanel, onHideKb) }
     }
 }
 
