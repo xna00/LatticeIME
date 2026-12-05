@@ -196,11 +196,13 @@ fun ExpandedPanel(controller: NineKeyController, modifier: Modifier) {
 }
 
 /** 候选词统一样式（收起候选行 / 顶栏统一候选行共用）：字号 21.4、首词 CandBlue+Normal 其余 CandText+Light、
- *  无容器 padding/无 gap（词对称内边距 5+5=10）、整行高可点。 */
+ *  无容器 padding/无 gap（词对称内边距 5+5=10）、整行高可点。
+ *  单字词（中文单字）加宽点击区：左右 12dp（点击区 ~45dp），避免点错；多字词/域名/粘贴文本保持 5dp。 */
 @Composable
 private fun CandWord(text: String, first: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.fillMaxHeight().clickable(onClick = onClick).padding(horizontal = 5.dp),
+        Modifier.fillMaxHeight().clickable(onClick = onClick)
+            .padding(horizontal = if (text.length == 1) 12.dp else 5.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(text, fontSize = fixedSp(21.4f),
