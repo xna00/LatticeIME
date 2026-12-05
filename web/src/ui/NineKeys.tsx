@@ -14,7 +14,7 @@ import { USER_WORD_W, bumpCounts, count, loadCounts, loadUserLexicon, persistCou
 import { useDeps } from "../deps.js";
 import { candKey, pinyinRaw, slotCount, statusText, vibrate } from "./helpers.js";
 import { BACKSPACE_ICON, ENTER_ICON, GRID_LABELS, MIC_ICON, CAND_BAR_H, type RerankerState } from "./const.js";
-import { CandArea, AssocRow } from "./CandArea.js";
+import { CandArea, SuggestionRow } from "./CandArea.js";
 import { PinyinCol } from "./PinyinCol.js";
 
 /** 九键字母面板：数字 + 字母（可选声韵提示）。 */
@@ -354,7 +354,7 @@ export function NineKeys({ toolButtons, editor, keyHints, aiRerank,
           />
         </div>
         : suggestions.length > 0
-          ? <AssocRow words={suggestions} onPick={commitAssoc} onClose={() => setSuggestions([])} />
+          ? <SuggestionRow words={suggestions} onPick={commitAssoc} onClose={() => setSuggestions([])} />
           : toolButtons}
       {!candExpanded && <>
         <div className="key-area">

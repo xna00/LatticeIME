@@ -69,8 +69,8 @@ fun CandArea(
             }
         }
     } else {
-        // 无拼音：有联想/剪贴板候选 → AssocRow（联/贴），否则工具条（统一逻辑见 ToolBarWithClip）。
-        ToolBarWithClip(
+        // 无拼音：有联想/邮箱/剪贴板候选 → 统一候选行，否则工具条（统一逻辑见 TopBar）。
+        TopBar(
             controller = controller,
             openPanel = { p -> controller.tap(); openPanel(p) },
             onHideKb = { controller.tap(); onHideKb() },
@@ -205,31 +205,23 @@ fun ExpandedPanel(controller: NineKeyController, modifier: Modifier) {
     }
 }
 
-/** 上屏后联想行（替换空态工具条）：点词上屏（链式联想），× 收起。
- *  LocalClipboardStore.current 非空且 latestClip 非空 → 其后追加剪贴板候选项（`贴` + 文本，点按粘贴并重置，× 收起并重置）；
- *  仅剪贴板候选（无联想）时行前缀为 `贴`（替换空态工具条，见 CandArea 分支）。 */
+/** 统一候选行（普通联想 / 邮箱域名 / 粘贴文本共用）：无标签、单个 × 清空当前顶栏候选。 */
 @Composable
-fun AssocRow(
-    controller: NineKeyController,
-    words: List<String> = controller.suggestions,
-    onPick: (String) -> Unit = controller::commitAssoc,
-    onClose: () -> Unit = { controller.closeSuggestions() },
+fun SuggestionRow(
+    words: List<String>,
+    onPick: (String) -> Unit,
+    onClose: () -> Unit,
 ) {
-    val hasAssoc = words.isNotEmpty()
-    val clipStore = LocalClipboardStore.current
-    val clipText = clipStore?.latestClip
     Row(
         Modifier.fillMaxSize().padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (hasAssoc) Text("联", fontSize = fixedSp(11.25f), color = Color(0xFF9E9EA6), modifier = Modifier.padding(start = 2.dp))
         Row(
             Modifier.weight(1f).horizontalScroll(rememberScrollState()),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // 与候选栏词样式对齐：字号 21.4f、首词 CandBlue+Normal 其余 CandText+Light、间距 5+5=10（无 gap）、
-            // 整行高可点；「联」前缀 + × 收起为联想行特有。
-            if (hasAssoc) words.forEachIndexed { i, w ->
+            // 与候选栏词样式对齐：字号 21.4f、首词 CandBlue+Normal 其余 CandText+Light、间距 5+5=10（无 gap）、整行高可点。
+            words.forEachIndexed { i, w ->
                 Box(
                     Modifier.fillMaxHeight().clickable { onPick(w) }.padding(horizontal = 5.dp),
                     contentAlignment = Alignment.Center,
@@ -239,38 +231,14 @@ fun AssocRow(
                         fontWeight = if (i == 0) FontWeight.Normal else FontWeight.Light)
                 }
             }
-            if (clipText != null) ClipCand(clipText, onPaste = {
-                controller.pasteClipText(clipText)
-                clipStore?.latestClip = null
-            })
         }
-        // × 触控盒：满行高 + 横向 8dp（视觉位置不变）。剪贴板候选收起 + 联想收起（都有则并列）。
-        // 剪贴板 × = 重置 latestClip（下次复制重新出现）；联想 × = closeSuggestions（剪贴板候选不受影响）。
-        if (clipText != null) Box(
-            Modifier.fillMaxHeight().clickable { controller.tap(); clipStore?.latestClip = null }.padding(horizontal = 8.dp),
+        // 单个 ×：清空整行候选（联想/邮箱/剪贴板），回到工具条。
+        Box(
+            Modifier.fillMaxHeight().clickable { onClose() }.padding(horizontal = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text("×", fontSize = fixedSp(18f), color = Color(0xFF9E9EA6))
         }
-        if (hasAssoc) Box(
-            Modifier.fillMaxHeight().clickable { controller.tap(); onClose() }.padding(horizontal = 8.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("×", fontSize = fixedSp(18f), color = Color(0xFF9E9EA6))
-        }
-    }
-}
-
-/** 剪贴板候选项：`贴` 前缀（灰，同 `联`）+ 文本（可省略），整行高可点 → onPaste（粘贴并消费）。 */
-@Composable
-private fun ClipCand(text: String, onPaste: () -> Unit) {
-    Row(
-        Modifier.fillMaxHeight().clickable(onClick = onPaste).padding(horizontal = 5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text("贴", fontSize = fixedSp(11.25f), color = Color(0xFF9E9EA6), modifier = Modifier.padding(end = 2.dp))
-        Text(text, fontSize = fixedSp(21.4f), color = KbColors.CandBlue, fontWeight = FontWeight.Normal,
-            maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -302,25 +270,39 @@ fun ToolButtons(
     }
 }
 
-/** 顶栏（无拼音时）：有联想词或剪贴板候选（最新复制文本）→ AssocRow（`联`词 / `贴`文本；
- *  点贴=粘贴、× 收起清除）；否则工具条。九键 CandArea 与 QWERTY/123 顶栏共用，剪贴板候选只此一处实现。 */
+/** 顶栏（无拼音时）：按优先级取一组候选（邮箱 > 联想 > 粘贴）渲染统一候选行；× 一次清空全部，
+ *  都没有 → 工具条。九键 CandArea 与 QWERTY/123 顶栏共用。 */
 @Composable
-fun ToolBarWithClip(
+fun TopBar(
     controller: NineKeyController,
     openPanel: (KbPanel) -> Unit,
     onHideKb: () -> Unit = {},
     modifier: Modifier = Modifier.fillMaxSize(),
-    suggestions: List<String> = controller.suggestions,
-    onPickAssoc: (String) -> Unit = controller::commitAssoc,
-    onCloseAssoc: () -> Unit = { controller.closeSuggestions() },
 ) {
-    val clip = LocalClipboardStore.current?.latestClip
-    if (suggestions.isNotEmpty() || clip != null) {
-        Box(modifier.padding(horizontal = kbMetrics().gapX9.dp)) {
-            AssocRow(controller, words = suggestions, onPick = onPickAssoc, onClose = onCloseAssoc)
+    val clipStore = LocalClipboardStore.current
+    val clip = clipStore?.latestClip
+    val email = controller.emailSuggestions
+    val assoc = controller.suggestions
+    val dismiss: () -> Unit = {
+        controller.tap()
+        controller.clearTopBarSuggestions()
+        clipStore?.latestClip = null
+    }
+    when {
+        // 邮箱候选优先，出现时压掉其它来源（同一时刻只显示一组）。
+        email.isNotEmpty() -> Box(modifier.padding(horizontal = kbMetrics().gapX9.dp)) {
+            SuggestionRow(email, controller::pickEmailDomain, dismiss)
         }
-    } else {
-        Box(modifier) { ToolButtons(openPanel, onHideKb) }
+        assoc.isNotEmpty() -> Box(modifier.padding(horizontal = kbMetrics().gapX9.dp)) {
+            SuggestionRow(assoc, controller::commitAssoc, dismiss)
+        }
+        clip != null -> Box(modifier.padding(horizontal = kbMetrics().gapX9.dp)) {
+            SuggestionRow(listOf(clip), onPick = {
+                controller.pasteClipText(it)
+                clipStore?.latestClip = null
+            }, onClose = dismiss)
+        }
+        else -> Box(modifier) { ToolButtons(openPanel, onHideKb) }
     }
 }
 

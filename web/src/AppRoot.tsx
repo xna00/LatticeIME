@@ -9,7 +9,7 @@ import { clearUser, clearUserLexicon } from "./user.js";
 import { KEY_HINTS_STORE, type Keyboard } from "./ui/const.js";
 import { EMAIL_SUFFIXES } from "./emailAssoc.js";
 import { copyStatus } from "./ui/helpers.js";
-import { AssocRow, ToolButtons } from "./ui/CandArea.js";
+import { SuggestionRow, ToolButtons } from "./ui/CandArea.js";
 import { NineKeys } from "./ui/NineKeys.js";
 import { NumKeyboard } from "./ui/NumKeyboard.js";
 import { Qwerty } from "./ui/Qwerty.js";
@@ -86,10 +86,10 @@ export function AppRoot() {
     onHints={() => { setKeyHints(!keyHints); localStorage.setItem(KEY_HINTS_STORE, keyHints ? "0" : "1"); }}
     onAi={() => { setAiRerank(!aiRerank); localStorage.setItem("lattice.aiRerank", aiRerank ? "0" : "1"); }}
   />
-  // 上屏 `@` 后：顶栏显示邮箱域名候选（复用 AssocRow，前缀「联」）；否则用原工具条。
+  // 上屏 `@` 后：顶栏显示邮箱域名候选（复用统一候选行）；否则用原工具条。
   const withEmailAssoc = (fallback: ReactNode): ReactNode =>
     emailSugg.length > 0
-      ? <AssocRow words={emailSugg} onPick={(w) => commitText(w)} onClose={() => setEmailSugg([])} />
+      ? <SuggestionRow words={emailSugg} onPick={(w) => commitText(w)} onClose={() => setEmailSugg([])} />
       : fallback;
   return (
     <div className="w-full max-w-[375px] mx-auto h-full flex flex-col gap-2">

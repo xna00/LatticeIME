@@ -350,6 +350,12 @@ class NineKeyController(
     }
 
     fun clearEmailSuggestions() { emailSuggestions = emptyList() }
+
+    /** 清空顶栏候选（普通联想 + 邮箱；剪贴板候选由 UI 侧清）。 */
+    fun clearTopBarSuggestions() {
+        suggestions = emptyList()
+        emailSuggestions = emptyList()
+    }
     fun expandCandidates(v: Boolean) { candExpanded = v }
 
     /** 纯 UI 动作（面板切换/候选展开等）的按键反馈：统一在这里震动。 */

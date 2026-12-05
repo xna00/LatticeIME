@@ -70,13 +70,10 @@ fun QwertyKeyboard(
     val cycleShift = { shift = if (shift == ShiftMode.Off) ShiftMode.Lock else ShiftMode.Off }
     PanelShell {
         Box(Modifier.fillMaxWidth().height(m.candH.dp)) {
-            ToolBarWithClip(
+            TopBar(
                 controller = controller,
                 openPanel = { p -> controller.tap(); setPanel(p) },
                 onHideKb = { controller.tap(); onHideKb() },
-                suggestions = controller.emailSuggestions,
-                onPickAssoc = controller::pickEmailDomain,
-                onCloseAssoc = controller::clearEmailSuggestions,
             )
         }
         Spacer(Modifier.height(m.candGap.dp))
