@@ -1,7 +1,6 @@
-// ClipSync.kt — 剪贴板多设备同步：mDNS 发现局域网电脑端 clip-sync 服务，按设备授权后复制内容同步过去。
-//   设备标识 = mDNS 实例名（电脑端用 os.hostname()，每台电脑唯一）；首次发现 → 回调 IME 弹窗询问一次。
-//   未应答视为未授权且不再询问（可在设置页手动开启）；复制时向所有「已允许」设备各发一次 POST。
-//   失败静默（fire-and-forget，不崩、不阻塞剪贴板入历史）；仅 debug 日志记录错误。
+// ClipSync.kt — 剪贴板多设备同步：mDNS 发现局域网电脑端 clip-sync 服务，发现即加入设备列表（默认未授权）。
+//   设备标识 = mDNS 实例名（电脑端用 os.hostname()，每台电脑唯一）；在设置页手动开启后复制内容同步过去。
+//   复制时向所有「已允许且已发现地址」的设备各发一次 POST；失败静默（fire-and-forget，不阻塞剪贴板入历史）。
 package com.xna.lattice
 
 import android.content.Context
@@ -51,10 +50,6 @@ object ClipSync {
 
     val devices = mutableStateOf<List<Device>>(emptyList())
 
-    /** 发现新设备回调（主线程）；IME 服务设置 → 弹授权窗。可与主线程直接建 UI。 */
-    @Volatile
-    var onNewDevice: ((Device) -> Unit)? = null
-
     /** 共享 client：连接池复用，避免每次复制新建线程；进程存活无需 shutdown。 */
     private val http = OkHttpClient()
     private val main = Handler(Looper.getMainLooper())
@@ -63,6 +58,11 @@ object ClipSync {
     private var prefs: SharedPreferences? = null
     private var started = false
     private var loaded = false
+    /** mDNS 发现句柄（refresh 复用；服务进程内单例）。 */
+    private var nsd: NsdManager? = null
+    private var discoveryListener: NsdManager.DiscoveryListener? = null
+    @Volatile private var discovering = false
+    @Volatile private var restartOnStop = false
 
     /** 去重：系统文本分类会把同一 clip 再广播一次（AOSP 行为）。
      *  ClipDescription.timestamp 在 setPrimaryClip 时写入、分类回写不变 → (文本, 时间戳) 相同即同一 clip。 */
@@ -88,8 +88,9 @@ object ClipSync {
             wm?.createMulticastLock("LatticeClipSync")?.apply { setReferenceCounted(false); acquire() }
         }
         val nsd = context.getSystemService(Context.NSD_SERVICE) as? NsdManager ?: return
+        this.nsd = nsd
         val listener = object : NsdManager.DiscoveryListener {
-            override fun onDiscoveryStarted(type: String) {}
+            override fun onDiscoveryStarted(type: String) { discovering = true }
             override fun onServiceFound(si: NsdServiceInfo) {
                 // serviceType 可能为 "_lattice-clip._tcp." 或 "_lattice-clip._tcp.local"（NsdManager 会补 .local），宽松匹配。
                 if (!si.serviceType.startsWith("_lattice-clip._tcp")) return
@@ -111,17 +112,59 @@ object ClipSync {
                 val name = si.serviceName ?: return
                 main.post { clearHost(name) }
             }
-            override fun onDiscoveryStopped(type: String) {}
-            override fun onStartDiscoveryFailed(type: String, e: Int) { nsd.stopServiceDiscovery(this) }
-            override fun onStopDiscoveryFailed(type: String, e: Int) {}
+            override fun onDiscoveryStopped(type: String) {
+                discovering = false
+                if (restartOnStop) {
+                    restartOnStop = false
+                    startDiscovery()
+                }
+            }
+            override fun onStartDiscoveryFailed(type: String, e: Int) {
+                discovering = false
+                Log.w("LatticeClipSync", "mDNS 发现启动失败 code=$e")
+            }
+            override fun onStopDiscoveryFailed(type: String, e: Int) {
+                Log.w("LatticeClipSync", "mDNS 发现停止失败 code=$e")
+                restartOnStop = false // 停止失败：不自动重启（避免状态错乱）
+            }
         }
-        nsd.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener)
+        discoveryListener = listener
+        startDiscovery()
     }
 
-    /** 设置是否允许向该设备同步（授权弹窗与设置页开关共用）。
-     *  首次发现只询问一次；拒绝/关闭/未应答都保持 false，之后不再询问，可在设置页手动开启。 */
+    /** 启动一轮 mDNS 发现（init 与 refresh 复用）。 */
+    private fun startDiscovery() {
+        val nsd = nsd ?: return
+        val listener = discoveryListener ?: return
+        runCatching { nsd.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener) }
+            .onFailure { Log.w("LatticeClipSync", "mDNS 发现启动失败: ${it.message}") }
+    }
+
+    /** 手动重新发现（设置页「重新发现」）：停止后自动重启一轮；正在重启时忽略重复点击。 */
+    fun refresh() {
+        val nsd = nsd ?: return
+        val listener = discoveryListener ?: return
+        if (restartOnStop) return
+        if (!discovering) {
+            startDiscovery()
+            return
+        }
+        restartOnStop = true
+        runCatching { nsd.stopServiceDiscovery(listener) }.onFailure {
+            restartOnStop = false
+            Log.w("LatticeClipSync", "mDNS 停止失败: ${it.message}")
+        }
+    }
+
+    /** 设置是否允许向该设备同步（设置页开关；发现即入列表默认未授权）。 */
     fun setEnabled(name: String, enabled: Boolean) {
         devices.value = devices.value.map { if (it.name == name) it.copy(enabled = enabled) else it }
+        save()
+    }
+
+    /** 从设备表删除：立即不再发送；再次发现时作为新设备重新加入（默认未授权）。 */
+    fun remove(name: String) {
+        devices.value = devices.value.filterNot { it.name == name }
         save()
     }
 
@@ -158,7 +201,7 @@ object ClipSync {
 
     // ---- 内部 ----
 
-    /** 发现/重新发现设备：新设备立即弹授权（仅一次）；已有设备只更新运行期地址（不落盘）。 */
+    /** 发现/重新发现设备：新设备直接加入列表（默认未授权，设置页手动开启）；已有设备只更新运行期地址。 */
     private fun upsert(name: String, host: String, port: Int) {
         val cur = devices.value
         val existing = cur.firstOrNull { it.name == name }
@@ -171,7 +214,6 @@ object ClipSync {
         val dev = Device(name = name, host = host, port = port)
         devices.value = cur + dev
         save()
-        onNewDevice?.invoke(dev) // 每个设备名首次发现时询问一次，之后不再询问
     }
 
     /** 设备离线：清空地址（不落盘），保留设备条目与授权结果。 */

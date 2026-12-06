@@ -173,24 +173,33 @@ private fun SettingSwitchRow(title: String, checked: Boolean, onToggle: (Boolean
     }
 }
 
-/** 剪贴板同步设备列表：每台已发现电脑一行开关（控制是否接收复制内容）。 */
+/** 剪贴板同步设备列表：每台已发现电脑一行（开关控制是否接收；点「删除」即删除记录）。 */
 @Composable
 private fun DeviceSyncList() {
     val devices by ClipSync.devices
     if (devices.isEmpty()) {
         Text(
-            "尚未发现电脑。同一局域网运行 clipboard-server 的电脑会被自动发现。",
+            "尚未发现其它设备…",
             fontSize = 13.sp,
             color = BrandGray,
         )
     } else {
         devices.forEach { d ->
             val addr = if (d.host.isEmpty()) "未发现" else "${d.host}:${d.port}"
-            SettingSwitchRow("${d.name}  $addr", d.enabled) {
-                ClipSync.setEnabled(d.name, it)
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("${d.name}  $addr", modifier = Modifier.weight(1f), fontSize = 14.sp)
+                Switch(checked = d.enabled, onCheckedChange = { ClipSync.setEnabled(d.name, it) })
+                TextButton(onClick = { ClipSync.remove(d.name) }) {
+                    Text("删除", fontSize = 13.sp, color = BrandGray)
+                }
             }
         }
-        Text("开关 = 是否把剪贴板内容同步到该设备。", fontSize = 12.sp, color = BrandGray)
+    }
+    TextButton(onClick = { ClipSync.refresh() }) {
+        Text("重新发现", fontSize = 13.sp)
     }
 }
 
