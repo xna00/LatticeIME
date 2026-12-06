@@ -96,7 +96,7 @@ function allRecords(): Rec[] {
 // 查询命中我们的任一名字 → 返回全部记录（客户端按需取用，多余忽略；保证一次拿全）。
 function answersFor(q: { name: string; qtype: number }): Rec[] {
   const relevant = [SERVICE_TYPE, INSTANCE, HOST].includes(q.name);
-  if (!relevant && q.qtype !== 255) return [];
+  if (!relevant) return [];
   return allRecords();
 }
 
@@ -125,6 +125,7 @@ function buildResponse(id: number, answers: Rec[]): Buffer {
 // ---- mDNS 广告：bind 5353 + 加组 + 响应查询 + 周期 announce ----
 function startMdns() {
   const sock = dgram.createSocket({ type: "udp4", reuseAddr: true });
+  sock.on("error", (e) => console.error("mdns 错误:", e.message));
   sock.on("message", (msg, rinfo) => {
     try {
       if (msg.length < 12) return;
@@ -181,9 +182,11 @@ const server = http.createServer((req, res) => {
   if (req.method === "POST" && req.url === "/clipboard") {
     let body = "";
     let tooBig = false;
+    req.on("error", (e) => console.error("clipboard 请求错误:", e.message));
     req.on("data", (c) => {
+      if (tooBig) return; // 超限后忽略后续分片（end 时回 413），避免撑爆内存
       body += c;
-      if (body.length > MAX_BODY) { tooBig = true; req.destroy(); }
+      if (body.length > MAX_BODY) tooBig = true;
     });
     req.on("end", () => {
       if (tooBig) { send(res, 413, { ok: false, msg: "too large" }); return; }
@@ -203,6 +206,7 @@ const server = http.createServer((req, res) => {
   send(res, 404, { ok: false, msg: "not found" });
 });
 
+server.on("error", (e) => console.error("http 错误:", e.message));
 startMdns();
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`clipboard-sync listening on http://0.0.0.0:${PORT}`);
