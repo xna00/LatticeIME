@@ -4,6 +4,7 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- 自动更新（release-only）：联网查版本 + 下载 APK + 调系统安装器；Android 13+ 通知需运行时授权 -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- 语音输入（实验）：用到再申请（VoiceController → 透明 PermissionActivity） -->
@@ -13,7 +14,8 @@
         android:label="晶格输入法"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:allowBackup="true">
+        android:allowBackup="true"
+        android:networkSecurityConfig="@xml/network_security_config">
 
         <!-- 分享下载的 APK 给系统安装器（cache-path updates/）。 -->
         <provider

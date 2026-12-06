@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 剪贴板同步（实验）：mDNS 解析到的电脑地址可能变化（DHCP/重启），故放行明文到任意主机；
+     应用其余网络流量均为 https/wss（应用内更新、豆包语音），不受影响。
+     若后续收紧：可改回按已知 IP 的 <domain-config>，但 mDNS 换址后需同步更新。 -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
