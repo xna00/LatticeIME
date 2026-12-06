@@ -49,6 +49,13 @@ jobs:
         with:
           lfs: true # 拉 data/ 实体（sourceSet 打包进 APK + 单测经 lattice.assets 读）
           fetch-depth: 0 # metadata 的 releaseNotes 用 git log -12，默认 depth=1 只能看到当前提交
+      # APK 缓存：输入（android/ + data/，data 会打进 APK assets）未变则跳过重新构建，直接用上次产物。
+      #   key 由输入哈希决定：改版本号/代码/data 任一 → 哈希变 → 重编；否则命中（含 metadata.json 重新生成）。
+      - uses: actions/cache@v4
+        id: apk-cache
+        with:
+          path: android/app/build/outputs/apk/release
+          key: apk-${{ hashFiles('android/**', 'data/**') }}
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -75,6 +82,7 @@ jobs:
             echo "未配置 LATTICE_KEYSTORE_BASE64，回退默认 debug 签名"
           fi
       - run: ./gradlew :app:assembleRelease :app:testReleaseUnitTest --console=plain
+        if: steps.apk-cache.outputs.cache-hit != 'true' # 输入未变 → 用缓存 APK，跳过构建/单测
       - name: 命名 APK（带版本号）+ 写 metadata.json
         run: |
           M=app/build/outputs/apk/release/output-metadata.json
