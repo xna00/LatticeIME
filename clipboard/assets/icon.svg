@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- 品牌蓝圆角底 -->
+  <rect x="16" y="16" width="224" height="224" rx="48" fill="#2b6cf6"/>
+  <!-- 剪贴板：顶部夹子 + 板身（白色描边） -->
+  <rect x="92" y="50" width="72" height="30" rx="10" fill="#ffffff"/>
+  <rect x="56" y="68" width="144" height="150" rx="20" fill="none" stroke="#ffffff" stroke-width="16"/>
+  <!-- 晶格点阵（3×3，代表晶格输入法） -->
+  <g fill="#2b6cf6">
+    <circle cx="94" cy="118" r="8"/>
+    <circle cx="128" cy="118" r="8"/>
+    <circle cx="162" cy="118" r="8"/>
+    <circle cx="94" cy="152" r="8"/>
+    <circle cx="128" cy="152" r="8"/>
+    <circle cx="162" cy="152" r="8"/>
+    <circle cx="94" cy="186" r="8"/>
+    <circle cx="128" cy="186" r="8"/>
+    <circle cx="162" cy="186" r="8"/>
+  </g>
+</svg>
