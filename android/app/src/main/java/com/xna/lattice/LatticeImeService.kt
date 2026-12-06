@@ -2,8 +2,11 @@
 //   旧 librime/View 实现已废弃；此处只做 InputConnection 转发 + Compose 视图生命周期。
 package com.xna.lattice
 
+import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.app.AlertDialog
+import android.view.WindowManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.AudioManager
@@ -69,6 +72,10 @@ class LatticeImeService : InputMethodService(), CursorHost,
     private var clipListener: ClipboardManager.OnPrimaryClipChangedListener? = null
     private var testReceiver: BroadcastReceiver? = null
     private var updateTestReceiver: BroadcastReceiver? = null
+    private var clipTestReceiver: BroadcastReceiver? = null
+    /** 剪贴板同步授权弹窗队列（多个新设备依次询问）。 */
+    private val authQueue = ArrayDeque<ClipSync.Device>()
+    private var authDialog: AlertDialog? = null
 
     // ---- Compose 生命周期 owner（IME 窗口非 Activity 窗口，需自备） ----
     private val lifecycleRegistry = LifecycleRegistry(this)
@@ -92,6 +99,9 @@ class LatticeImeService : InputMethodService(), CursorHost,
         window.window?.decorView?.let { attachComposeOwners(it) }
         // 系统剪贴板监听：服务启动即注册（复制发生在输入法未开启也入历史 + 设剪贴板候选 latestClip）。
         registerClipboardListener()
+        // 剪贴板同步：发现新设备 → 弹授权窗（允许后才同步）；再启动 mDNS 发现。
+        ClipSync.onNewDevice = { enqueueAuth(it) }
+        ClipSync.init(this)
         // 实验：debug 包监听「流音频文件」广播（adb 触发，跳过 mic 验证 ASR 链路）。
         if (BuildConfig.DEBUG) {
             val receiver = object : BroadcastReceiver() {
@@ -104,6 +114,23 @@ class LatticeImeService : InputMethodService(), CursorHost,
             ContextCompat.registerReceiver(
                 this, receiver,
                 IntentFilter("$packageName.VOICE_TEST_FILE"),
+                ContextCompat.RECEIVER_EXPORTED,
+            )
+        }
+        // 实验：debug 包监听「设置剪贴板文本」广播（adb 触发，模拟任意 App 复制，验证剪贴板监听→同步链路）。
+        if (BuildConfig.DEBUG) {
+            val clipReceiver = object : BroadcastReceiver() {
+                override fun onReceive(c: android.content.Context?, i: android.content.Intent?) {
+                    val text = i?.getStringExtra("text") ?: return
+                    Log.i("LatticeClipSync", "CLIP_TEST 设置剪贴板: $text")
+                    (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
+                        .setPrimaryClip(ClipData.newPlainText("clip-sync-test", text))
+                }
+            }
+            clipTestReceiver = clipReceiver
+            ContextCompat.registerReceiver(
+                this, clipReceiver,
+                IntentFilter("$packageName.CLIP_TEST"),
                 ContextCompat.RECEIVER_EXPORTED,
             )
         }
@@ -222,6 +249,13 @@ class LatticeImeService : InputMethodService(), CursorHost,
         testReceiver = null
         updateTestReceiver?.let { runCatching { unregisterReceiver(it) } }
         updateTestReceiver = null
+        clipTestReceiver?.let { runCatching { unregisterReceiver(it) } }
+        clipTestReceiver = null
+        authDialog?.dismiss() // 服务销毁：关闭未作答的授权窗（未作答 = 未授权，不落盘）
+        authDialog = null
+        authQueue.clear()
+        // 服务销毁后不再接收发现回调（否则会用失效的 IME 窗口 token 弹窗 → BadTokenException）。
+        ClipSync.onNewDevice = null
         UpdateManager.stop() // 停止更新调度（job 在 serviceScope，先复位 started 再取消 scope）
         voice.cancel()
         serviceScope.cancel()
@@ -265,6 +299,8 @@ class LatticeImeService : InputMethodService(), CursorHost,
                         withContext(Dispatchers.Main) {
                             clipStore.addText(t)
                             clipStore.latestClip = t // 最新复制文本（剪贴板候选源）
+                            // 复制文本同时同步到已授权设备（fire-and-forget）；时间戳用于过滤分类触发的重复回调。
+                            ClipSync.send(serviceScope, t, clip.description.timestamp)
                         }
                     }
                     // 其余（纯 Intent/非文本 uri）不入历史、不清候选。
@@ -273,6 +309,47 @@ class LatticeImeService : InputMethodService(), CursorHost,
         }
         cm.addPrimaryClipChangedListener(listener)
         clipListener = listener
+    }
+
+    // ---- 剪贴板同步授权弹窗（mDNS 发现新设备时询问；关闭弹窗 = 拒绝） ----
+
+    /** 新设备入队：同一时间只显示一个授权窗，依次询问。 */
+    private fun enqueueAuth(dev: ClipSync.Device) {
+        authQueue.addLast(dev)
+        showNextAuth()
+    }
+
+    /** 显示队首授权窗。TYPE_APPLICATION_ATTACHED_DIALOG + IME 窗口 token：应用子窗口，
+     *  无需系统权限；键盘收起时 show() 成功但不可见（挂起），键盘弹出后随父窗口显示。 */
+    private fun showNextAuth() {
+        if (authDialog != null || authQueue.isEmpty()) return
+        val dev = authQueue.removeFirst()
+        val d = AlertDialog.Builder(this)
+            .setTitle("同步剪贴板")
+            .setMessage("允许把剪贴板同步到设备「${dev.name}」吗？\n可以在设置「剪贴板同步」修改")
+            .setPositiveButton("允许") { _, _ -> answerAuth(dev, true) }
+            .setNegativeButton("拒绝") { _, _ -> answerAuth(dev, false) }
+            .create()
+        d.setOnCancelListener { answerAuth(dev, false) } // 点外部/返回关闭 = 拒绝
+        d.window?.setType(WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG)
+        d.window?.attributes?.token = window.window?.decorView?.windowToken
+        authDialog = d
+        runCatching { d.show() }
+            .onSuccess { Log.i("LatticeDlg", "授权弹窗设备=${dev.name} 已显示（键盘隐藏时挂起）") }
+            .onFailure {
+                authDialog = null
+                Log.w("LatticeDlg", "授权弹窗显示失败 设备=${dev.name}：${it.message}")
+            }
+    }
+
+    /** 作答：允许/拒绝/关闭都记为已询问（不再重复弹），然后问下一个。 */
+    private fun answerAuth(dev: ClipSync.Device, allow: Boolean) {
+        ClipSync.setEnabled(dev.name, allow)
+        val d = authDialog
+        authDialog = null
+        if (d?.isShowing == true) d.dismiss()
+        Log.i("LatticeDlg", "设备=${dev.name} ${if (allow) "允许" else "拒绝"}")
+        showNextAuth()
     }
 
     /** 等比缩到位图长边 ≤ maxPx（剪贴板图片缩略图；返回新位图，原图不回收）。 */

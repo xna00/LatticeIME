@@ -80,6 +80,8 @@ class MainActivity : ComponentActivity() {
         )
         // 用户设置（开关等）载入总线：幂等；IME 服务 onCreate 也会调。
         ImeSettings.load(this)
+        // 剪贴板同步设备表（持久化）：IME 服务未启动也能看到已发现设备。
+        ClipSync.load(this)
         setContent { AppScreen() }
     }
 }
@@ -132,6 +134,9 @@ fun AppScreen() {
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("清用户词") }
 
+                SectionTitle("剪贴板同步")
+                DeviceSyncList()
+
                 SectionTitle("测试")
                 TestInputField()
 
@@ -165,6 +170,27 @@ private fun SettingSwitchRow(title: String, checked: Boolean, onToggle: (Boolean
     ) {
         Text(title, fontSize = 14.sp)
         Switch(checked = checked, onCheckedChange = onToggle)
+    }
+}
+
+/** 剪贴板同步设备列表：每台已发现电脑一行开关（控制是否接收复制内容）。 */
+@Composable
+private fun DeviceSyncList() {
+    val devices by ClipSync.devices
+    if (devices.isEmpty()) {
+        Text(
+            "尚未发现电脑。同一局域网运行 clipboard-server 的电脑会被自动发现。",
+            fontSize = 13.sp,
+            color = BrandGray,
+        )
+    } else {
+        devices.forEach { d ->
+            val addr = if (d.host.isEmpty()) "未发现" else "${d.host}:${d.port}"
+            SettingSwitchRow("${d.name}  $addr", d.enabled) {
+                ClipSync.setEnabled(d.name, it)
+            }
+        }
+        Text("开关 = 是否把剪贴板内容同步到该设备。", fontSize = 12.sp, color = BrandGray)
     }
 }
 
