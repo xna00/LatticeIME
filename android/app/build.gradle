@@ -49,8 +49,10 @@ android {
     buildTypes {
         release {
             // 开源分发：用固定 keystore 签名（见上），用户可覆盖升级；keystore 缺失时回退 debug key。
-            // minify 关闭保持数据/代码原样。
-            minifyEnabled false
+            // R8 压缩（dex 体积大幅下降）；反射/JNI 入口 keep 见 proguard-rules.pro。
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig = hasLatticeKeystore
                 ? signingConfigs.getByName("lattice")
                 : signingConfigs.getByName("debug")
