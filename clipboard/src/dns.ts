@@ -10,6 +10,13 @@ export interface Rec {
     rdata: Uint8Array
 }
 
+/** 响应里复制的查询问题（RFC 6762 §6：响应应携带查询的 Question 副本，严格解析器据此校验）。 */
+export interface Q {
+    name: string
+    type: number
+    cls: number
+}
+
 /** "a.b" → 长度前缀标签序列 + 结尾 0。域名标签只含 ASCII，逐字节够用。 */
 export function encodeName(name: string): Uint8Array {
     const parts: Uint8Array[] = []
@@ -49,18 +56,27 @@ export function decodeName(buf: Uint8Array, start: number, seen = new Set<number
     return { name: labels.join('.'), next }
 }
 
-/** 组装响应包：12 字节头（QR=1,AA=1；QDCOUNT=0）+ 各答案记录。 */
-export function buildResponse(id: number, answers: Rec[]): Uint8Array {
+/** 组装响应包：12 字节头（QR=1,AA=1）+ 查询问题副本（QDCOUNT=questions.length）+ 各答案记录。 */
+export function buildResponse(id: number, answers: Rec[], questions: Q[] = []): Uint8Array {
     const header = new Uint8Array(12)
     const dv = new DataView(header.buffer)
     dv.setUint16(0, id)
     dv.setUint16(2, 0x8400)          // QR=1, AA=1
-    dv.setUint16(4, 0)               // QDCOUNT=0
+    dv.setUint16(4, questions.length)  // QDCOUNT（复制查询的问题，严格解析器按此校验）
     dv.setUint16(6, answers.length)  // ANCOUNT
     dv.setUint16(8, 0)               // NSCOUNT
     dv.setUint16(10, 0)              // ARCOUNT
 
     const parts: Uint8Array[] = [header]
+    for (const q of questions) {
+        const name = encodeName(q.name)
+        const rec = new Uint8Array(name.length + 4)
+        const qdv = new DataView(rec.buffer)
+        rec.set(name, 0)
+        qdv.setUint16(name.length, q.type)
+        qdv.setUint16(name.length + 2, q.cls)
+        parts.push(rec)
+    }
     for (const a of answers) {
         const name = encodeName(a.name)
         const rec = new Uint8Array(name.length + 10 + a.rdata.length)

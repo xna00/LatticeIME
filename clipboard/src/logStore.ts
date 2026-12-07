@@ -1,5 +1,5 @@
-// 日志单例 store：服务模块 pushLog()，UI 经 subscribe 订阅；内存态，上限 100 条
-// （quickwin 无 node:fs，暂不落盘；如需落盘可后续用 std fd 写）
+// 日志单例 store：服务模块 pushLog()，UI 经 subscribe 订阅；内存态，上限 100 条。
+// 落盘日志走 ./fileLog.ts（%TEMP%\lattice-clip-mdns.log，诊断用）；这里只管 UI 列表。
 export interface LogEntry {
     time: string   // HH:mm:ss
     dir: string    // 方向：收 / 发

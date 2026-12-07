@@ -7,7 +7,7 @@ import { Button, CheckBox, ListView, Tab, type Column } from 'quickwin/lib/react
 import { WindowStyle } from 'quickwin/constants'
 import { subscribeLogs, clearLogs, type LogEntry } from './logStore.ts'
 import { getAutoSync, setAutoSync, subscribeAutoSync } from './settings.ts'
-import { getServiceInfo } from './service.ts'
+import { getServiceInfo, reannounce } from './service.ts'
 import { getAutoStart, setAutoStart as setAutoStartReg } from './autostart.ts'
 import { getFirewallStatus, allowThroughFirewall, type FirewallStatus } from './firewall.ts'
 
@@ -58,7 +58,16 @@ export function App() {
             style={{ flexDirection: 'column', gap: 8, padding: 12, flexGrow: 1, alignItems: 'stretch' }}>
             <w type="STATIC" ws={VISIBLE}
                 style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>
-                <w type="STATIC" ws={VISIBLE} text={`服务${service.running ? '运行中' : '已停止'} · ${service.addr}`} />
+                <w type="STATIC" ws={VISIBLE}
+                    style={{ flexDirection: 'column', gap: 2, flexGrow: 1 }}>
+                    <w type="STATIC" ws={VISIBLE} style={{ flexGrow: 1 }}
+                        text={`服务${service.running ? '运行中' : '已停止'} · ${service.addr} · mDNS${service.mdns ? '✓' : '✗'}`} />
+                    {service.logPath && (
+                        <w type="STATIC" ws={VISIBLE} style={{ flexGrow: 1 }}
+                            text={`日志：${service.logPath}`} />
+                    )}
+                </w>
+                <Button onClick={() => reannounce()}>重新广播</Button>
                 <Button onClick={() => clearLogs()} disabled={logs.length === 0}>清空</Button>
             </w>
             {logs.length === 0

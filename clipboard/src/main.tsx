@@ -15,8 +15,8 @@ startService()
 
 const root = createRoot({
     text: APP_TITLE,
-    width: 520,
-    height: 400,
+    width: 700,   // 服务地址/日志路径可能较长（多网卡），加宽避免截断
+    height: 420,
     // react-qw 不处理的消息转到这里：返回数字即接管，undefined 则继续走 DefWindowProc
     onEvent: ({ msg, lParam }) => {
         if (msg === WmMsg.CLOSE) {                  // 关窗不退出：藏到托盘
