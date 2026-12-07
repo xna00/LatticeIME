@@ -10,8 +10,12 @@ plugins {
 //   - versionName：展示用，发版时同步更新。
 //   - CI 每次 push main 都构建发布 metadata.json，但 versionCode 不变 → 手机看不到新版本，不会每次 push 都提示更新；
 //     发版 = 手动递增这两行 + push（CI 打 tag v<versionCode>，已存在则幂等跳过）。
-def VERSION_CODE = 1796532199
-def VERSION_NAME = "20261206.1243"
+//   - 计算方式：versionCode = 该版本时刻的 Unix 时间戳（epoch 秒），与 versionName 成对生成：
+//       VERSION_CODE = $(date +%s)               # 例：1796649557
+//       VERSION_NAME = $(date +%Y%m%d.%H%M)      # 例：20261207.2119
+//     （两者取同一时刻；epoch 秒天然单调递增，跨设备/跨机器不会回退。）
+def VERSION_CODE = 1796649557
+def VERSION_NAME = "20261207.2119"
 
 android {
     compileSdk = libs.versions.compileSdk.get().toInteger()
