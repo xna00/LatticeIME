@@ -160,18 +160,13 @@ export function startMdns(opts: MdnsOpts): { ok: boolean; detail: string; announ
             const id = unicast ? dv.getUint16(0) : 0
             const resp = buildResponse(id, answers, qs)   // 响应复制查询问题（RFC 6762 §6）
             const aDesc = sameNets.map((x) => x.ip).join(',')
-            if (unicast) {
-                // QU：单播响应到查询者（路由按目标选对网卡）
-                sock.sendto(s, resp.buffer as ArrayBuffer, 0, addr, port)
-                fileLog('[mdns] 响应单播 →', `${addr}:${port}`, resp.length + 'B', 'A=' + aDesc)
-            } else {
-                // 非 QU：组播响应须从收到查询的接口发（RFC 6762 §5.1），否则默认路由接口可能不在手机网卡。
-                // 从同子网接口发组播 + 补一份单播到查询者（监听 5353 能收），双保险确保到达。
-                if (sameNets.length) setMulticastIf(s, sameNets[0].ip)
-                sock.sendto(s, resp.buffer as ArrayBuffer, 0, MDNS_GROUP, MDNS_PORT)
-                sock.sendto(s, resp.buffer as ArrayBuffer, 0, addr, port)
-                fileLog('[mdns] 响应组播+单播 →', `${addr}:${port}`, resp.length + 'B', 'A=' + aDesc)
-            }
+            // 无论 QU 都组播+单播双发：组播从查询来源接口发（RFC 6762 §5.1），单播到查询者。
+            // Android mdnsresponder 可能只 bind 组播地址收组播（单播到 5353 被丢），resolve 的
+            // SRV/A 是 QU=true 单播查询——只单播响应会让它收不到 → resolve 失败。双发两类客户端都覆盖。
+            if (sameNets.length) setMulticastIf(s, sameNets[0].ip)
+            sock.sendto(s, resp.buffer as ArrayBuffer, 0, MDNS_GROUP, MDNS_PORT)
+            sock.sendto(s, resp.buffer as ArrayBuffer, 0, addr, port)
+            fileLog('[mdns] 响应组播+单播 →', `${addr}:${port}`, resp.length + 'B', 'A=' + aDesc, 'QU=' + unicast)
         } catch { /* 坏包忽略 */ }
     }
 
