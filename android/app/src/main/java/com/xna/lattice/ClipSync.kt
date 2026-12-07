@@ -85,23 +85,32 @@ object ClipSync {
         // 某些设备 NIC 默认过滤多播，NSD 收不到响应；强制开启多播（实验期进程持有，需 CHANGE_WIFI_MULTICAST_STATE）。
         runCatching {
             val wm = context.getSystemService(Context.WIFI_SERVICE) as? android.net.wifi.WifiManager
-            wm?.createMulticastLock("LatticeClipSync")?.apply { setReferenceCounted(false); acquire() }
+            val lock = wm?.createMulticastLock("LatticeClipSync")
+            lock?.apply { setReferenceCounted(false); acquire() }
+            Log.i("LatticeClipSync", "init: 多播锁 ${if (lock != null) "获取+acquire" else "wm/锁 null"} (wifi=${context.getSystemService(Context.WIFI_SERVICE) != null})")
+        }.onFailure { Log.w("LatticeClipSync", "init: 多播锁失败 ${it.message}") }
+        val nsd = context.getSystemService(Context.NSD_SERVICE) as? NsdManager ?: run {
+            Log.w("LatticeClipSync", "init: NsdManager null")
+            return
         }
-        val nsd = context.getSystemService(Context.NSD_SERVICE) as? NsdManager ?: return
         this.nsd = nsd
         val listener = object : NsdManager.DiscoveryListener {
-            override fun onDiscoveryStarted(type: String) { discovering = true }
+            override fun onDiscoveryStarted(type: String) {
+                discovering = true
+                Log.i("LatticeClipSync", "发现已启动 type=$type")
+            }
             override fun onServiceFound(si: NsdServiceInfo) {
                 // serviceType 可能为 "_lattice-clip._tcp." 或 "_lattice-clip._tcp.local"（NsdManager 会补 .local），宽松匹配。
+                Log.i("LatticeClipSync", "mDNS 发现: ${si.serviceName} type=${si.serviceType} host=${si.host?.hostAddress}")
                 if (!si.serviceType.startsWith("_lattice-clip._tcp")) return
-                Log.i("LatticeClipSync", "mDNS 发现: ${si.serviceName}")
                 nsd.resolveService(si, object : NsdManager.ResolveListener {
                     override fun onResolveFailed(s: NsdServiceInfo, e: Int) {
-                        Log.w("LatticeClipSync", "mDNS 解析失败 code=$e")
+                        Log.w("LatticeClipSync", "mDNS 解析失败 code=$e service=${s.serviceName}")
                     }
                     override fun onServiceResolved(s: NsdServiceInfo) {
                         val host = s.host?.hostAddress ?: return
                         val name = s.serviceName ?: return
+                        Log.i("LatticeClipSync", "mDNS 解析成功: $name → ${host}:${s.port} hostname=${s.host?.hostName}")
                         // 回调在 NSD 线程：设备表 / 弹窗均切主线程（Compose 状态 + UI）。
                         main.post { upsert(name, host, s.port) }
                     }
@@ -110,10 +119,12 @@ object ClipSync {
             // 设备离线：清空运行期地址（授权结果保留）；下次发现会重新填地址。
             override fun onServiceLost(si: NsdServiceInfo) {
                 val name = si.serviceName ?: return
+                Log.i("LatticeClipSync", "mDNS 丢失: $name")
                 main.post { clearHost(name) }
             }
             override fun onDiscoveryStopped(type: String) {
                 discovering = false
+                Log.i("LatticeClipSync", "发现已停止 type=$type restartOnStop=$restartOnStop")
                 if (restartOnStop) {
                     restartOnStop = false
                     startDiscovery()
@@ -121,10 +132,10 @@ object ClipSync {
             }
             override fun onStartDiscoveryFailed(type: String, e: Int) {
                 discovering = false
-                Log.w("LatticeClipSync", "mDNS 发现启动失败 code=$e")
+                Log.w("LatticeClipSync", "mDNS 发现启动失败 code=$e type=$type")
             }
             override fun onStopDiscoveryFailed(type: String, e: Int) {
-                Log.w("LatticeClipSync", "mDNS 发现停止失败 code=$e")
+                Log.w("LatticeClipSync", "mDNS 发现停止失败 code=$e type=$type")
                 restartOnStop = false // 停止失败：不自动重启（避免状态错乱）
             }
         }
@@ -134,9 +145,11 @@ object ClipSync {
 
     /** 启动一轮 mDNS 发现（init 与 refresh 复用）。 */
     private fun startDiscovery() {
-        val nsd = nsd ?: return
-        val listener = discoveryListener ?: return
+        val nsd = nsd ?: run { Log.w("LatticeClipSync", "startDiscovery: nsd null"); return }
+        val listener = discoveryListener ?: run { Log.w("LatticeClipSync", "startDiscovery: listener null"); return }
+        Log.i("LatticeClipSync", "startDiscovery: discoverServices($SERVICE_TYPE)")
         runCatching { nsd.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener) }
+            .onSuccess { Log.i("LatticeClipSync", "startDiscovery: discoverServices 调用成功") }
             .onFailure { Log.w("LatticeClipSync", "mDNS 发现启动失败: ${it.message}") }
     }
 
