@@ -3,6 +3,7 @@
 package com.xna.lattice.ui
 
 import android.content.Context
+import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -156,7 +157,10 @@ fun LatticeImeRoot(
         LaunchedEffect(Unit) {
             try {
                 withContext(Dispatchers.IO) { loadRerankerAsset(context) }
-            } catch (_: Exception) {
+            } catch (e: Throwable) {
+                // 含 UnsatisfiedLinkError/ExceptionInInitializerError（ORT 版本/ABI 不匹配时会抛 Error）：
+                //   catch(Throwable) 才能降级而不是崩键盘。
+                Log.w("LatticeReranker", "重排器加载失败（降级：保持原序）", e)
                 RerankerHolder.instance = null
                 RerankerHolder.status = RerankerStatus.Failed
             }

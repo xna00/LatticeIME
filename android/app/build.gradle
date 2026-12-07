@@ -110,8 +110,8 @@ dependencies {
     implementation libs.androidx.compose.foundation
     implementation libs.androidx.compose.ui
     implementation libs.androidx.compose.material3
-    // AI 重排：onnxruntime-android 跑 lm_step.ort（arm64；模型在 assets/rerank，web/data/rerank 唯一源）
-    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.32.0'
+    // AI 重排：onnxruntime 跑 lm_step.ort（arm64；模型在 assets/rerank，web/data/rerank 唯一源）
+    implementation 'com.microsoft.onnxruntime:onnxruntime-mobile:1.18.0'
     // 应用内更新：Release asset 为 brotli 压缩的 .apk.br，下载后解压安装
     implementation 'org.brotli:dec:0.1.2'
     // 语音输入（实验）：豆包内部 ASR 的 WebSocket 会话
