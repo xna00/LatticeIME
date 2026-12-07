@@ -9,12 +9,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -47,6 +46,7 @@ import com.xna.lattice.core.parseModelJson
 import com.xna.lattice.core.parseScheme
 import com.xna.lattice.ImeStatusBus
 import com.xna.lattice.voice.VoiceController
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -75,12 +75,27 @@ private fun readAsset(context: Context, name: String): String =
 
 /** 加载 AI 重排器（lm_step.ort + cfg + vocab——共享 data/rerank 真源）。IO 线程调用；失败抛异常。 */
 private fun loadRerankerAsset(context: Context) {
+    if (RerankerHolder.status == RerankerStatus.Ready) return   // 幂等：已加载（进程内只读一次 8MB 模型）
     val model = context.assets.open("rerank/lm_step.ort").use { it.readBytes() }
     val cfg = parseModelJson(readAsset(context, "rerank/model.json"))
     val vocabJson = Json.parseToJsonElement(readAsset(context, "rerank/vocab.json")).jsonObject
     val tokens = vocabJson.getValue("tokens").jsonArray.map { it.jsonPrimitive.content }
     RerankerHolder.instance = loadReranker(model, cfg, tokens)
     RerankerHolder.status = RerankerStatus.Ready
+}
+
+/** 词库/方案/联想依赖进程级缓存：loadDeps 只执行一次（IME 服务预热 + 键盘复用），
+ *  避免每次弹键盘（onCreateInputView 重建 ComposeView）重读 13MB lexicon 并全量解析 → 转圈。
+ *  失败由调用方（produceState）catch 兜底显示重试；本对象只管缓存成功结果。 */
+object DepsCache {
+    @Volatile private var cached: ImeDeps? = null
+
+    /** 已加载的 deps（未加载返回 null）；UI 首次读它避免不必要加载态。 */
+    fun ready(): ImeDeps? = cached
+
+    /** 幂等加载：成功缓存后直接返回；重复调用不再解析。Default/IO 线程调用。 */
+    fun load(context: Context): ImeDeps =
+        cached ?: synchronized(this) { cached ?: loadDeps(context).also { cached = it } }
 }
 
 /** IME 顶层 Composable：加载依赖（后台）→ 建控制器 → 面板切换（九键/QWERTY/数字/符号）。 */
@@ -97,13 +112,40 @@ fun LatticeImeRoot(
     voice: VoiceController? = null,
 ) {
     val context = LocalContext.current
-    val deps by produceState<ImeDeps?>(initialValue = null) {
-        value = withContext(Dispatchers.IO) { loadDeps(context) }
+    // 依赖进程级缓存：预热后 ready() 立即返回，弹键盘无加载态；失败置 failed（UI 点重试）。
+    //   key=retry：失败重试时重启 produceState 重新 load（成功则 value 非空触发重组）。
+    var retry by remember { mutableStateOf(0) }
+    var failed by remember { mutableStateOf(false) }
+    val deps by produceState<ImeDeps?>(initialValue = DepsCache.ready(), retry) {
+        value = value ?: try {
+            // CPU 密集（13MB TSV 解析）用 Default（IO 是文件/网络池，CPU 重活不该占它）。
+            withContext(Dispatchers.Default) { DepsCache.load(context) }
+                .also { failed = false }   // 成功复位：状态自洽（d!=null 时虽无人读，但避免 stale）
+        } catch (e: CancellationException) {
+            throw e   // 正常取消（键盘收起）：透传，不算失败
+        } catch (e: Throwable) {
+            // 含 OOM(Error)/数据错误：降级到"失败重试"而非崩溃（OutOfMemoryError 是 Error，Exception 抓不到）
+            failed = true
+            null
+        }
     }
     val d = deps
     if (d == null) {
-        Box(Modifier.fillMaxSize().background(KbColors.Bg), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = KbColors.Blue)
+        // 未就绪/失败：只占位（高度同键盘，无 loading 动画）。预热在 IME onCreate，
+        //   正常场景此处几乎不出现（仅进程重启后首次弹键盘时短暂空白）；失败时给重试入口。
+        val m = kbMetrics()
+        Box(
+            Modifier.fillMaxWidth()
+                .padding(top = BUBBLE_ZONE_DP.dp, bottom = navBarBottomDp())
+                .height(m.totalH.dp)
+                .background(KbColors.Bg),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (failed) Text(
+                "词库加载失败，点击重试", color = KbColors.Sub, fontSize = fixedSp(11f),
+                // 不重置 failed：重试期间仍显示文字，不再闪空白（失败则一直挂着）。
+                modifier = Modifier.clickable { retry++ },
+            )
         }
     } else {
         val scope = rememberCoroutineScope()

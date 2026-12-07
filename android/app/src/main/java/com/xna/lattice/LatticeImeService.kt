@@ -33,6 +33,7 @@ import android.content.BroadcastReceiver
 import android.content.IntentFilter
 import com.xna.lattice.ui.CursorDir
 import com.xna.lattice.ui.CursorHost
+import com.xna.lattice.ui.DepsCache
 import com.xna.lattice.ui.ClipboardStore
 import com.xna.lattice.ui.LocalClipboardStore
 import com.xna.lattice.ui.EditorActions
@@ -96,6 +97,11 @@ class LatticeImeService : InputMethodService(), CursorHost,
         registerClipboardListener()
         // 剪贴板同步：启动 mDNS 发现，发现的新设备直接加入设备列表（默认未授权，设置页手动开启）。
         ClipSync.init(this)
+        // 词库依赖预热（进程级 DepsCache）：后台 Default 线程加载，首次弹键盘直接可用（无转圈）。
+        //   失败静默（produceState 会兜底重试）；loadDeps 只执行一次，后续键盘复用缓存。
+        serviceScope.launch(Dispatchers.Default) {
+            runCatching { DepsCache.load(this@LatticeImeService) }
+        }
         // 实验：debug 包监听「流音频文件」广播（adb 触发，跳过 mic 验证 ASR 链路）。
         if (BuildConfig.DEBUG) {
             val receiver = object : BroadcastReceiver() {
