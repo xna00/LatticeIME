@@ -1,7 +1,8 @@
 // QuickActionService.kt — 快捷回复无障碍服务：在聊天输入页显示快捷回复短语，点按后自动上屏并点击发送按钮。
-//   省电：onAccessibilityEvent 不遍历不缓存；IME 侧每输入会话调一次 quickActions() 现查（按需读活动 APP 窗口）。
-//   判定 = 活动 APP 窗口（微信包名）含可聚焦输入 EditText；点发送 = 按文本「发送」匹配可点击节点。
-//   需用户在系统设置手动启用（onServiceConnected 设 instance；未启用 instance=null → IME 侧优雅降级不显示）。
+//   省电：onAccessibilityEvent 不遍历不缓存（只记前台 Activity 类名）；IME 侧每输入会话调一次 quickActions() 现查。
+//   判定 = 当前 Activity 是微信主框架 LauncherUI（单 Activity，聊天会话/主界面共用，Fragment 切换）
+//         且活动 APP 窗口含可聚焦输入 EditText；搜索/朋友圈等独立 Activity（FTSMainUI 等）排除。
+//   点发送 = 按文本「发送」匹配可点击节点。需用户在系统设置手动启用（onServiceConnected 设 instance）。
 package com.xna.lattice
 
 import android.accessibilityservice.AccessibilityService
@@ -34,13 +35,20 @@ class QuickActionService : AccessibilityService() {
         private const val WECHAT_PKG = "com.tencent.mm"
     }
 
+    /** 当前前台 Activity 类名（TYPE_WINDOW_STATE_CHANGED 提供）；微信聊天会话在 LauncherUI（单 Activity，Fragment 切换）。 */
+    @Volatile
+    private var currentActivity: String? = null
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // 省电：不遍历、不缓存；聊天页判定在 quickActions() 调用时现查。
+        // 省电：只记前台 Activity 类名（聊天页判定用），不遍历、不缓存。
+        if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            event.className?.toString()?.let { currentActivity = it }
+        }
     }
 
     override fun onInterrupt() {}
@@ -50,8 +58,10 @@ class QuickActionService : AccessibilityService() {
         return super.onUnbind(intent)
     }
 
-    /** 活动 APP 窗口是聊天输入页（微信包名 + 可聚焦输入框）→ 快捷回复列表；否则 null。 */
+    /** 当前是微信聊天输入页（Activity=LauncherUI 主框架 + 可聚焦输入框）→ 快捷回复列表；否则 null。
+     *  搜索/朋友圈等独立 Activity（FTSMainUI 等）由 currentActivity 排除；主界面 Tab 由输入框排除。 */
     fun quickActions(): List<QuickActionItem>? {
+        if (currentActivity?.endsWith(".LauncherUI") != true) return null
         val root = appRoot() ?: return null
         val hasInput = findNode(root) { it.className?.toString()?.endsWith("EditText") == true && it.isFocusable } != null
         return if (hasInput) QUICK_REPLIES.map { QuickActionItem(it) { instance?.tapSend("发送") } } else null
