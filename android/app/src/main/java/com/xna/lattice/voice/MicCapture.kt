@@ -1,11 +1,14 @@
 // MicCapture.kt — 麦克风采集（语音输入）：16k/16bit/mono，20ms 帧（640B）回调。
 //   用 VOICE_RECOGNITION 音源（ASR 专用，噪声抑制/增益与 MIC 不同，识别更稳）。
+//   日志（tag=voice，debug/release 均输出）：启动结果、首帧延迟（判断 burst/抢跑）、
+//   帧计数汇总、read 异常、stop 释放耗时（判断是否干净释放——偶发卡住的关键）。
 package com.xna.lattice.voice
 
 import android.annotation.SuppressLint
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.util.Log
 
 /** 麦克风采集：start() 起后台线程阻塞读，每 20ms 帧回调；stop() 停止并释放。 */
 class MicCapture(private val onFrame: (ByteArray) -> Unit) {
@@ -24,28 +27,53 @@ class MicCapture(private val onFrame: (ByteArray) -> Unit) {
                 SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
                 maxOf(minBuf, FRAME_BYTES * 4),
             )
-        } catch (_: Exception) { null } ?: return false
-        if (r.state != AudioRecord.STATE_INITIALIZED) { r.release(); return false }
+        } catch (e: Exception) {
+            Log.e("voice", "mic AudioRecord init failed: $e")
+            null
+        } ?: return false
+        if (r.state != AudioRecord.STATE_INITIALIZED) {
+            Log.e("voice", "mic not initialized state=${r.state}")
+            r.release(); return false
+        }
         record = r
         running = true
         r.startRecording()
+        val startAt = System.currentTimeMillis()
+        Log.d("voice", "mic start ok minBuf=$minBuf buf=${maxOf(minBuf, FRAME_BYTES * 4)}")
         thread = Thread {
             val buf = ByteArray(FRAME_BYTES)
+            var frames = 0
+            var firstMs = -1L
             while (running) {
                 val n = r.read(buf, 0, buf.size)
-                if (n > 0) onFrame(buf.copyOf(n))
+                if (n > 0) {
+                    frames++
+                    if (firstMs < 0) {
+                        firstMs = System.currentTimeMillis() - startAt
+                        Log.d("voice", "mic first frame +${firstMs}ms size=$n")
+                    }
+                    if (frames % 100 == 0) Log.d("voice", "mic frames=$frames last=${n}B")
+                    onFrame(buf.copyOf(n))
+                } else if (n < 0) {
+                    Log.w("voice", "mic read err n=$n")
+                    break
+                }
             }
+            Log.d("voice", "mic thread exit frames=$frames")
         }.also { it.isDaemon = true; it.start() }
         return true
     }
 
     fun stop() {
         running = false
+        val t0 = System.currentTimeMillis()
         thread?.join(500)
+        val joinMs = System.currentTimeMillis() - t0
         thread = null
         runCatching { record?.stop() }
         record?.release()
         record = null
+        Log.d("voice", "mic stop joinMs=${joinMs}ms")
     }
 
     companion object {

@@ -7,12 +7,12 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import com.xna.lattice.ui.NineKeyHost
-import com.xna.lattice.BuildConfig
 import com.xna.lattice.ImeStatusBus
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -121,7 +121,7 @@ class VoiceController(
             frames++
             delay(20)
         }
-        if (BuildConfig.DEBUG) println("[voice] pumpFile done off=$off size=${pcm.size} frames=$frames state=$state")
+        Log.d("voice", "pumpFile done off=$off size=${pcm.size} frames=$frames state=$state")
         if (state == VoiceState.Listening) stop()
     }
 
@@ -138,8 +138,8 @@ class VoiceController(
                 }
                 displayText = finalText.toString() + interim
             }
-            is DoubaoEvent.Ended -> { if (BuildConfig.DEBUG) println("[voice] SessionFinished"); commitFinal() }
-            is DoubaoEvent.Failed -> { if (BuildConfig.DEBUG) println("[voice] failed: ${ev.msg}"); error = ev.msg; finishNow() }
+            is DoubaoEvent.Ended -> { Log.d("voice", "SessionFinished"); commitFinal() }
+            is DoubaoEvent.Failed -> { Log.e("voice", "failed: ${ev.msg}"); error = ev.msg; finishNow() }
             is DoubaoEvent.Started -> Unit
         }
     }
@@ -154,7 +154,7 @@ class VoiceController(
 
     private fun commitFinal() {
         val t = finalText.toString().ifEmpty { interim }
-        if (BuildConfig.DEBUG) println("[voice] commitFinal: '$t'")
+        Log.d("voice", "commitFinal: '$t'")
         client?.close(); client = null
         pumpJob?.cancel(); pumpJob = null
         mic?.stop(); mic = null

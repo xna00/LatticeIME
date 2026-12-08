@@ -4,9 +4,9 @@
 //   音频：PCM 16k/16bit/mono，20ms 帧（640B）。
 package com.xna.lattice.voice
 
+import android.util.Log
 import okio.ByteString
 import okhttp3.OkHttpClient
-import com.xna.lattice.BuildConfig
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Request
@@ -58,10 +58,10 @@ class DoubaoClient(private val cfg: VoiceConfig) {
 
             override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
                 val r = try { decode(bytes.toByteArray()) } catch (e: Exception) {
-                    if (BuildConfig.DEBUG) println("[voice] ws decode err: ${e.message}")
+                    Log.e("voice", "ws decode err: ${e.message}")
                     return
                 }
-                if (BuildConfig.DEBUG) println("[voice] ws recv event=${r.event} code=${r.statusCode} text=${r.statusText}")
+                Log.d("voice", "ws recv event=${r.event} code=${r.statusCode} text=${r.statusText}")
                 when (r.event) {
                     "TaskStarted" -> {
                         // 每次会话替换 local_message_id（会话标识，服务端按此去重/计费）。
@@ -83,7 +83,7 @@ class DoubaoClient(private val cfg: VoiceConfig) {
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                if (BuildConfig.DEBUG) println("[voice] ws failure: ${t.message} code=${response?.code}")
+                Log.e("voice", "ws failure: ${t.message} code=${response?.code}")
                 started.completeExceptionally(t)
                 listener?.invoke(DoubaoEvent.Failed(-1, t.message ?: "连接失败"))
             }
@@ -110,7 +110,7 @@ class DoubaoClient(private val cfg: VoiceConfig) {
 
     private fun send(event: String, payload: String? = null, data: ByteArray? = null, seq: Long? = null) {
         val bytes = encode(event, payload, data, seq)
-        if (BuildConfig.DEBUG) println("[voice] ws send event=$event seq=$seq bytes=${bytes.size}")
+        Log.d("voice", "ws send event=$event seq=$seq bytes=${bytes.size}")
         ws?.send(ByteString.of(*bytes))
     }
 
@@ -190,7 +190,7 @@ class DoubaoClient(private val cfg: VoiceConfig) {
                 val it = arr.optJSONObject(j) ?: continue
                 val text = it.optString("text")
                 if (text.isEmpty()) continue
-                if (BuildConfig.DEBUG) println("[voice] result interim=${it.optBoolean("is_interim", true)} text=$text")
+                Log.d("voice", "result interim=${it.optBoolean("is_interim", true)} text=$text")
                 listener?.invoke(DoubaoEvent.Result(text, it.optBoolean("is_interim", true)))
             }
         } catch (_: Exception) { /* 非结果帧，忽略 */ }
