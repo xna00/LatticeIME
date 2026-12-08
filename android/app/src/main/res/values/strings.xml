@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_action_accessibility_desc">晶格快捷回复：在聊天输入页显示快捷回复短语，点按后自动上屏并点击发送按钮。</string>
+</resources>

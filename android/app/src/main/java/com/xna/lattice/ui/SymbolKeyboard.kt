@@ -75,7 +75,8 @@ fun SymbolKeyboard(host: NineKeyHost, onClose: () -> Unit) {
                 LazyColumn(
                     Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(KEY_RADIUS_DP.dp)).background(KbColors.Gray).padding(4.dp),
                 ) {
-                    itemsIndexed(cats) { i, c ->
+                    // key=分类标签（最近/常用/符号类别各自唯一）：切分类时按身份复用。
+                    itemsIndexed(cats, key = { _, c -> c.label }) { i, c ->
                         val sel = i == category
                         Box(
                             Modifier.fillParentMaxHeight(0.25f).fillMaxWidth().clickable {

@@ -40,9 +40,13 @@ class DoubaoClient(private val cfg: VoiceConfig) {
     /** 事件回调（WS 线程）。 */
     var listener: ((DoubaoEvent) -> Unit)? = null
 
-    /** 等 SessionStarted（握手完成、可开始推帧）；超时/失败返回 false。 */
+    /** 等 SessionStarted（握手完成、可开始推帧）；超时/失败返回 false。
+     *  服务端 TaskFailed/SessionFailed 会把 started 带异常完成（statusText 如 "StartTaskExpected"），
+     *  await() 会重抛该异常——必须捕获，否则逃出 pump 协程未处理 → 整进程崩溃（实测）。 */
     suspend fun awaitStarted(): Boolean =
-        withTimeoutOrNull(15000) { started.await() } != null
+        withTimeoutOrNull(15000) {
+            try { started.await(); true } catch (_: Exception) { false }
+        } ?: false
 
     /** 建立 WebSocket 并发送 StartTask；服务端回 TaskStarted 后客户端在此自动发 StartSession。 */
     fun connect() {
@@ -114,7 +118,7 @@ class DoubaoClient(private val cfg: VoiceConfig) {
 
     private fun encode(event: String, payload: String?, data: ByteArray?, seq: Long?): ByteArray {
         val parts = mutableListOf(
-            pbStr(2, APPKEY), pbStr(3, NS),
+            pbStr(2, VoiceConfig.APPKEY), pbStr(3, VoiceConfig.NS),
             pbStr(5, event),
         )
         if (payload != null) parts += pbStr(6, payload)
@@ -193,9 +197,6 @@ class DoubaoClient(private val cfg: VoiceConfig) {
     }
 
     companion object {
-        private const val APPKEY = "GOqQpfo1fO7slHv8"
-        private const val NS = "VoiceGenie"
-
         /** 共享 OkHttpClient：连接池/dispatcher 复用，避免每次语音会话累积线程；单例随 IME 进程存活，无需 shutdown。 */
         private val sharedHttp: OkHttpClient by lazy {
             OkHttpClient.Builder()

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -62,8 +63,9 @@ fun ClipboardPanel(host: CursorHost, onClose: () -> Unit) {
                 Modifier.fillMaxWidth().weight(1f).padding(horizontal = gapX),
                 verticalArrangement = Arrangement.spacedBy(m.gapY.dp),
             ) {
-                items(store.history.size) { i ->
-                    when (val item = store.history[i]) {
+                // key=稳定 String（Text 按内容、Image 按 id 唯一且 Bundle 兼容）：删除/插入时按身份复用。
+                items(store.history, key = { it.key }) { item ->
+                    when (item) {
                         is ClipItem.Text -> ClipTextRow(host, store, item)
                         is ClipItem.Image -> ClipImageRow(host, store, item)
                     }

@@ -60,13 +60,19 @@ fun QwertyKeyboard(
     var shift by remember { mutableStateOf(ShiftMode.Off) }
     val upper = shift != ShiftMode.Off
     val letter: (String) -> String = { if (upper) it.uppercase() else it }
-    // 字符上屏统一走 controller.commitChar（振动 + 上屏 + 邮箱域名候选触发）；
+    // 候选状态归本面板所有；邮箱域名候选在按键处派生（渲染期再叠剪贴板信号）。
+    val bar = remember { CandidateBar() }
+    // 字符上屏走 controller.commitAscii（振动 + 上屏）；邮箱候选由本面板设置，不进 controller。
     // 上划符号、下划大写同样直接上屏（不触发 shift 回退）。
-    val typeChar: (String) -> Unit = controller::commitChar
+    val typeChar: (String) -> Unit = { ch ->
+        controller.commitAscii(ch)
+        bar.set(emailSourceOf(ch))
+    }
     val cycleShift = { shift = if (shift == ShiftMode.Off) ShiftMode.Lock else ShiftMode.Off }
     PanelShell {
         Box(Modifier.fillMaxWidth().height(m.candH.dp)) {
             TopBar(
+                bar = bar,
                 controller = controller,
                 openPanel = { p -> controller.tap(); setPanel(p) },
                 onHideKb = { controller.tap(); onHideKb() },
@@ -84,7 +90,7 @@ fun QwertyKeyboard(
                 QWERTY_ROWS[2].forEachIndexed { i, ch ->
                     QwertyKey(ch, QWERTY_SUP_ROW2.getOrNull(i), letter(ch), { typeChar(letter(ch)) }, typeChar, Modifier.weight(1f).fillMaxHeight())
                 }
-                RepeatKeySurface(Modifier.weight(SHIFT_WEIGHT).fillMaxHeight(), KbColors.Gray, onPress = { host.vibrate(); controller.clearTopBarSuggestions(); host.backspaceChar() }, onSwipeUp = { host.vibrate(); controller.clearTopBarSuggestions(); host.clearInput() }, desc = "退格") {
+                RepeatKeySurface(Modifier.weight(SHIFT_WEIGHT).fillMaxHeight(), KbColors.Gray, onPress = { host.vibrate(); bar.set(null); host.backspaceChar() }, onSwipeUp = { host.vibrate(); bar.set(null); host.clearInput() }, desc = "退格") {
                     BackspaceIcon()
                 }
             }
@@ -98,7 +104,7 @@ fun QwertyKeyboard(
             KeySurface(Modifier.weight(265f).fillMaxHeight(), KbColors.Key, onClick = { typeChar(" ") }, desc = "空格") { MicIcon() }
             KeySurface(Modifier.weight(93f).fillMaxHeight(), KbColors.Key, onClick = { typeChar(".") }) { Text(".", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
             KeySurface(Modifier.weight(108f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); setPanel(KbPanel.Nine) }, desc = "中英") { LangToggleLabel(activeCn = false) } // Qwerty=英文态：英 激活
-            KeySurface(Modifier.weight(147f).fillMaxHeight(), KbColors.Blue, onClick = { host.vibrate(); controller.clearTopBarSuggestions(); host.performImeAction() }, desc = "回车") {
+            KeySurface(Modifier.weight(147f).fillMaxHeight(), KbColors.Blue, onClick = { host.vibrate(); bar.set(null); host.performImeAction() }, desc = "回车") {
                 if (actionLabel != null) {
                     Text(actionLabel, fontSize = fixedSp(15f), color = Color.White, fontWeight = FontWeight.SemiBold)
                 } else {

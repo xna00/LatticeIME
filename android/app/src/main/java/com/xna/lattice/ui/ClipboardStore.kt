@@ -18,8 +18,16 @@ val LocalClipboardStore = staticCompositionLocalOf<ClipboardStore?> { null }
 
 /** 剪贴板历史条目：文本 / 图片（id=落盘文件名，缩略图）。 */
 sealed class ClipItem {
-    data class Text(val text: String) : ClipItem()
-    data class Image(val id: String) : ClipItem()
+    /** Lazy 列表稳定 key（Bundle 兼容 String；Text 按内容、Image 按 id，类型前缀防 Text/Image 冲突）。 */
+    abstract val key: String
+
+    data class Text(val text: String) : ClipItem() {
+        override val key: String get() = "t:$text"
+    }
+
+    data class Image(val id: String) : ClipItem() {
+        override val key: String get() = "i:$id"
+    }
 }
 
 /** 剪贴板历史 store：history 为 Compose 状态（面板直接观察）。文本+图片都收；上限文本 TEXT_MAX、图片 IMG_MAX。 */

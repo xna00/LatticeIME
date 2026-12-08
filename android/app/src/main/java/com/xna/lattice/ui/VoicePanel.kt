@@ -91,7 +91,7 @@ fun VoicePanel(voice: VoiceController?, controller: NineKeyController, host: Nin
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    VoiceSideButton(controller, null, "空格", label = "空格") { controller.space() }
+                    VoiceSideButton(controller, null, "空格", label = "空格") { controller.commitSpace() }
                     VoiceSideButton(controller, null, "取消", label = "取消") {
                         val active = voice.state != VoiceState.Idle
                         voice.cancel()

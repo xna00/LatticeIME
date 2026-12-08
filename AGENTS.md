@@ -14,10 +14,20 @@
 
 ```bash
 # 在 LatticeIME 仓库根执行
-podman run --rm --entrypoint bash -v $PWD:/project:z \
-  -v lattice-gradle-cache:/root/.gradle \
-  lattice-build -c 'cd /project/android && gradle :app:assembleDebug :app:testDebugUnitTest --console=plain'
+
+# 推荐：常驻构建容器（复用 gradle daemon，省每次容器+JVM 冷启动；一次建，之后 exec）。
+#   源码 bind mount 固定（host 改动实时可见）；named volume 存 gradle 缓存；daemon 随容器常驻。
+podman run -d --name lattice-builder \
+  -v $PWD:/project:z -v lattice-gradle-cache:/root/.gradle \
+  lattice-build sleep infinity
+
+# 之后每次构建（复用热 daemon：首次 exec 起 daemon ~1m，之后 ~11s 起跳；源改时 R8 ~40s）
+podman exec lattice-builder bash -c \
+  'cd /project/android && gradle :app:assembleDebug :app:testDebugUnitTest --console=plain'
 ```
+
+- 不用时 `podman rm -f lattice-builder`（named volume 保留缓存，重建容器不丢）；仓库路径变了需重建容器（bind mount 固定于创建时）。
+- 一次性/无常驻容器兜底：`podman run --rm --entrypoint bash -v $PWD:/project:z -v lattice-gradle-cache:/root/.gradle lattice-build -c 'cd /project/android && gradle :app:assembleDebug :app:testDebugUnitTest --console=plain'`。
 
 - 真机 E2E：`android/test/e2e.sh`（设备 `<DEVICE_IP>:5555`）。
 

@@ -20,8 +20,10 @@ class VoiceConfig private constructor(
 ) {
     companion object {
         private const val WS_BASE = "wss://frontier-audio-web-ws.doubao.com/api/v2/sami/voicegenie"
-        private const val APPKEY = "GOqQpfo1fO7slHv8"
-        private const val NS = "VoiceGenie"
+
+        /** 豆包语音鉴权/命名空间（DoubaoClient 与 WS URL 共用同一份，勿改其一）。 */
+        const val APPKEY = "GOqQpfo1fO7slHv8"
+        const val NS = "VoiceGenie"
 
         /** StartSession 模板（原 assets/voice/session.json，无个人标识，可入库）。 */
         private const val SESSION_TEMPLATE = """

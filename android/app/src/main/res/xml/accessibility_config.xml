@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 快捷回复无障碍服务配置：只在 IME 请求时按需读取活动 APP 窗口（省电，事件回调不遍历）。
+     flagRetrieveInteractiveWindows 供 getWindows() 过滤 APP 窗（IME 弹起时 rootInActiveWindow 可能返回 IME 窗）。 -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagRetrieveInteractiveWindows"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/quick_action_accessibility_desc"
+    android:notificationTimeout="100" />

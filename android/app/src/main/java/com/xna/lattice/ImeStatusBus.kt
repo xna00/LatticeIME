@@ -12,6 +12,9 @@ object ImeStatusBus {
     /** 重置用户词信号（计数器；MainActivity「清用户词」→ 九键清空 userCounts 并持久化）。 */
     val resetUser = mutableStateOf(0)
 
+    /** 输入会话计数（onStartInputView 递增）：九键面板据此重建会话状态（组合/撤销栈/重排/候选/展开态）。 */
+    val session = mutableStateOf(0)
+
     /** 「切换输入法」按钮开关（app 主界面设置 ↔ IME 窗口 nav 空白区；持久化见 ImeSettings）。 */
     val showImeSwitch = mutableStateOf(false)
 

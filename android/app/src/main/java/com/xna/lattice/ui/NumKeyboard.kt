@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -42,11 +43,17 @@ fun NumKeyboard(
     val gapX = m.gapX.dp
     val imeAction by ImeStatusBus.imeAction
     val actionLabel = editorActionLabel(imeAction)
-    // 文本上屏统一入口：振动 + 上屏 + 邮箱域名候选触发（见 NineKeyController.commitChar）。
-    val key: (String) -> Unit = controller::commitChar
+    // 候选状态归本面板所有；邮箱域名候选在按键处派生（渲染期再叠剪贴板信号）。
+    val bar = remember { CandidateBar() }
+    // 文本上屏统一入口：振动 + 上屏；邮箱候选由本面板设置，不进 controller。
+    val key: (String) -> Unit = { ch ->
+        controller.commitAscii(ch)
+        bar.set(emailSourceOf(ch))
+    }
     PanelShell {
         Box(Modifier.fillMaxWidth().height(m.candH.dp)) {
             TopBar(
+                bar = bar,
                 controller = controller,
                 openPanel = { p -> controller.tap(); setPanel(p) },
                 onHideKb = { controller.tap(); onHideKb() },
@@ -97,10 +104,10 @@ fun NumKeyboard(
                 }
                 // 列5：⌫ . @ 确认
                 Column(Modifier.weight(150f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gapX)) {
-                    RepeatKeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onPress = { host.vibrate(); controller.clearTopBarSuggestions(); host.backspaceChar() }, onSwipeUp = { host.vibrate(); controller.clearTopBarSuggestions(); host.clearInput() }, desc = "退格") { BackspaceIcon() }
+                    RepeatKeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onPress = { host.vibrate(); bar.set(null); host.backspaceChar() }, onSwipeUp = { host.vibrate(); bar.set(null); host.clearInput() }, desc = "退格") { BackspaceIcon() }
                     KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onClick = { key(".") }) { Text(".", fontSize = fixedSp(16.125f), color = KbColors.CandText) }
                     KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onClick = { key("@") }) { Text("@", fontSize = fixedSp(16.125f), color = KbColors.CandText) }
-                    KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Blue, onClick = { host.vibrate(); controller.clearTopBarSuggestions(); host.performImeAction() }, desc = actionLabel ?: "确认") {
+                    KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Blue, onClick = { host.vibrate(); bar.set(null); host.performImeAction() }, desc = actionLabel ?: "确认") {
                         Text(actionLabel ?: "确认", fontSize = fixedSp(16.5f), color = Color.White, fontWeight = FontWeight.SemiBold)
                     }
                 }

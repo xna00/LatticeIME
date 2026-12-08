@@ -1,5 +1,4 @@
-// Deps.kt — 启动依赖（scheme/lexicon/assoc/decoder）：assets 加载 + 顶层 Composable。
-//   只在九键消费（九键是唯一需要输入方案/词库/联想表的组件）；加载失败由异常冒泡（IME 层兜底）。
+// Deps.kt — 启动依赖（scheme/lexicon/assoc/decoder）加载 + IME 顶层 Composable。
 package com.xna.lattice.ui
 
 import android.content.Context
@@ -85,9 +84,7 @@ private fun loadRerankerAsset(context: Context) {
     RerankerHolder.status = RerankerStatus.Ready
 }
 
-/** 词库/方案/联想依赖进程级缓存：loadDeps 只执行一次（IME 服务预热 + 键盘复用），
- *  避免每次弹键盘（onCreateInputView 重建 ComposeView）重读 13MB lexicon 并全量解析 → 转圈。
- *  失败由调用方（produceState）catch 兜底显示重试；本对象只管缓存成功结果。 */
+/** 依赖进程级缓存：loadDeps 只执行一次（IME 服务预热 + 键盘复用），避免每次弹键盘重读 13MB lexicon。 */
 object DepsCache {
     @Volatile private var cached: ImeDeps? = null
 
@@ -153,7 +150,7 @@ fun LatticeImeRoot(
         val controller = remember(d) { NineKeyController(d.scheme, d.decoder, d.assoc, host, userStore, scope = scope) }
         LaunchedEffect(controller) { onControllerReady(controller) }
         // AI 重排器：后台加载（8MB 模型）；失败降级（保持原序，不崩溃）。
-        //   deps 就绪后启动（controller 已建）：加载完成同步 rerankerState，避免构造时竞态。
+        //   模型状态全局 RerankerHolder，九键面板的状态栏/重排直接读它，无需回写 controller。
         LaunchedEffect(Unit) {
             try {
                 withContext(Dispatchers.IO) { loadRerankerAsset(context) }
@@ -164,15 +161,6 @@ fun LatticeImeRoot(
                 RerankerHolder.instance = null
                 RerankerHolder.status = RerankerStatus.Failed
             }
-            controller.syncRerankerState()
-        }
-        // app「清用户词」信号 → 九键清空 userCounts（含持久化）。
-        LaunchedEffect(ImeStatusBus.resetUser.value) {
-            if (ImeStatusBus.resetUser.value > 0) controller.resetUserCounts()
-        }
-        // AI 开关已移至 MainActivity（总线）：关 → 清重排缓存（同旧 toggleAiRerank 语义）。
-        LaunchedEffect(controller.aiRerank) {
-            if (!controller.aiRerank) controller.clearRerank()
         }
         // 当前面板 + 覆盖面板来源栈（「返回/关闭」弹栈回源；覆盖面板可嵌套：数字→符号→返回数字→返回回底层）。
         var panel by remember { mutableStateOf(KbPanel.Nine) }
@@ -182,7 +170,7 @@ fun LatticeImeRoot(
         val lifecycle = LocalLifecycleOwner.current.lifecycle
         DisposableEffect(lifecycle) {
             val obs = LifecycleEventObserver { _, event ->
-                if (event == Lifecycle.Event.ON_PAUSE) { panel = KbPanel.Nine; panelStack.clear(); controller.clearTopBarSuggestions() }
+                if (event == Lifecycle.Event.ON_PAUSE) { panel = KbPanel.Nine; panelStack.clear() }
             }
             lifecycle.addObserver(obs)
             onDispose { lifecycle.removeObserver(obs) }
@@ -192,40 +180,26 @@ fun LatticeImeRoot(
         // 剪贴板返回直接回来源（不回光标面板）。九键切走的 clearAll 在 NineKeyKeyboard 内部（九键的事九键管）。
         val openPanel: (KbPanel) -> Unit = { p ->
             if (p.isOverlay && !(p == KbPanel.Emoji && panel == KbPanel.Num) && !(p == KbPanel.Clip && panel == KbPanel.Cursor)) panelStack.add(panel)
-            controller.clearTopBarSuggestions()
             panel = p
         }
         // 覆盖面板「返回/关闭」：弹栈回源（栈空兜底回九键）。
-        val closeOverlay: () -> Unit = { controller.clearTopBarSuggestions(); panel = panelStack.removeLastOrNull() ?: KbPanel.Nine }
+        val closeOverlay: () -> Unit = { panel = panelStack.removeLastOrNull() ?: KbPanel.Nine }
         // 左下角「切换输入法」按钮开关（app 主界面设置；ImeSettings 已在 onCreate 载入）。
         // 读总线状态：AppScreen 改动即时触发本窗口重组（无需重开键盘）。
         val showImeSwitch by ImeStatusBus.showImeSwitch
-        // 状态栏（app 侧）：九键引擎状态发布到 ImeStatusBus（web 顶栏 status 线，仅九键显示；离开九键清空）。
-        LaunchedEffect(controller, controller.es, controller.rerank, controller.aiRerank, controller.rerankerState, panel) {
-            ImeStatusBus.text.value = if (panel == KbPanel.Nine) {
-                statusText(controller.es, d.lexicon, "", controller.rerankedOrder, controller.rerankerState)
-            } else ""
-        }
         // 拼音串气泡区（按流，像底部 Nav 一样占位）+ 面板 + 底部 nav 空白盒。
         //   根 Column 不设背景（整根透明）：顶部气泡区透明（气泡悬浮、周围透出底层 App，
         //   对齐百度）；面板/Nav 各自 background(Bg)。insets 不含气泡区（App 只压缩到面板顶）。
         Column(Modifier.fillMaxWidth()) {
-            // 气泡区：高 BUBBLE_ZONE，透明占位。像面板一样按 KbPanel 显示不同内容：
-            //   九键 → PinyinBubble（气泡 fillMaxHeight 撑满、底贴面板顶、左贴屏、周围透出底层）；
-            //   其它面板暂不需要气泡 → null。显示内容仍由 PinyinBubble 自决（无拼音时为空）。
-            Box(Modifier.fillMaxWidth().height(BUBBLE_ZONE_DP.dp)) {
-                when (panel) {
-                    KbPanel.Nine -> PinyinBubble(
-                        controller, Modifier.align(Alignment.BottomStart).fillMaxHeight()
-                    )
-                    else -> Unit
-                }
-            }
+            // 气泡区：透明占位，高度 = BUBBLE_ZONE_DP（与 onComputeInsets 的 bubblePx 对齐）。
+            //   气泡本体写在 NineKeyKeyboard 内，用负 offset 画进本区；归九键面板所有，Deps 不再跨面板分派。
+            Box(Modifier.fillMaxWidth().height(BUBBLE_ZONE_DP.dp))
             Column(Modifier.fillMaxWidth().background(KbColors.Bg)) {
                 when (panel) {
                 KbPanel.Nine -> NineKeyKeyboard(
                     controller,
                     setPanel = openPanel,
+                    lexicon = d.lexicon,
                     onHideKb = onHideKb,
                 )
                 KbPanel.Qwerty -> QwertyKeyboard(
