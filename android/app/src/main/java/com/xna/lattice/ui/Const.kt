@@ -23,6 +23,7 @@ object KbColors {
     val Sub = Color(0xFF60000000)
     val CandBlue = Color(0xFF3482FF)
     val CandText = Color(0xFF000000)
+    val Danger = Color(0xFFD32F2F) // 快捷回复警示红（点按即上屏并执行发送等动作，醒目提示防误触）
     val Chevron = Color(0xFF5C5C5C) // 候选展开右箭头（百度实拍核心灰 ≈#5C5C5C）
     val KeyIcon = Color(0xFF232323) // 键图标近黑 tint（退格/Shift/语音面板功能图标；对齐实机 v35）
 }

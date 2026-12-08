@@ -16,22 +16,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.xna.lattice.R
 
-/** 候选词统一样式（收起行/顶栏共用）：字号 21.4、首词 CandBlue 其余 CandText、无容器 padding/无 gap、整行高可点。
+/** 候选词统一样式（收起行/顶栏共用）：字号 21.4、统一 Normal 字重、无容器 padding/无 gap、整行高可点。
+ *  颜色由调用方指定（收起行首选蓝，顶栏源色含快捷回复红）。
  *  单字词加宽点击区（左右 12dp），避免点错。 */
 @Composable
-internal fun CandWord(text: String, first: Boolean, onClick: () -> Unit) {
+internal fun CandWord(text: String, color: Color = KbColors.CandText, onClick: () -> Unit) {
     Box(
         Modifier.fillMaxHeight().clickable(onClick = onClick)
             .padding(horizontal = if (text.length == 1) 12.dp else 5.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(text, fontSize = fixedSp(21.4f),
-            color = if (first) KbColors.CandBlue else KbColors.CandText,
-            fontWeight = if (first) FontWeight.Normal else FontWeight.Light)
+            color = color)
     }
 }
 
@@ -44,6 +43,8 @@ fun SuggestionRow(
     onClose: () -> Unit,
 ) {
     val words = source.words
+    // 快捷回复：点按即上屏并执行发送等动作（危险），整行字体红色警示。
+    val wordColor = if (source is CandSource.QuickAction) KbColors.Danger else KbColors.CandText
     Row(
         Modifier.fillMaxSize().padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -52,7 +53,7 @@ fun SuggestionRow(
             Modifier.weight(1f).horizontalScroll(rememberScrollState()),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            words.forEachIndexed { i, w -> CandWord(w, i == 0) { onPick(w) } }
+            words.forEach { w -> CandWord(w, color = wordColor) { onPick(w) } }
         }
         // 单个 ×：清空整行候选（联想/邮箱/剪贴板），回到工具条。
         Box(

@@ -249,14 +249,14 @@ fun CollapsedCand(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // 重排生效时按 rerankedOrder 渲染（显示序）；点击映射回真实候选索引。
-            // 字号/字重对齐百度（cand1.cnd STYLE160/210：FONT_SIZE=57→21.4sp；首候选无字重=400、其余 300）。
+            // 字号对齐百度（cand1.cnd STYLE160/210：FONT_SIZE=57→21.4sp）；首选蓝 CandBlue、其余 CandText（联想惯例）。
             // 无容器 padding/无 gap：词对称内边距 5+5=10（等价原 spacedBy10），边缘留白=单侧 5；整行高可点。
             // 懒加载：只 compose 可见候选（候选上百时避免每次按键全量建节点）。
             val shown = displayCands(es, order)
             // key=候选真实索引：重排（aiRerank）时候选移动位置仍按身份复用，不按位置错配。
             itemsIndexed(shown, key = { i, _ -> order?.get(i) ?: i }) { i, c ->
                 val realIdx = order?.get(i) ?: i
-                CandWord(c.text, i == 0) { onCommitAt(realIdx) }
+                CandWord(c.text, color = if (i == 0) KbColors.CandBlue else KbColors.CandText) { onCommitAt(realIdx) }
             }
         }
         Box(
