@@ -33,3 +33,6 @@ keystore/
 # ===== 公开排除：逆向第三方商业软件分析（不推送）=====
 docs/reference/BAIDU_IME_ANALYSIS.md
 docs/reference/migala3-keymap.md
+
+# ===== 语音本地覆盖（含个人 uid/device_id，不入库）=====
+voice_ids.json

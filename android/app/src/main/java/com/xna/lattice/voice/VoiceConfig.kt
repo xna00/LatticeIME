@@ -1,12 +1,16 @@
 // VoiceConfig.kt — 豆包语音（网页内部接口）配置：内联 StartSession 模板
 //   （原 assets/voice/session.json，无个人标识；个人标识运行时用随机 ID 覆盖）。
 //   实测（2026-12）：device_id/web_id/tea_uuid（19位）+ chat.uid/extra.uid（16位）服务端均不校验真实性，
-//   故全部本地随机生成并持久化（VoiceIds），内联模板不含个人标识（可入库）。
+//   故默认全部本地随机生成并持久化（VoiceIds），内联模板不含个人标识（可入库）。
+//   本地覆盖（可选，不入库也不进 apk）：外部私有目录 voice_ids.json（adb push 写入）——
+//   服务端按 uid+device_id+conversation_id 查该对话历史当热词/上下文，填上这组值即可继承个人词库。
 //   字段/端点参照 ../doubao-asr/private/research/doubao-asr-protocol.md。
 package com.xna.lattice.voice
 
 import android.content.Context
+import android.util.Log
 import org.json.JSONObject
+import java.io.File
 import java.net.URLEncoder
 import java.util.UUID
 import kotlin.random.Random
@@ -186,15 +190,31 @@ class VoiceConfig private constructor(
   "_web_id": ""
 }"""
 
-        /** 加载内联模板 + 随机 ID 覆盖个人字段；解析失败返回 null。 */
+        /** 本地覆盖文件（应用专属外部目录，adb push 写入；不存在则空）。 */
+        private fun loadOverride(context: Context): JSONObject? = runCatching {
+            val f = File(context.getExternalFilesDir(null), "voice_ids.json")
+            if (f.exists()) JSONObject(f.readText()) else null
+        }.getOrNull()
+
+        /** 加载内联模板 + 覆盖 ID；解析失败返回 null。 */
         fun load(context: Context): VoiceConfig? = try {
-            val text = SESSION_TEMPLATE
-            val ids = VoiceIds.get(context)
-            val session = JSONObject(text)
-            // 个人标识覆盖为随机 ID（服务端不校验真实性，实测随机可识别）。
+            val ov = loadOverride(context)
+            val ids = VoiceIds.get(context, ov)
+            val session = JSONObject(SESSION_TEMPLATE)
+            // 个人标识覆盖（随机或本地覆盖文件）。
             session.put("_web_id", ids.webId)
             session.getJSONObject("extra").put("did", ids.deviceId).put("uid", ids.uid)
             session.getJSONObject("chat").put("uid", ids.uid)
+            // 对话 id 决定服务端查哪段历史当上下文；覆盖文件给了就用它。
+            ov?.optString("conversation_id")?.takeIf { it.isNotBlank() }?.let {
+                session.getJSONObject("chat").put("conversation_id", it)
+            }
+            Log.d(
+                "voice",
+                "cfg src=${if (ov == null) "random" else "override"}" +
+                    " conv=${session.getJSONObject("chat").optString("conversation_id")}" +
+                    " uid=…${ids.uid.takeLast(4)} did=…${ids.deviceId.takeLast(4)}",
+            )
             val url = "$WS_BASE?api_app_key=$APPKEY&namespace=$NS" +
                 "&version_code=20800&language=zh&device_platform=web&doubao_device_platform=web" +
                 "&pkg_type=release_version&pc_version=3.48.1&doubao_pc_version=3.48.1" +
@@ -217,8 +237,14 @@ data class VoiceIds(val deviceId: String, val webId: String, val uid: String) {
     companion object {
         private const val PREF = "voice_ids"
 
-        /** 读取持久化 ID；首次生成随机并保存，后续复用同一组。 */
-        fun get(context: Context): VoiceIds {
+        /** 读取 ID：本地覆盖（ov，需 did+uid）优先，否则读持久化随机值；首次随机并保存。 */
+        fun get(context: Context, ov: JSONObject? = null): VoiceIds {
+            val od = ov?.optString("did")?.takeIf { it.isNotBlank() }
+            val ou = ov?.optString("uid")?.takeIf { it.isNotBlank() }
+            if (od != null && ou != null) {
+                val ow = ov.optString("web_id").takeIf { it.isNotBlank() } ?: od
+                return VoiceIds(od, ow, ou)
+            }
             val p = context.getSharedPreferences(PREF, Context.MODE_PRIVATE)
             val did = p.getString("device_id", null)
             val wid = p.getString("web_id", null)
