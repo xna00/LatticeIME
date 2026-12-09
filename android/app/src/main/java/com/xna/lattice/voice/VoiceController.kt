@@ -90,17 +90,22 @@ class VoiceController(
         cl.listener = { ev -> scope.launch { onEvent(ev) } }
         cl.connect()
         pumpJob = scope.launch(Dispatchers.IO) {
-            // 必须等 SessionStarted 再推帧（否则服务端报 StartTaskExpected：帧先于握手到达）。
+            // 采集与握手并行：麦克风立刻开录，握手完成前的音频由 DoubaoClient 缓冲、SessionStarted 后补发
+            //   （实测握手偶发 5.6s；旧实现等握手才开麦，那段时间说的话全丢）。
+            val src = launch { if (file != null) pumpFile(file) else pumpMic() }
             if (!cl.awaitStarted()) {
                 Log.d("voice", "voice awaitStarted false err=${error ?: "timeout/conn"}")
-                if (state == VoiceState.Listening && error == null) error = "语音连接失败"
-                return@launch
+                if (state != VoiceState.Idle) {
+                    if (error == null) error = "语音连接失败"
+                    finishNow()
+                }
             }
-            if (file != null) pumpFile(file) else pumpMic()
+            src.join()
         }
     }
 
     private suspend fun pumpMic() {
+        if (state != VoiceState.Listening) return
         val m = MicCapture { frame -> client?.sendAudio(frame) }
         mic = m
         if (!m.start()) {
@@ -108,6 +113,9 @@ class VoiceController(
         }
         // 服务端 voice_max_seconds=25：到时自动收尾（VAD 静音也会提前断句）；stop()/cancel() 置状态退出。
         while (state == VoiceState.Listening) delay(500)
+        // stop()/cancel() 可能在本线程赋值 mic 之前就执行过（那时 mic=null），这里补一次释放（幂等）。
+        m.stop()
+        if (mic === m) mic = null
     }
 
     private suspend fun pumpFile(file: File) {

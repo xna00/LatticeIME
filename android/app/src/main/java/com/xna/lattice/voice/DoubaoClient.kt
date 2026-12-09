@@ -16,6 +16,7 @@ import okhttp3.WebSocketListener
 import org.json.JSONObject
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 
 /** 会话事件（listener 在 WS 线程回调；调用方自行切线程）。 */
 sealed class DoubaoEvent {
@@ -33,8 +34,17 @@ sealed class DoubaoEvent {
 class DoubaoClient(private val cfg: VoiceConfig) {
 
     private var ws: WebSocket? = null
-    private var seq = 0L
+    private val seq = AtomicLong(0)
     @Volatile private var finished = false
+    /** SessionStarted 是否已到：sendAudio 在这里之前只进缓冲，end() 在这之前不上发 EndASR。
+     *  原因：OkHttp 的 newWebSocket() 立即返回、send() 先进队列，若握手慢（实测偶发 5.6s），
+     *  先发的 EndASR 会排到 onOpen 的 StartTask 之前，服务端回 StartTaskExpected 直接断开。 */
+    @Volatile private var sessionStarted = false
+    /** 握手未完成时用户已点结束：等 SessionStarted 后再补发 EndASR。 */
+    @Volatile private var endRequested = false
+    private val pending = ArrayDeque<ByteArray>()
+    private val pendingLock = Any()
+    private var connectAt = 0L
     private val started = CompletableDeferred<Unit>()
 
     /** 事件回调（WS 线程）。 */
@@ -50,10 +60,11 @@ class DoubaoClient(private val cfg: VoiceConfig) {
 
     /** 建立 WebSocket 并发送 StartTask；服务端回 TaskStarted 后客户端在此自动发 StartSession。 */
     fun connect() {
+        connectAt = System.currentTimeMillis()
         val req = Request.Builder().url(cfg.wsUrl).build()
         ws = sharedHttp.newWebSocket(req, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
-                Log.d("voice", "ws open")
+                Log.d("voice", "ws open +${System.currentTimeMillis() - connectAt}ms")
                 send(event = "StartTask", payload = "{}")
             }
 
@@ -79,7 +90,15 @@ class DoubaoClient(private val cfg: VoiceConfig) {
                             .put("local_message_id", UUID.randomUUID().toString())
                         send(event = "StartSession", payload = s.toString())
                     }
-                    "SessionStarted" -> { started.complete(Unit); listener?.invoke(DoubaoEvent.Started) }
+                    "SessionStarted" -> {
+                        sessionStarted = true
+                        started.complete(Unit); listener?.invoke(DoubaoEvent.Started)
+                        flushPending()
+                        if (endRequested) {
+                            Log.d("voice", "voice end deferred -> EndASR")
+                            send(event = "EndASR")
+                        }
+                    }
                     "ASREnded" -> send(event = "FinishSession")
                     "SessionFinished" -> { finished = true; listener?.invoke(DoubaoEvent.Ended) }
                     "SessionFailed", "TaskFailed" -> {
@@ -99,15 +118,35 @@ class DoubaoClient(private val cfg: VoiceConfig) {
         })
     }
 
-    /** 推一段 PCM 帧（≤640B）；seq_id 递增。 */
+    /** 推一段 PCM 帧（≤640B）；seq_id 递增。握手没完成时先进缓冲（≤15s），SessionStarted 后整段补发。 */
     fun sendAudio(chunk: ByteArray) {
         if (finished) return
-        send(event = "TaskRequest", payload = "{}", data = chunk, seq = ++seq)
+        if (!sessionStarted) {
+            val overflow = synchronized(pendingLock) {
+                pending.addLast(chunk)
+                if (pending.size > MAX_PENDING_FRAMES) { pending.removeFirst(); true } else false
+            }
+            if (overflow) Log.d("voice", "mic buffer over ${MAX_PENDING_FRAMES} frames, drop oldest")
+            return
+        }
+        send(event = "TaskRequest", payload = "{}", data = chunk, seq = seq.incrementAndGet())
     }
 
-    /** 结束录音：发 EndASR，服务端回 ASREnded 后客户端自动 FinishSession。 */
+    /** 把握手期间缓冲的帧按序补发（SessionStarted 时调用）。 */
+    private fun flushPending() {
+        val frames = synchronized(pendingLock) {
+            if (pending.isEmpty()) emptyList() else pending.toList().also { pending.clear() }
+        }
+        if (frames.isEmpty()) return
+        Log.d("voice", "ws flush pending frames=${frames.size} (${frames.size * 20}ms)")
+        for (f in frames) send(event = "TaskRequest", payload = "{}", data = f, seq = seq.incrementAndGet())
+    }
+
+    /** 结束录音：发 EndASR，服务端回 ASREnded 后客户端自动 FinishSession。
+     *  握手没完成时不能立刻发（会抢在 StartTask 前 → StartTaskExpected），先记下、SessionStarted 后补发。 */
     fun end() {
         if (finished) return
+        if (!sessionStarted) { endRequested = true; Log.d("voice", "voice end-before-started (deferred)"); return }
         send(event = "EndASR")
     }
 
@@ -207,6 +246,9 @@ class DoubaoClient(private val cfg: VoiceConfig) {
     }
 
     companion object {
+        /** 握手前音频缓冲上限：750 帧 ≈ 15s（640B/20ms）。超过丢最旧的，保证上送的是最近的语音。 */
+        private const val MAX_PENDING_FRAMES = 750
+
         /** 共享 OkHttpClient：连接池/dispatcher 复用，避免每次语音会话累积线程；单例随 IME 进程存活，无需 shutdown。 */
         private val sharedHttp: OkHttpClient by lazy {
             OkHttpClient.Builder()
