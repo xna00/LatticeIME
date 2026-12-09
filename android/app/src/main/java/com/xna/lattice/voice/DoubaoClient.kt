@@ -53,7 +53,16 @@ class DoubaoClient(private val cfg: VoiceConfig) {
         val req = Request.Builder().url(cfg.wsUrl).build()
         ws = sharedHttp.newWebSocket(req, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
+                Log.d("voice", "ws open")
                 send(event = "StartTask", payload = "{}")
+            }
+
+            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                Log.d("voice", "ws closing code=$code reason=$reason")
+            }
+
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                Log.d("voice", "ws closed code=$code reason=$reason")
             }
 
             override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
@@ -104,6 +113,7 @@ class DoubaoClient(private val cfg: VoiceConfig) {
 
     /** 关闭连接（正常收尾后调用；失败路径也调用）。 */
     fun close() {
+        Log.d("voice", "ws close() called")
         ws?.close(1000, "bye")
         ws = null
     }

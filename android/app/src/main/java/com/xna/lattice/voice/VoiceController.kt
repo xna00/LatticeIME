@@ -62,6 +62,7 @@ class VoiceController(
     /** 键盘收起/输入框切换时调用：中止会话，不上屏。 */
     fun cancel() {
         if (state == VoiceState.Idle) return
+        Log.d("voice", "voice cancel")
         finishNow()
     }
 
@@ -76,6 +77,7 @@ class VoiceController(
     }
 
     private fun doStart(file: File?) {
+        Log.d("voice", "voice start file=${file != null}")
         val c = cfg ?: VoiceConfig.load(context).also { cfg = it }
         if (c == null) { error = "缺少 voice/session.json 配置"; return }
         error = null // 新会话：清上次错误（面板状态条不残留）
@@ -90,6 +92,7 @@ class VoiceController(
         pumpJob = scope.launch(Dispatchers.IO) {
             // 必须等 SessionStarted 再推帧（否则服务端报 StartTaskExpected：帧先于握手到达）。
             if (!cl.awaitStarted()) {
+                Log.d("voice", "voice awaitStarted false err=${error ?: "timeout/conn"}")
                 if (state == VoiceState.Listening && error == null) error = "语音连接失败"
                 return@launch
             }
@@ -147,6 +150,7 @@ class VoiceController(
     /** 点「语音」结束：停止采集、发 EndASR，等服务端收尾后 commitFinal。 */
     fun stop() {
         if (state != VoiceState.Listening) return
+        Log.d("voice", "voice stop -> EndASR")
         state = VoiceState.Finishing
         mic?.stop(); mic = null
         client?.end()
@@ -171,6 +175,7 @@ class VoiceController(
 
     /** 失败/取消路径：清理，不回上屏（预览卡也清空，回到引导态）。 */
     private fun finishNow() {
+        Log.d("voice", "voice finishNow (close)")
         client?.close(); client = null
         pumpJob?.cancel(); pumpJob = null
         mic?.stop(); mic = null
