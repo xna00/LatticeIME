@@ -46,9 +46,12 @@ class QuickActionService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         // 省电：只记前台 Activity 类名（聊天页判定用），不遍历、不缓存。
-        if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-            event.className?.toString()?.let { currentActivity = it }
-        }
+        if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        // 只认应用主窗口（Activity）；键盘(SoftInputWindow)/Overlay/Dialog 会污染 currentActivity（返回再进聊天丢 QuickAction），忽略。
+        val isAppWindow = getWindows()?.any {
+            it.id == event.windowId && it.type == AccessibilityWindowInfo.TYPE_APPLICATION
+        } == true
+        if (isAppWindow) event.className?.toString()?.let { currentActivity = it }
     }
 
     override fun onInterrupt() {}
