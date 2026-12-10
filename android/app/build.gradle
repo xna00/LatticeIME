@@ -6,7 +6,7 @@ plugins {
 }
 
 // 版本号手动维护（不再按构建时间自动生成）：
-//   - versionCode：Android 安装判定，每次发版必须严格大于上次；当前 = 已发布最新（tag v1796532199）。
+//   - versionCode：Android 安装判定，每次发版必须严格大于上次；当前 = 已发布最新（tag v1796911180）。
 //   - versionName：展示用，发版时同步更新。
 //   - CI 每次 push main 都构建发布 metadata.json，但 versionCode 不变 → 手机看不到新版本，不会每次 push 都提示更新；
 //     发版 = 手动递增这两行 + push（CI 打 tag v<versionCode>，已存在则幂等跳过）。
@@ -14,8 +14,8 @@ plugins {
 //       VERSION_CODE = $(date +%s)               # 例：1796649557
 //       VERSION_NAME = $(date +%Y%m%d.%H%M)      # 例：20261207.2119
 //     （两者取同一时刻；epoch 秒天然单调递增，跨设备/跨机器不会回退。）
-def VERSION_CODE = 1796649557
-def VERSION_NAME = "20261207.2119"
+def VERSION_CODE = 1796911180
+def VERSION_NAME = "20261210.2159"
 
 android {
     compileSdk = libs.versions.compileSdk.get().toInteger()
