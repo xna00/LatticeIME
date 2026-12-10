@@ -199,7 +199,9 @@ fun NineKeyKeyboard(
                     Bottom(controller, bar, h.open, Modifier.fillMaxWidth().height(m.rowH9.dp).padding(horizontal = gapX),
                         hasPinyin, h.onSpace, h.onConfirm,
                         onPttStart = voice?.let { { h.clearCombo(); it.start() } }, // 长按语音：先清组合（语音文本不进拼音串）
-                        onPttStop = voice?.let { { it.stop() } })
+                        onPttStop = voice?.let { { it.stop(enter = false) } }, // 松手：上屏不回车
+                        onPttCancel = voice?.let { { it.cancel() } }, // 上滑：取消不上屏
+                        onPttSend = voice?.let { { it.stop(enter = true) } }) // 下滑：上屏+回车
                 }
             }
         }
@@ -548,7 +550,7 @@ fun LangToggleLabel(activeCn: Boolean, modifier: Modifier = Modifier) {
     )
 }
 
-/** 底行：符 | 123 | 空格 | 中/英 | 确认（蓝）。空格长按 = 语音 PTT（onPttStart 非空时）。 */
+/** 底行：符 | 123 | 空格 | 中/英 | 确认（蓝）。空格长按 = 语音 PTT（onPttStart 非空时），松手上滑取消/下滑发送。 */
 @Composable
 fun Bottom(
     controller: NineKeyController,
@@ -560,6 +562,8 @@ fun Bottom(
     onConfirm: () -> Unit,
     onPttStart: (() -> Unit)? = null,
     onPttStop: (() -> Unit)? = null,
+    onPttCancel: (() -> Unit)? = null,
+    onPttSend: (() -> Unit)? = null,
 ) {
     val gapX = kbMetrics().gapX9.dp
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(gapX)) {
@@ -574,6 +578,8 @@ fun Bottom(
             onSpace = onSpace,
             onPttStart = onPttStart,
             onPttStop = onPttStop,
+            onPttCancel = onPttCancel,
+            onPttSend = onPttSend,
             desc = "空格",
         ) { MicIcon() }
         KeySurface(Modifier.weight(1.6f).fillMaxHeight(), KbColors.Gray, onClick = { controller.tap(); openPanel(KbPanel.Qwerty) }, desc = "中英") {

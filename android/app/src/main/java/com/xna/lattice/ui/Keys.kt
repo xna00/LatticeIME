@@ -152,8 +152,9 @@ fun RepeatKeySurface(
     ) { content() }
 }
 
-/** 空格键（按住说话）：短按 → onSpace；长按 PTT_HOLD_MS 后 → onPttStart，松手 → onPttStop。
- *  onPttStart/onPttStop 为空 = 无语音（长按仍按短按空格，不退化）；手势走公共 keySwipe（无上/下划）。 */
+/** 空格键（按住说话）：短按 → onSpace；长按 PTT_HOLD_MS 后 → onPttStart，松手按滑动分发：
+ *  上滑 → onPttCancel（取消）/ 下滑 → onPttSend（上屏+回车）/ 不滑 → onPttStop（上屏）。
+ *  各回调为空 = 无语音（长按仍按短按空格，不退化）；手势走公共 keySwipe。 */
 @Composable
 fun PttSpaceKey(
     modifier: Modifier,
@@ -161,16 +162,21 @@ fun PttSpaceKey(
     onSpace: () -> Unit,
     onPttStart: (() -> Unit)?,
     onPttStop: (() -> Unit)?,
+    onPttCancel: (() -> Unit)? = null,
+    onPttSend: (() -> Unit)? = null,
     desc: String? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     var pressed by remember { mutableStateOf(false) }
     var held by remember { mutableStateOf(false) }
-    // 长按判定：pressed 期间 PTT_HOLD_MS 后进入按住说话；pressed 结束（松手）取消未到期的长按并触发停止。
+    // 松手结束动作：滑动时由回调直接置为 cancel/send，未滑动保持 null → 走 onPttStop（上屏）。
+    var endAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    // 长按判定：pressed 期间 PTT_HOLD_MS 后进入按住说话；pressed 结束（松手/滑动）取消未到期的长按并分发结束动作。
     //   LaunchedEffect(pressed) 在 pressed 变化时重启协程 → 旧协程不会残留到下次按下误触发。
     LaunchedEffect(pressed) {
         if (pressed) {
             held = false
+            endAction = null
             onPttStart?.let {
                 delay(PTT_HOLD_MS)
                 held = true
@@ -178,7 +184,9 @@ fun PttSpaceKey(
             }
         } else if (held) {
             held = false
-            onPttStop?.invoke()
+            // 动作统一在此分发（keySwipe 先触发滑动回调再 press(false)，避免二次触发）。
+            (endAction ?: onPttStop)?.invoke()
+            endAction = null
         }
     }
     Box(
@@ -187,6 +195,9 @@ fun PttSpaceKey(
             .keySwipe(
                 onPressChange = { pressed = it },
                 onTap = { if (!held) onSpace() }, // 未长按 → 短按空格
+                // 滑动回调仅在对应动作非空时挂载（无语音时 keySwipe 不识别滑动，空格行为不变）。
+                onSwipeUp = onPttCancel?.let { { endAction = it } },
+                onSwipeDown = onPttSend?.let { { endAction = it } },
             ),
         contentAlignment = Alignment.Center,
     ) { content() }

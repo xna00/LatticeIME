@@ -104,12 +104,14 @@ fun QwertyKeyboard(
             KeySurface(Modifier.weight(146f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); setPanel(KbPanel.Symbols) }) { Text("符", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
             KeySurface(Modifier.weight(146f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); setPanel(KbPanel.Num) }) { Text("123", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
             KeySurface(Modifier.weight(93f).fillMaxHeight(), KbColors.Key, onClick = { typeChar(",") }) { Text(",", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
-            // 空格：短按上屏空格；长按 350ms = 语音 PTT（无语音时退化为空格）。
+            // 空格：短按上屏空格；长按 350ms = 语音 PTT（无语音时退化为空格），松手上滑取消/下滑发送。
             PttSpaceKey(
                 Modifier.weight(265f).fillMaxHeight(), KbColors.Key,
                 onSpace = { typeChar(" ") },
                 onPttStart = voice?.let { { it.start() } },
-                onPttStop = voice?.let { { it.stop() } },
+                onPttStop = voice?.let { { it.stop(enter = false) } },
+                onPttCancel = voice?.let { { it.cancel() } },
+                onPttSend = voice?.let { { it.stop(enter = true) } },
                 desc = "空格",
             ) { MicIcon() }
             KeySurface(Modifier.weight(93f).fillMaxHeight(), KbColors.Key, onClick = { typeChar(".") }) { Text(".", fontSize = fixedSp(16.5f), color = KbColors.CandText) }

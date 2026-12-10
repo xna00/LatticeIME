@@ -57,7 +57,7 @@ fun VoicePttOverlay(voice: VoiceController?, modifier: Modifier = Modifier) {
                 error != null ->
                     Text(error, color = Color(0xFFE53935), fontSize = fixedSp(15f))
                 state == VoiceState.Listening -> {
-                    Text("正在听… 松手上屏", color = KbColors.CandText, fontSize = fixedSp(15f))
+                    Text("正在听…", color = KbColors.CandText, fontSize = fixedSp(15f))
                     if (interim.isNotEmpty()) {
                         Spacer(Modifier.height(6.dp))
                         Text(interim, color = KbColors.CandBlue, fontSize = fixedSp(20f), maxLines = 2)

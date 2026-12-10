@@ -40,6 +40,8 @@ class VoiceController(
     private var client: DoubaoClient? = null
     private var mic: MicCapture? = null
     private var pumpJob: Job? = null
+    /** 本次会话结束后是否回车（松手/下滑/面板的显式意图）；null=未指定，跟随面板「自动回车」开关。 */
+    private var sendAfter: Boolean? = null
     private val finalText = StringBuilder()
 
     /** 点「语音」：Idle 开始 / Listening 结束 / Finishing 忽略。 */
@@ -156,10 +158,12 @@ class VoiceController(
         }
     }
 
-    /** 点「语音」结束：停止采集、发 EndASR，等服务端收尾后 commitFinal。 */
-    fun stop() {
+    /** 结束并上屏（停止采集、发 EndASR，等服务端收尾后 commitFinal）。enter：null=跟随面板「自动回车」开关
+     *  （语音面板）；false=不上回车（PTT 松手）；true=上屏+回车（PTT 下滑）。 */
+    fun stop(enter: Boolean? = null) {
         if (state != VoiceState.Listening) return
-        Log.d("voice", "voice stop -> EndASR")
+        Log.d("voice", "voice stop -> EndASR enter=$enter")
+        sendAfter = enter
         state = VoiceState.Finishing
         mic?.stop(); mic = null
         client?.end()
@@ -175,11 +179,12 @@ class VoiceController(
         interim = ""
         if (t.isNotEmpty()) {
             host.commitText(t)
-            // 上屏后自动回车（语音面板开关）：执行输入框动作（搜索/发送/前往）或换行，同九键回车语义。
-            if (ImeStatusBus.voiceAutoEnter.value) host.performImeAction()
+            // 回车决策：sendAfter 显式指定（PTT 松手=false / 下滑=true）；null=语音面板跟随「自动回车」开关。
+            if (sendAfter ?: ImeStatusBus.voiceAutoEnter.value) host.performImeAction()
         } else {
             error = "未识别到内容"
         }
+        sendAfter = null
     }
 
     /** 失败/取消路径：清理，不回上屏（预览卡也清空，回到引导态）。 */
@@ -191,6 +196,7 @@ class VoiceController(
         state = VoiceState.Idle
         interim = ""
         displayText = ""
+        sendAfter = null
     }
 
     private fun hasMicPermission() =
