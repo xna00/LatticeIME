@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component>
+    <name>org.lattice.IBus.Lattice</name>
+    <description>Lattice Voice Input Method</description>
+    <exec>@LIBEXEC@/ibus-engine-lattice</exec>
+    <version>0.1.0</version>
+    <author>LatticeIME</author>
+    <license>Apache-2.0</license>
+    <homepage>https://github.com/xna00/LatticeIME</homepage>
+    <engines>
+        <engine>
+            <name>lattice</name>
+            <language>zh</language>
+            <license>Apache-2.0</license>
+            <author>LatticeIME</author>
+            <layout>default</layout>
+            <longname>晶格语音</longname>
+            <description>按住 F9 说话，松开上屏（豆包流式 ASR）</description>
+            <rank>60</rank>
+            <symbol>🎤</symbol>
+        </engine>
+    </engines>
+</component>
