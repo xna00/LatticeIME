@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -244,19 +245,23 @@ fun CollapsedCand(
 ) {
     // 展开箭头右侧留白对齐百度（30dp 触控盒 + 8.5dp 外边距，实拍 › 中心 x≈1340 与百度对齐）。
     Row(modifier.padding(end = 8.5.dp), verticalAlignment = Alignment.CenterVertically) {
-        LazyRow(
-            Modifier.weight(1f).fillMaxHeight(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // 重排生效时按 rerankedOrder 渲染（显示序）；点击映射回真实候选索引。
-            // 字号对齐百度（cand1.cnd STYLE160/210：FONT_SIZE=57→21.4sp）；首选蓝 CandBlue、其余 CandText（联想惯例）。
-            // 无容器 padding/无 gap：词对称内边距 5+5=10（等价原 spacedBy10），边缘留白=单侧 5；整行高可点。
-            // 懒加载：只 compose 可见候选（候选上百时避免每次按键全量建节点）。
-            val shown = displayCands(es, order)
-            // key=候选真实索引：重排（aiRerank）时候选移动位置仍按身份复用，不按位置错配。
-            itemsIndexed(shown, key = { i, _ -> order?.get(i) ?: i }) { i, c ->
-                val realIdx = order?.get(i) ?: i
-                CandWord(c.text, color = if (i == 0) KbColors.CandBlue else KbColors.CandText) { onCommitAt(realIdx) }
+        // 候选集/重排顺序变化 → 整行重建：LazyList 滚动状态随之归零，首选必在左端。
+        //   注意：不要给 itemsIndexed 传真实索引 key——整行已按 (es, order) 重建，
+        //   带 key 会让 LazyList 按身份锚定旧首选，把新首选挤出左缘（见本次 fix）。
+        key(es, order) {
+            LazyRow(
+                Modifier.weight(1f).fillMaxHeight(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // 重排生效时按 rerankedOrder 渲染（显示序）；点击映射回真实候选索引。
+                // 字号对齐百度（cand1.cnd STYLE160/210：FONT_SIZE=57→21.4sp）；首选蓝 CandBlue、其余 CandText（联想惯例）。
+                // 无容器 padding/无 gap：词对称内边距 5+5=10（等价原 spacedBy10），边缘留白=单侧 5；整行高可点。
+                // 懒加载：只 compose 可见候选（候选上百时避免每次按键全量建节点）。
+                val shown = displayCands(es, order)
+                itemsIndexed(shown) { i, c ->
+                    val realIdx = order?.get(i) ?: i
+                    CandWord(c.text, color = if (i == 0) KbColors.CandBlue else KbColors.CandText) { onCommitAt(realIdx) }
+                }
             }
         }
         Box(
