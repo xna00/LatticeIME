@@ -48,7 +48,7 @@ import com.xna.lattice.voice.VoiceController
 import com.xna.lattice.voice.VoiceState
 
 /** 语音输入面板：识别预览卡（识别内容可视化）+ 波形条（录音反馈）+ 大麦克风圆钮（开始/停止）。
- *  底部三键：退格 / 麦克风居中 / 回车；header center 放「自动回车」开关。 */
+ *  底部五键：空格 / 取消 / 麦克风居中 / 退格（长按连发、上滑清空）/ 回车；header center 放「自动回车」开关。 */
 @Composable
 fun VoicePanel(voice: VoiceController?, controller: NineKeyController, host: NineKeyHost, onClose: () -> Unit) {
     val m = kbMetrics()
@@ -98,7 +98,14 @@ fun VoicePanel(voice: VoiceController?, controller: NineKeyController, host: Nin
                         if (!active) host.clearInput()
                     }
                     VoiceRecordButton(voice, controller)
-                    VoiceSideButton(controller, R.drawable.bd_delete, "退格") { host.backspaceChar() }
+                    // 退格：复用主键盘 RepeatKeySurface —— 单击删 1；按住 500ms 后每 60ms 连发；
+                    // 上滑（>20dp）清空输入框且不触发删除（语义同九键/QWERTY 退格）。
+                    RepeatKeySurface(
+                        Modifier.size(56.dp, 48.dp), KbColors.Gray,
+                        onPress = { controller.tap(); host.backspaceChar() },
+                        onSwipeUp = { controller.tap(); host.clearInput() },
+                        desc = "退格",
+                    ) { BackspaceIcon(Modifier.size(24.dp)) }
                     VoiceSideButton(controller, R.drawable.bd_enter, "回车") { host.performImeAction() }
                 }
                 Spacer(Modifier.height(6.dp))
