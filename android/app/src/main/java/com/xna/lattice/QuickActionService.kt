@@ -62,8 +62,10 @@ class QuickActionService : AccessibilityService() {
     }
 
     /** 当前是微信聊天输入页（Activity=LauncherUI 主框架 + 可聚焦输入框）→ 快捷回复列表；否则 null。
-     *  搜索/朋友圈等独立 Activity（FTSMainUI 等）由 currentActivity 排除；主界面 Tab 由输入框排除。 */
+     *  搜索/朋友圈等独立 Activity（FTSMainUI 等）由 currentActivity 排除；主界面 Tab 由输入框排除。
+     *  功能开关（ImeSettings.quickActionsEnabled）关闭时直接返回 null（授权仍在，但不出快捷回复）。 */
     fun quickActions(): List<QuickActionItem>? {
+        if (!ImeSettings.isQuickActionsEnabled(this)) return null
         if (currentActivity?.endsWith(".LauncherUI") != true) return null
         val root = appRoot() ?: return null
         val hasInput = findNode(root) { it.className?.toString()?.endsWith("EditText") == true && it.isFocusable } != null

@@ -30,6 +30,9 @@ object ImeStatusBus {
     /** 语音上屏后自动回车（语音面板 header 开关 ↔ VoiceController.commitFinal；持久化见 ImeSettings）。 */
     val voiceAutoEnter = mutableStateOf(false)
 
+    /** 快捷回复功能开关（app 设置 ↔ QuickActionService 生效；持久化见 ImeSettings；默认开）。 */
+    val quickActionsEnabled = mutableStateOf(true)
+
     /** 当前输入框的编辑器动作（EditorInfo 动作码；NONE=回车换行）。回车键据此换文案与行为。 */
     val imeAction = mutableStateOf(EditorActions.NONE)
 }

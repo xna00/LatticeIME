@@ -15,6 +15,7 @@ object ImeSettings {
     private const val KEY_KEY_HINTS = "keyHints"
     private const val KEY_AI_RERANK = "aiRerank"
     private const val KEY_VOICE_AUTO_ENTER = "voiceAutoEnter"
+    private const val KEY_QUICK_ACTIONS = "quickActions"
 
     private var loaded = false
 
@@ -31,6 +32,8 @@ object ImeSettings {
             prefs(context).getBoolean(KEY_AI_RERANK, false)
         ImeStatusBus.voiceAutoEnter.value =
             prefs(context).getBoolean(KEY_VOICE_AUTO_ENTER, false)
+        ImeStatusBus.quickActionsEnabled.value =
+            prefs(context).getBoolean(KEY_QUICK_ACTIONS, true)
         loaded = true
     }
 
@@ -65,6 +68,16 @@ object ImeSettings {
         ImeStatusBus.voiceAutoEnter.value = v
         prefs(context).edit().putBoolean(KEY_VOICE_AUTO_ENTER, v).apply()
     }
+
+    /** 改快捷回复功能开关：同步总线（服务/面板即时生效）+ 落盘。 */
+    fun setQuickActionsEnabled(context: Context, v: Boolean) {
+        ImeStatusBus.quickActionsEnabled.value = v
+        prefs(context).edit().putBoolean(KEY_QUICK_ACTIONS, v).apply()
+    }
+
+    /** 快捷回复功能是否启用（服务直读，不依赖 load：进程被无障碍绑定拉起时可能未 load）。 */
+    fun isQuickActionsEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_QUICK_ACTIONS, true)
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

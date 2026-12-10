@@ -19,6 +19,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -127,6 +128,7 @@ fun AppScreen() {
                 SettingSwitchRow("声韵提示", keyHints) { ImeSettings.setKeyHints(context, it) }
                 val aiRerank by ImeStatusBus.aiRerank
                 SettingSwitchRow("AI 重排", aiRerank) { ImeSettings.setAiRerank(context, it) }
+                QuickActionsRow(context)
                 NavHeightField(context)
                 // 清用户词：用户数据重置。
                 OutlinedButton(
@@ -170,6 +172,37 @@ private fun SettingSwitchRow(title: String, checked: Boolean, onToggle: (Boolean
     ) {
         Text(title, fontSize = 14.sp)
         Switch(checked = checked, onCheckedChange = onToggle)
+    }
+}
+
+/** 快捷回复无障碍行：开关= 内部开 且 系统已授权；未授权点按先置内部开再跳授权页，已授权则直接切。
+ *  整行与开关都可点；未授权时行下小字提示。 */
+@Composable
+private fun QuickActionsRow(context: Context) {
+    val quickEnabled by ImeStatusBus.quickActionsEnabled
+    val grantedState = rememberQuickActionGranted()
+    val granted by grantedState
+    val toggle = {
+        // 点击时读实时状态：开→关；关→开，未授权再跳授权页。
+        if (ImeStatusBus.quickActionsEnabled.value && grantedState.value) {
+            ImeSettings.setQuickActionsEnabled(context, false)
+        } else {
+            ImeSettings.setQuickActionsEnabled(context, true)
+            if (!grantedState.value) openAccessibilitySettings(context)
+        }
+    }
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().clickable(onClick = toggle),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text("快捷回复", fontSize = 14.sp)
+            Switch(checked = quickEnabled && granted, onCheckedChange = { toggle() })
+        }
+        if (!granted) {
+            Text("未授权，点按去开启", fontSize = 12.sp, color = BrandGray)
+        }
     }
 }
 

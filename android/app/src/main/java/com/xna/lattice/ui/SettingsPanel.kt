@@ -25,6 +25,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.xna.lattice.ImeSettings
 import com.xna.lattice.ImeStatusBus
+import com.xna.lattice.openAccessibilitySettings
+import com.xna.lattice.rememberQuickActionGranted
 
 /** 设置面板：工具条第 1 菜单按钮进入；开关读写 ImeStatusBus + ImeSettings（即时生效并持久化，同 MainActivity）。 */
 @Composable
@@ -46,6 +48,23 @@ fun SettingsPanel(host: NineKeyHost, onClose: () -> Unit) {
             SettingsRow("AI 重排", aiRerank, { ImeSettings.setAiRerank(context, it) })
             val showImeSwitch by ImeStatusBus.showImeSwitch
             SettingsRow("显示键盘切换按钮", showImeSwitch, { ImeSettings.setShowImeSwitch(context, it) })
+            // 快捷回复：开关= 内部开 且 系统已授权；未授权点按先置内部开再跳授权页，已授权则直接切。
+            val quickEnabled by ImeStatusBus.quickActionsEnabled
+            val grantedState = rememberQuickActionGranted()
+            val granted by grantedState
+            SettingsRow("快捷回复", quickEnabled && granted) {
+                host.vibrate()
+                if (ImeStatusBus.quickActionsEnabled.value && grantedState.value) {
+                    ImeSettings.setQuickActionsEnabled(context, false)
+                } else {
+                    ImeSettings.setQuickActionsEnabled(context, true)
+                    if (!grantedState.value) openAccessibilitySettings(context)
+                }
+            }
+            if (!granted) {
+                Text("未授权，点按去开启", fontSize = fixedSp(12f), color = KbColors.Sub,
+                    modifier = Modifier.padding(start = 12.dp))
+            }
         }
     }
 }
