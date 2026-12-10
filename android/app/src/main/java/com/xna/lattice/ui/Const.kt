@@ -56,6 +56,8 @@ const val ROW_H9_FRAC = 0.2217f
 /** 九键网格宽 = 0.7 × 屏宽（拼音列 0.15 / 网格 0.7 / 功能列 0.15）。 */
 const val GRID_W_FRAC = 0.7f
 const val KEY_RADIUS_DP = 7.14f
+/** 空格键长按判定（ms）：按住超过此时长进入语音（按住说话），期间抬起=短按空格。 */
+const val PTT_HOLD_MS = 350L
 
 /** 拼音串气泡悬浮区高度（候选栏上方透明区；气泡 fillMaxHeight 撑满此区、周围透出底层 App）。
  *  = 气泡高(~22dp 内容) + 小上留白。insets 不含此区（App 不因它被压缩）。 */

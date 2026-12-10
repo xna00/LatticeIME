@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import com.xna.lattice.R
 import com.xna.lattice.ImeStatusBus
 import com.xna.lattice.QuickActionService
+import com.xna.lattice.voice.VoiceController
 import com.xna.lattice.core.El
 import com.xna.lattice.core.Engine
 import com.xna.lattice.core.Lexicon
@@ -78,6 +79,8 @@ fun NineKeyKeyboard(
     lexicon: Lexicon,
     /** 收起键盘（工具条最右图标；由 IME 服务实现 requestHideSelf）。 */
     onHideKb: () -> Unit = {},
+    /** 语音输入控制器（空格长按 PTT；null = 无语音，空格照旧）。 */
+    voice: VoiceController? = null,
 ) {
     val m = kbMetrics()
     val gapX = m.gapX9.dp
@@ -194,7 +197,9 @@ fun NineKeyKeyboard(
                     }
                     // 底行与网格行同高（百度数字行高 rowH9，非 QWERTY 行高 keyH）。
                     Bottom(controller, bar, h.open, Modifier.fillMaxWidth().height(m.rowH9.dp).padding(horizontal = gapX),
-                        hasPinyin, h.onSpace, h.onConfirm)
+                        hasPinyin, h.onSpace, h.onConfirm,
+                        onPttStart = voice?.let { { h.clearCombo(); it.start() } }, // 长按语音：先清组合（语音文本不进拼音串）
+                        onPttStop = voice?.let { { it.stop() } })
                 }
             }
         }
@@ -543,7 +548,7 @@ fun LangToggleLabel(activeCn: Boolean, modifier: Modifier = Modifier) {
     )
 }
 
-/** 底行：符 | 123 | 空格 | 中/英 | 确认（蓝）。 */
+/** 底行：符 | 123 | 空格 | 中/英 | 确认（蓝）。空格长按 = 语音 PTT（onPttStart 非空时）。 */
 @Composable
 fun Bottom(
     controller: NineKeyController,
@@ -553,6 +558,8 @@ fun Bottom(
     hasPinyin: Boolean,
     onSpace: () -> Unit,
     onConfirm: () -> Unit,
+    onPttStart: (() -> Unit)? = null,
+    onPttStop: (() -> Unit)? = null,
 ) {
     val gapX = kbMetrics().gapX9.dp
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(gapX)) {
@@ -562,9 +569,13 @@ fun Bottom(
         KeySurface(Modifier.weight(1.6f).fillMaxHeight(), KbColors.Gray, onClick = { controller.tap(); openPanel(KbPanel.Num) }) {
             Text("123", fontSize = fixedSp(16.5f), color = KbColors.CandText)
         }
-        KeySurface(Modifier.weight(3.49f).fillMaxHeight(), KbColors.Key, onClick = onSpace, desc = "空格") {
-            MicIcon()
-        }
+        PttSpaceKey(
+            Modifier.weight(3.49f).fillMaxHeight(), KbColors.Key,
+            onSpace = onSpace,
+            onPttStart = onPttStart,
+            onPttStop = onPttStop,
+            desc = "空格",
+        ) { MicIcon() }
         KeySurface(Modifier.weight(1.6f).fillMaxHeight(), KbColors.Gray, onClick = { controller.tap(); openPanel(KbPanel.Qwerty) }, desc = "中英") {
             LangToggleLabel(activeCn = true) // 九键=中文态：中 激活
         }

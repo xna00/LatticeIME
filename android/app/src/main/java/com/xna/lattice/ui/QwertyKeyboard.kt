@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.xna.lattice.ImeStatusBus
 import com.xna.lattice.R
+import com.xna.lattice.voice.VoiceController
 
 /** QWERTY 行2 缩进 = 横隙 × 此系数：使行2 键宽 = 行1 键宽 → s 落在 w/e 中线（标准阶梯错位）。
  *  推导 indent=(W-GX)/20=3.5503·GX（W=屏宽、GX=横隙）；随宽度缩放保持 s=(w+e)/2。 */
@@ -52,6 +53,8 @@ fun QwertyKeyboard(
     /** 切面板（Deps.openPanel 集中覆盖面板来源栈规则）。 */
     setPanel: (KbPanel) -> Unit,
     onHideKb: () -> Unit = {},
+    /** 语音输入控制器（空格长按 PTT；null = 无语音，空格照旧）。 */
+    voice: VoiceController? = null,
 ) {
     val m = kbMetrics()
     val gapX = m.gapX.dp
@@ -101,7 +104,14 @@ fun QwertyKeyboard(
             KeySurface(Modifier.weight(146f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); setPanel(KbPanel.Symbols) }) { Text("符", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
             KeySurface(Modifier.weight(146f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); setPanel(KbPanel.Num) }) { Text("123", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
             KeySurface(Modifier.weight(93f).fillMaxHeight(), KbColors.Key, onClick = { typeChar(",") }) { Text(",", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
-            KeySurface(Modifier.weight(265f).fillMaxHeight(), KbColors.Key, onClick = { typeChar(" ") }, desc = "空格") { MicIcon() }
+            // 空格：短按上屏空格；长按 350ms = 语音 PTT（无语音时退化为空格）。
+            PttSpaceKey(
+                Modifier.weight(265f).fillMaxHeight(), KbColors.Key,
+                onSpace = { typeChar(" ") },
+                onPttStart = voice?.let { { it.start() } },
+                onPttStop = voice?.let { { it.stop() } },
+                desc = "空格",
+            ) { MicIcon() }
             KeySurface(Modifier.weight(93f).fillMaxHeight(), KbColors.Key, onClick = { typeChar(".") }) { Text(".", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
             KeySurface(Modifier.weight(108f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); setPanel(KbPanel.Nine) }, desc = "中英") { LangToggleLabel(activeCn = false) } // Qwerty=英文态：英 激活
             KeySurface(Modifier.weight(147f).fillMaxHeight(), KbColors.Blue, onClick = { host.vibrate(); bar.set(null); host.performImeAction() }, desc = "回车") {

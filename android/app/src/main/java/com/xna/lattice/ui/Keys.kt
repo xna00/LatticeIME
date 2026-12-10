@@ -152,6 +152,46 @@ fun RepeatKeySurface(
     ) { content() }
 }
 
+/** 空格键（按住说话）：短按 → onSpace；长按 PTT_HOLD_MS 后 → onPttStart，松手 → onPttStop。
+ *  onPttStart/onPttStop 为空 = 无语音（长按仍按短按空格，不退化）；手势走公共 keySwipe（无上/下划）。 */
+@Composable
+fun PttSpaceKey(
+    modifier: Modifier,
+    bg: Color,
+    onSpace: () -> Unit,
+    onPttStart: (() -> Unit)?,
+    onPttStop: (() -> Unit)?,
+    desc: String? = null,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    var pressed by remember { mutableStateOf(false) }
+    var held by remember { mutableStateOf(false) }
+    // 长按判定：pressed 期间 PTT_HOLD_MS 后进入按住说话；pressed 结束（松手）取消未到期的长按并触发停止。
+    //   LaunchedEffect(pressed) 在 pressed 变化时重启协程 → 旧协程不会残留到下次按下误触发。
+    LaunchedEffect(pressed) {
+        if (pressed) {
+            held = false
+            onPttStart?.let {
+                delay(PTT_HOLD_MS)
+                held = true
+                it()
+            }
+        } else if (held) {
+            held = false
+            onPttStop?.invoke()
+        }
+    }
+    Box(
+        modifier.semantics { if (desc != null) contentDescription = desc }
+            .clip(shape).background(if (pressed) darken(bg) else bg)
+            .keySwipe(
+                onPressChange = { pressed = it },
+                onTap = { if (!held) onSpace() }, // 未长按 → 短按空格
+            ),
+        contentAlignment = Alignment.Center,
+    ) { content() }
+}
+
 /** 按压变暗（按键反馈；同色乘 0.94）。 */
 internal fun darken(c: Color): Color = Color(
     (c.red * 0.94f).coerceIn(0f, 1f),

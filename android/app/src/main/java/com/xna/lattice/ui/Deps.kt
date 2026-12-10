@@ -194,48 +194,57 @@ fun LatticeImeRoot(
             // 气泡区：透明占位，高度 = BUBBLE_ZONE_DP（与 onComputeInsets 的 bubblePx 对齐）。
             //   气泡本体写在 NineKeyKeyboard 内，用负 offset 画进本区；归九键面板所有，Deps 不再跨面板分派。
             Box(Modifier.fillMaxWidth().height(BUBBLE_ZONE_DP.dp))
-            Column(Modifier.fillMaxWidth().background(KbColors.Bg)) {
-                when (panel) {
-                KbPanel.Nine -> NineKeyKeyboard(
-                    controller,
-                    setPanel = openPanel,
-                    lexicon = d.lexicon,
-                    onHideKb = onHideKb,
-                )
-                KbPanel.Qwerty -> QwertyKeyboard(
-                    host, controller,
-                    setPanel = openPanel,
-                    onHideKb = onHideKb,
-                )
-                KbPanel.Num -> NumKeyboard(
-                    host, controller,
-                    setPanel = openPanel,
-                    onBack = closeOverlay,
-                    onHideKb = onHideKb,
-                )
-                KbPanel.Symbols -> SymbolKeyboard(host, onClose = closeOverlay)
-                KbPanel.Emoji -> EmojiKeyboard(host, onClose = closeOverlay)
-                KbPanel.Settings -> SettingsPanel(host, onClose = closeOverlay)
-                KbPanel.Cursor -> CursorPanel(controller.cursor, controller, onClose = closeOverlay, onOpenClip = { openPanel(KbPanel.Clip) })
-                KbPanel.Clip -> ClipboardPanel(host, onClose = closeOverlay)
-                KbPanel.Voice -> VoicePanel(voice, controller, host, onClose = closeOverlay)
-                }
-                // 底部 nav 空白盒（高度 = 导航栏）：原由各面板 padding 占位，改为统一空白盒，
-                //   空白区左下角放「切换输入法」图标（开关控制）。
-                Box(
-                    Modifier.fillMaxWidth().height(navBarBottomDp()).padding(horizontal = kbGapX()),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    if (showImeSwitch) {
-                        Box(
-                            Modifier.fillMaxHeight().aspectRatio(1f)
-                                .clickable { onImeSwitch() }
-                                .semantics { contentDescription = "切换输入法" },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            ImeSwitchIcon(Modifier.size(18.dp))
+            // 键盘面板 + 底部 nav 空白盒，外包一层 Box：PTT 录音浮层（仅九键/QWERTY）盖在其上，
+            //   拦截其它按键；语音面板自绘反馈，不叠此层。matchParentSize 撑满键盘区（含 nav）。
+            Box(Modifier.fillMaxWidth().background(KbColors.Bg)) {
+                Column(Modifier.fillMaxWidth()) {
+                    when (panel) {
+                    KbPanel.Nine -> NineKeyKeyboard(
+                        controller,
+                        setPanel = openPanel,
+                        lexicon = d.lexicon,
+                        onHideKb = onHideKb,
+                        voice = voice,
+                    )
+                    KbPanel.Qwerty -> QwertyKeyboard(
+                        host, controller,
+                        setPanel = openPanel,
+                        onHideKb = onHideKb,
+                        voice = voice,
+                    )
+                    KbPanel.Num -> NumKeyboard(
+                        host, controller,
+                        setPanel = openPanel,
+                        onBack = closeOverlay,
+                        onHideKb = onHideKb,
+                    )
+                    KbPanel.Symbols -> SymbolKeyboard(host, onClose = closeOverlay)
+                    KbPanel.Emoji -> EmojiKeyboard(host, onClose = closeOverlay)
+                    KbPanel.Settings -> SettingsPanel(host, onClose = closeOverlay)
+                    KbPanel.Cursor -> CursorPanel(controller.cursor, controller, onClose = closeOverlay, onOpenClip = { openPanel(KbPanel.Clip) })
+                    KbPanel.Clip -> ClipboardPanel(host, onClose = closeOverlay)
+                    KbPanel.Voice -> VoicePanel(voice, controller, host, onClose = closeOverlay)
+                    }
+                    // 底部 nav 空白盒（高度 = 导航栏）：原由各面板 padding 占位，改为统一空白盒，
+                    //   空白区左下角放「切换输入法」图标（开关控制）。
+                    Box(
+                        Modifier.fillMaxWidth().height(navBarBottomDp()).padding(horizontal = kbGapX()),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        if (showImeSwitch) {
+                            Box(
+                                Modifier.fillMaxHeight().aspectRatio(1f)
+                                    .clickable { onImeSwitch() }
+                                    .semantics { contentDescription = "切换输入法" },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                ImeSwitchIcon(Modifier.size(18.dp))
+                            }
                         }
                     }
+                }
+                if (panel == KbPanel.Nine || panel == KbPanel.Qwerty) {
+                    VoicePttOverlay(voice, Modifier.matchParentSize())
                 }
             }
         }

@@ -66,7 +66,8 @@ class VoiceController(
         finishNow()
     }
 
-    private fun start() {
+    fun start() {
+        if (state != VoiceState.Idle) return // 已在听/收尾：忽略（PTT 与语音面板共用，防重复触发）
         if (hasMicPermission()) { doStart(null); return }
         error = null
         scope.launch {
