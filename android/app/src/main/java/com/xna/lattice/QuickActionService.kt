@@ -28,9 +28,6 @@ class QuickActionService : AccessibilityService() {
         /** 面板首帧读走（读后清空，幂等；未被读走则下次会话 onStartInputView 覆盖）。 */
         fun consumePending(): List<QuickActionItem>? = pending.also { pending = null }
 
-        /** 硬编码快捷回复短语（provider 写死代码）。 */
-        private val QUICK_REPLIES = listOf("好的", "谢谢", "收到")
-
         /** 目标 app 包名前缀（微信）。 */
         private const val WECHAT_PKG = "com.tencent.mm"
     }
@@ -63,13 +60,16 @@ class QuickActionService : AccessibilityService() {
 
     /** 当前是微信聊天输入页（Activity=LauncherUI 主框架 + 可聚焦输入框）→ 快捷回复列表；否则 null。
      *  搜索/朋友圈等独立 Activity（FTSMainUI 等）由 currentActivity 排除；主界面 Tab 由输入框排除。
-     *  功能开关（ImeSettings.quickActionsEnabled）关闭时直接返回 null（授权仍在，但不出快捷回复）。 */
+     *  功能开关（ImeSettings.quickActionsEnabled）关闭时直接返回 null（授权仍在，但不出快捷回复）。
+     *  短语读配置（ImeSettings.quickReplies，可编辑）；空配置 → null（不出快捷回复行）。 */
     fun quickActions(): List<QuickActionItem>? {
         if (!ImeSettings.isQuickActionsEnabled(this)) return null
         if (currentActivity?.endsWith(".LauncherUI") != true) return null
         val root = appRoot() ?: return null
         val hasInput = findNode(root) { it.className?.toString()?.endsWith("EditText") == true && it.isFocusable } != null
-        return if (hasInput) QUICK_REPLIES.map { QuickActionItem(it) { instance?.tapSend("发送") } } else null
+        if (!hasInput) return null
+        val replies = ImeSettings.quickReplies(this)
+        return replies.map { QuickActionItem(it) { instance?.tapSend("发送") } }.ifEmpty { null }
     }
 
     /** 点「发送」：按文本/描述匹配可点击节点并 ACTION_CLICK；发送按钮延迟启用 → 后台线程短重试。 */

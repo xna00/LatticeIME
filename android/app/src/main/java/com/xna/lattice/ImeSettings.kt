@@ -16,6 +16,10 @@ object ImeSettings {
     private const val KEY_AI_RERANK = "aiRerank"
     private const val KEY_VOICE_AUTO_ENTER = "voiceAutoEnter"
     private const val KEY_QUICK_ACTIONS = "quickActions"
+    private const val KEY_QUICK_REPLIES = "quickReplies"
+
+    /** 快捷回复默认短语（从未配置时）。 */
+    private val DEFAULT_QUICK_REPLIES = listOf("好的", "谢谢", "收到")
 
     private var loaded = false
 
@@ -78,6 +82,21 @@ object ImeSettings {
     /** 快捷回复功能是否启用（服务直读，不依赖 load：进程被无障碍绑定拉起时可能未 load）。 */
     fun isQuickActionsEnabled(context: Context): Boolean =
         prefs(context).getBoolean(KEY_QUICK_ACTIONS, true)
+
+    /** 快捷回复短语（服务每会话直读，不依赖 load）。null=从未配置 → 默认；显式清空 → 空列表（不出快捷回复）。 */
+    fun quickReplies(context: Context): List<String> {
+        val raw = prefs(context).getString(KEY_QUICK_REPLIES, null) ?: return DEFAULT_QUICK_REPLIES
+        return normalizeReplies(raw)
+    }
+
+    /** 存快捷回复短语：接受原始多行文本（每行一条），归一化后落盘；空 = 清空。 */
+    fun setQuickReplies(context: Context, raw: String) {
+        prefs(context).edit().putString(KEY_QUICK_REPLIES, normalizeReplies(raw).joinToString("\n")).apply()
+    }
+
+    /** 多行文本 → 短语列表：按行拆、去首尾空白、滤空行。 */
+    private fun normalizeReplies(raw: String): List<String> =
+        raw.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

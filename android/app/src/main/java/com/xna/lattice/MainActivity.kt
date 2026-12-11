@@ -129,6 +129,7 @@ fun AppScreen() {
                 val aiRerank by ImeStatusBus.aiRerank
                 SettingSwitchRow("AI 重排", aiRerank) { ImeSettings.setAiRerank(context, it) }
                 QuickActionsRow(context)
+                QuickRepliesField(context)
                 NavHeightField(context)
                 // 清用户词：用户数据重置。
                 OutlinedButton(
@@ -203,6 +204,26 @@ private fun QuickActionsRow(context: Context) {
         if (!granted) {
             Text("未授权，点按去开启", fontSize = 12.sp, color = BrandGray)
         }
+    }
+}
+
+/** 快捷回复内容编辑：每行一条，改动即落盘（服务下会话重读，改完下次进聊天页生效）。 */
+@Composable
+private fun QuickRepliesField(context: Context) {
+    var text by rememberSaveable { mutableStateOf(ImeSettings.quickReplies(context).joinToString("\n")) }
+    Column(Modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value = text,
+            onValueChange = { s ->
+                text = s
+                ImeSettings.setQuickReplies(context, s)
+            },
+            label = { Text("快捷回复内容") },
+            placeholder = { Text("每行一条") },
+            minLines = 3,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Text("每行一条，显示在微信聊天输入页", fontSize = 11.sp, color = BrandGray)
     }
 }
 
