@@ -28,12 +28,12 @@ import com.xna.lattice.ImeSettings
 import com.xna.lattice.ImeStatusBus
 
 /** 键盘面板类型（web Keyboard：9keys/qwerty/num/symbols/emoji/settings；光标控制/剪贴板为 IME 面板）。 */
-enum class KbPanel { Nine, Qwerty, Num, Symbols, Emoji, Settings, Cursor, Clip, Voice }
+enum class KbPanel { Nine, Qwerty, Num, Symbols, Emoji, Settings, Cursor, Clip, Voice, Phrase }
 
 /** 覆盖面板（相对底层九键/QWERTY 的浮层；「返回/关闭」走来源栈，见 Deps.openPanel）。 */
 val KbPanel.isOverlay: Boolean
     get() = this == KbPanel.Num || this == KbPanel.Symbols || this == KbPanel.Emoji || this == KbPanel.Settings ||
-        this == KbPanel.Cursor || this == KbPanel.Clip || this == KbPanel.Voice
+        this == KbPanel.Cursor || this == KbPanel.Clip || this == KbPanel.Voice || this == KbPanel.Phrase
 
 /** 百度键盘底部留白（底行下缘→屏幕底）：mars 110px/3.5≈31.4dp（9键 31.4 / 26键 30.6）。
  *  晶格默认改用此值（原系统 gesture nav 48dp 偏大），底部对齐百度。

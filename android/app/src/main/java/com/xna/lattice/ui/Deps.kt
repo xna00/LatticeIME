@@ -224,6 +224,7 @@ fun LatticeImeRoot(
                     KbPanel.Cursor -> CursorPanel(controller.cursor, controller, onClose = closeOverlay, onOpenClip = { openPanel(KbPanel.Clip) })
                     KbPanel.Clip -> ClipboardPanel(host, onClose = closeOverlay)
                     KbPanel.Voice -> VoicePanel(voice, controller, host, onClose = closeOverlay)
+                    KbPanel.Phrase -> PhrasePanel(host, onClose = closeOverlay)
                     }
                     // 底部 nav 空白盒（高度 = 导航栏）：原由各面板 padding 占位，改为统一空白盒，
                     //   空白区左下角放「切换输入法」图标（开关控制）。
@@ -240,6 +241,15 @@ fun LatticeImeRoot(
                             ) {
                                 ImeSwitchIcon(Modifier.size(18.dp))
                             }
+                        }
+                        // 右下角「常用语」按钮：点开常用语面板（开着点=关回来源，toggle）。
+                        Box(
+                            Modifier.fillMaxHeight().aspectRatio(1f).align(Alignment.CenterEnd)
+                                .clickable { if (panel == KbPanel.Phrase) closeOverlay() else openPanel(KbPanel.Phrase) }
+                                .semantics { contentDescription = "常用语" },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            PhraseIcon(Modifier.size(18.dp))
                         }
                     }
                 }

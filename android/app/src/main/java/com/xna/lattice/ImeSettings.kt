@@ -17,6 +17,7 @@ object ImeSettings {
     private const val KEY_VOICE_AUTO_ENTER = "voiceAutoEnter"
     private const val KEY_QUICK_ACTIONS = "quickActions"
     private const val KEY_QUICK_REPLIES = "quickReplies"
+    private const val KEY_COMMON_PHRASES = "commonPhrases"
 
     /** 快捷回复默认短语（从未配置时）。 */
     private val DEFAULT_QUICK_REPLIES = listOf("好的", "谢谢", "收到")
@@ -92,6 +93,15 @@ object ImeSettings {
     /** 存快捷回复短语：接受原始多行文本（每行一条），归一化后落盘；空 = 清空。 */
     fun setQuickReplies(context: Context, raw: String) {
         prefs(context).edit().putString(KEY_QUICK_REPLIES, normalizeReplies(raw).joinToString("\n")).apply()
+    }
+
+    /** 常用语面板短语（面板打开直读）。未设置 → 空（面板显示提示）；显式清空 → 空。 */
+    fun commonPhrases(context: Context): List<String> =
+        prefs(context).getString(KEY_COMMON_PHRASES, null)?.let { normalizeReplies(it) } ?: emptyList()
+
+    /** 存常用语面板短语：接受原始多行文本（每行一条），归一化后落盘；空 = 清空。 */
+    fun setCommonPhrases(context: Context, raw: String) {
+        prefs(context).edit().putString(KEY_COMMON_PHRASES, normalizeReplies(raw).joinToString("\n")).apply()
     }
 
     /** 多行文本 → 短语列表：按行拆、去首尾空白、滤空行。 */

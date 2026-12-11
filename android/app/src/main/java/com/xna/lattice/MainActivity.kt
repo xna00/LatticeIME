@@ -130,6 +130,7 @@ fun AppScreen() {
                 SettingSwitchRow("AI 重排", aiRerank) { ImeSettings.setAiRerank(context, it) }
                 QuickActionsRow(context)
                 QuickRepliesField(context)
+                CommonPhrasesField(context)
                 NavHeightField(context)
                 // 清用户词：用户数据重置。
                 OutlinedButton(
@@ -207,25 +208,41 @@ private fun QuickActionsRow(context: Context) {
     }
 }
 
-/** 快捷回复内容编辑：每行一条，改动即落盘（服务下会话重读，改完下次进聊天页生效）。 */
+/** 多行短语编辑器：每行一条，改动即落盘（onRawChange 传原始多行文本）。 */
 @Composable
-private fun QuickRepliesField(context: Context) {
-    var text by rememberSaveable { mutableStateOf(ImeSettings.quickReplies(context).joinToString("\n")) }
+private fun PhrasesEditor(label: String, initial: String, hint: String, onRawChange: (String) -> Unit) {
+    var text by rememberSaveable { mutableStateOf(initial) }
     Column(Modifier.fillMaxWidth()) {
         OutlinedTextField(
             value = text,
             onValueChange = { s ->
                 text = s
-                ImeSettings.setQuickReplies(context, s)
+                onRawChange(s)
             },
-            label = { Text("快捷回复内容") },
+            label = { Text(label) },
             placeholder = { Text("每行一条") },
             minLines = 3,
             modifier = Modifier.fillMaxWidth(),
         )
-        Text("每行一条，显示在微信聊天输入页", fontSize = 11.sp, color = BrandGray)
+        Text(hint, fontSize = 11.sp, color = BrandGray)
     }
 }
+
+/** 快捷回复内容编辑：改动即落盘（服务下会话重读，改完下次进聊天页生效）。 */
+@Composable
+private fun QuickRepliesField(context: Context) = PhrasesEditor(
+    label = "快捷回复内容",
+    initial = ImeSettings.quickReplies(context).joinToString("\n"),
+    hint = "每行一条，显示在微信聊天输入页",
+) { ImeSettings.setQuickReplies(context, it) }
+
+/** 常用语面板内容编辑：改动即落盘（面板打开直读）。 */
+@Composable
+private fun CommonPhrasesField(context: Context) = PhrasesEditor(
+    label = "常用语内容",
+    initial = ImeSettings.commonPhrases(context).joinToString("\n"),
+    hint = "每行一条，点底部常用语按钮插入",
+) { ImeSettings.setCommonPhrases(context, it) }
 
 /** 剪贴板同步设备列表：每台已发现电脑一行（开关控制是否接收；点「删除」即删除记录）。 */
 @Composable

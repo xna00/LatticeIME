@@ -230,6 +230,12 @@ internal fun ImeSwitchIcon(modifier: Modifier = Modifier) {
     Image(painterResource(R.drawable.bd_globe), contentDescription = null, modifier = modifier)
 }
 
+/** 常用语图标（气泡）：底部 nav 右下角按钮。 */
+@Composable
+internal fun PhraseIcon(modifier: Modifier = Modifier) {
+    Image(painterResource(R.drawable.ic_phrase), contentDescription = null, modifier = modifier)
+}
+
 /** 工具条图标（百度 PNG 复用；先只放图标不接功能）。 */
 @Composable
 internal fun ToolIcon(res: Int, modifier: Modifier = Modifier, desc: String? = null) {
