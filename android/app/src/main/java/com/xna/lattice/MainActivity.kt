@@ -85,6 +85,16 @@ class MainActivity : ComponentActivity() {
         ClipSync.load(this)
         setContent { AppScreen() }
     }
+
+    companion object {
+        /** 从 IME 面板「编辑」跳转本页。调用方是 Service，必须 NEW_TASK；SINGLE_TOP/CLEAR_TOP 复用已有实例。 */
+        fun phraseIntent(context: Context): Intent = Intent(context, MainActivity::class.java)
+            .addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+            )
+    }
 }
 
 @Composable

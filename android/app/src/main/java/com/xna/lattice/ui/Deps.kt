@@ -45,6 +45,7 @@ import com.xna.lattice.core.loadReranker
 import com.xna.lattice.core.parseModelJson
 import com.xna.lattice.core.parseScheme
 import com.xna.lattice.ImeStatusBus
+import com.xna.lattice.MainActivity
 import com.xna.lattice.voice.VoiceController
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -224,7 +225,15 @@ fun LatticeImeRoot(
                     KbPanel.Cursor -> CursorPanel(controller.cursor, controller, onClose = closeOverlay, onOpenClip = { openPanel(KbPanel.Clip) })
                     KbPanel.Clip -> ClipboardPanel(host, onClose = closeOverlay)
                     KbPanel.Voice -> VoicePanel(voice, controller, host, onClose = closeOverlay)
-                    KbPanel.Phrase -> PhrasePanel(host, onClose = closeOverlay)
+                    KbPanel.Phrase -> PhrasePanel(
+                        host,
+                        onClose = closeOverlay,
+                        onEdit = {
+                            // 跳转前先收起键盘：设置页不再被 IME 窗口盖住（Activity 已在前台，系统不会自动收）。
+                            onHideKb()
+                            context.startActivity(MainActivity.phraseIntent(context))
+                        },
+                    )
                     }
                     // 底部 nav 空白盒（高度 = 导航栏）：原由各面板 padding 占位，改为统一空白盒，
                     //   空白区左下角放「切换输入法」图标（开关控制）。

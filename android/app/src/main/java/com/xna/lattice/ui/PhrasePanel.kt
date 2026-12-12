@@ -1,16 +1,17 @@
 // PhrasePanel.kt — 常用语面板：底部 nav 右下角按钮进入；header + 短语列表。短语存 ImeSettings.commonPhrases（独立配置）。
-//   点条目 = 插入当前输入框（cursorPasteText）并关闭面板回来源；空配置 → 居中提示（去设置添加）。
+//   点条目 = 插入当前输入框（cursorPasteText）并关闭面板回来源；空配置 → 居中提示（点此去添加）。
 package com.xna.lattice.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,19 +27,31 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.xna.lattice.ImeSettings
 
-/** 常用语面板：header + 短语列表。点条目 = 插入 + 关闭面板（回来源）。 */
+/** 常用语面板：header + 短语列表。点条目 = 插入 + 关闭面板（回来源）；「编辑」跳 MainActivity 增删/批量编辑。 */
 @Composable
-fun PhrasePanel(host: CursorHost, onClose: () -> Unit) {
+fun PhrasePanel(host: CursorHost, onClose: () -> Unit, onEdit: () -> Unit) {
     val m = kbMetrics()
     val gapX = m.gapX.dp
     val context = LocalContext.current
     val phrases = remember { ImeSettings.commonPhrases(context) }
     PanelShell {
-        OverlayHeader("常用语", onClose, vibrate = { host.vibrate() })
+        OverlayHeader("常用语", onClose, vibrate = { host.vibrate() }, center = {
+            // header 右侧、返回键左边：跳 MainActivity 编辑（添加/删除/批量改）。
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
+                HeaderAction(
+                    onClick = { host.vibrate(); onEdit() },
+                    modifier = Modifier.width(56.dp),
+                    desc = "编辑常用语",
+                ) { Text("编辑", fontSize = fixedSp(14f), color = KbColors.CandBlue) }
+            }
+        })
         Spacer(Modifier.height(m.candGap.dp))
         if (phrases.isEmpty()) {
-            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                Text("暂无常用语，可在设置添加", fontSize = fixedSp(14.625f), color = Color(0xFF9E9EA6))
+            Box(
+                Modifier.fillMaxWidth().weight(1f).clickable { host.vibrate(); onEdit() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("暂无常用语，点此去添加", fontSize = fixedSp(14.625f), color = Color(0xFF9E9EA6))
             }
         } else {
             LazyColumn(
