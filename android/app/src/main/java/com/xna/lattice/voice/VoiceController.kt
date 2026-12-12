@@ -40,6 +40,8 @@ class VoiceController(
     private var client: DoubaoClient? = null
     private var mic: MicCapture? = null
     private var pumpJob: Job? = null
+    /** 语音期间暂停其它媒体（音频焦点）。 */
+    private val mediaPauser = MediaPauser(context)
     /** 本次会话结束后是否回车（松手/下滑/面板的显式意图）；null=未指定，跟随面板「自动回车」开关。 */
     private var sendAfter: Boolean? = null
     private val finalText = StringBuilder()
@@ -88,6 +90,7 @@ class VoiceController(
         interim = ""
         displayText = ""
         state = VoiceState.Listening
+        mediaPauser.pause() // 听音开始：暂停正在播放的音乐/视频（结束回 Idle 恢复）
         val cl = DoubaoClient(c)
         client = cl
         cl.listener = { ev -> scope.launch { onEvent(ev) } }
@@ -176,6 +179,7 @@ class VoiceController(
         pumpJob?.cancel(); pumpJob = null
         mic?.stop(); mic = null
         state = VoiceState.Idle
+        mediaPauser.resume()
         interim = ""
         if (t.isNotEmpty()) {
             host.commitText(t)
@@ -194,6 +198,7 @@ class VoiceController(
         pumpJob?.cancel(); pumpJob = null
         mic?.stop(); mic = null
         state = VoiceState.Idle
+        mediaPauser.resume()
         interim = ""
         displayText = ""
         sendAfter = null
