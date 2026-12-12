@@ -42,11 +42,11 @@ fun ClipboardPanel(host: CursorHost, onClose: () -> Unit) {
     val m = kbMetrics()
     val gapX = m.gapX.dp
     PanelShell {
-        OverlayHeader("剪贴板", onClose, vibrate = { host.vibrate() }, center = {
+        OverlayHeader("剪贴板", onClose, vibrate = { KeyFeedback.tap() }, center = {
             // 清空上移 header 中间：省底部一行（列表更高）；危险操作，点直接清空全部（整 header 高可点）。
             Box(Modifier.fillMaxWidth().fillMaxHeight(), contentAlignment = Alignment.Center) {
                 HeaderAction(
-                    onClick = { host.vibrate(); store.clear() },
+                    onClick = { KeyFeedback.tap(); store.clear() },
                     modifier = Modifier.widthIn(min = 48.dp).padding(horizontal = 12.dp),
                 ) {
                     Text("清空", fontSize = fixedSp(14.625f), color = Color(0xFF9E9EA6))
@@ -81,7 +81,7 @@ fun ClipboardPanel(host: CursorHost, onClose: () -> Unit) {
 private fun ClipTextRow(host: CursorHost, store: ClipboardStore, item: ClipItem.Text) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp)).background(Color.White)
-            .clickable { host.vibrate(); host.cursorPasteText(item.text) }
+            .clickable { KeyFeedback.tap(); host.cursorPasteText(item.text) }
             .padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -103,7 +103,7 @@ private fun ClipImageRow(host: CursorHost, store: ClipboardStore, item: ClipItem
     }
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp)).background(Color.White)
-            .clickable { host.vibrate(); host.pasteImage(item.id) }
+            .clickable { KeyFeedback.tap(); host.pasteImage(item.id) }
             .padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -132,7 +132,7 @@ private fun ClipImageRow(host: CursorHost, store: ClipboardStore, item: ClipItem
 @Composable
 private fun ClipDeleteBox(host: NineKeyHost, store: ClipboardStore, item: ClipItem) {
     Box(
-        Modifier.size(28.dp).clickable { host.vibrate(); store.remove(item) }
+        Modifier.size(28.dp).clickable { KeyFeedback.tap(); store.remove(item) }
             .semantics { contentDescription = "删除" },
         contentAlignment = Alignment.Center,
     ) {

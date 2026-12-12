@@ -172,8 +172,8 @@ fun NineKeyKeyboard(
                 TopBar(
                     bar = bar,
                     controller = controller,
-                    openPanel = { p -> controller.tap(); h.open(p) },
-                    onHideKb = { controller.tap(); onHideKb() },
+                    openPanel = { p -> h.open(p) },
+                    onHideKb = { onHideKb() },
                     modifier = candModifier,
                     onAssoc = h.onAssoc,
                     quickActions = quickActions,
@@ -193,7 +193,7 @@ fun NineKeyKeyboard(
                         PinyinCol(controller, bar::set, Modifier.weight(0.15f).fillMaxHeight(), esValue, h.onSymbol, h.onPick, h.onPin)
                         Grid(controller, bar, Modifier.weight(0.7f).fillMaxHeight(), h.onKey, h.onDigit)
                         FuncCol(controller, bar, Modifier.weight(0.15f).fillMaxHeight(), h.onKey, h.onBackspace,
-                            { controller.tap(); h.clearCombo() })
+                            { h.clearCombo() })
                     }
                     // 底行与网格行同高（百度数字行高 rowH9，非 QWERTY 行高 keyH）。
                     Bottom(controller, bar, h.open, Modifier.fillMaxWidth().height(m.rowH9.dp).padding(horizontal = gapX),
@@ -272,7 +272,7 @@ fun CollapsedCand(
             }
         }
         Box(
-            Modifier.width(30.dp).fillMaxHeight().clickable { controller.tap(); onExpandChange(true) }
+            Modifier.width(30.dp).fillMaxHeight().clickable { KeyFeedback.tap(); onExpandChange(true) }
                 .semantics { contentDescription = "展开候选" },
             contentAlignment = Alignment.Center,
         ) {
@@ -317,7 +317,7 @@ fun ExpandedPanel(
         ) {
             // 返回 = 拼音格的 1 格高（拼音列 4 格 + 返回 1 格 = 5 等分）。
             PinyinCol(controller, onCommit, Modifier.weight(4f).fillMaxWidth(), es, onSymbol, onPick, onPin)
-            KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onClick = { controller.tap(); onExpandChange(false) }) {
+            KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onClick = { onExpandChange(false) }) {
                 Text("返回", fontSize = fixedSp(14.625f), color = KbColors.CandText)
             }
         }
@@ -343,6 +343,7 @@ fun ExpandedPanel(
                                 Box(
                                     Modifier.weight(1f).fillMaxHeight().background(Color.White)
                                         .then(if (item != null) Modifier.clickable {
+                                            KeyFeedback.tap()
                                             onCommitAt(order?.get(ri * 4 + ci) ?: (ri * 4 + ci))
                                         } else Modifier)
                                         .padding(horizontal = 4.dp),
@@ -403,9 +404,10 @@ fun GridKey(
                 onTap = {
                     // 开始组合即消费剪贴板候选（打字后不再纠缠；下次复制重新出现）。
                     clipStore?.latestClip = null
+                    KeyFeedback.tap()
                     onKey(d) // 未上划 → 点按（拼音组合）；剪贴板消费点也在这里
                 },
-                onSwipeUp = { onDigit(d) }, // 上划 → 直接上屏数字
+                onSwipeUp = { KeyFeedback.tap(); onDigit(d) }, // 上划 → 直接上屏数字
             ),
         contentAlignment = Alignment.Center,
     ) {
@@ -522,7 +524,7 @@ fun PinyinCol(
         // key=标签（符号/音节/声母在各自分支内唯一）：列表重建时按身份复用。
         items(items, key = { it.first }) { (label, action) ->
             Box(
-                Modifier.fillParentMaxHeight(0.25f).fillMaxWidth().clickable { action() },
+                Modifier.fillParentMaxHeight(0.25f).fillMaxWidth().clickable { KeyFeedback.tap(); action() },
                 contentAlignment = Alignment.Center,
             ) {
                 // 全角标点墨迹在 em 格左半（排版惯例），容器居中后视觉偏左 ~12px，右移补偿。
@@ -567,10 +569,10 @@ fun Bottom(
 ) {
     val gapX = kbMetrics().gapX9.dp
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(gapX)) {
-        KeySurface(Modifier.weight(1.6f).fillMaxHeight(), KbColors.Gray, onClick = { controller.tap(); openPanel(KbPanel.Symbols) }) {
+        KeySurface(Modifier.weight(1.6f).fillMaxHeight(), KbColors.Gray, onClick = { openPanel(KbPanel.Symbols) }) {
             Text("符", fontSize = fixedSp(16.5f), color = KbColors.CandText)
         }
-        KeySurface(Modifier.weight(1.6f).fillMaxHeight(), KbColors.Gray, onClick = { controller.tap(); openPanel(KbPanel.Num) }) {
+        KeySurface(Modifier.weight(1.6f).fillMaxHeight(), KbColors.Gray, onClick = { openPanel(KbPanel.Num) }) {
             Text("123", fontSize = fixedSp(16.5f), color = KbColors.CandText)
         }
         PttSpaceKey(
@@ -582,7 +584,7 @@ fun Bottom(
             onPttSend = onPttSend,
             desc = "空格",
         ) { MicIcon() }
-        KeySurface(Modifier.weight(1.6f).fillMaxHeight(), KbColors.Gray, onClick = { controller.tap(); openPanel(KbPanel.Qwerty) }, desc = "中英") {
+        KeySurface(Modifier.weight(1.6f).fillMaxHeight(), KbColors.Gray, onClick = { openPanel(KbPanel.Qwerty) }, desc = "中英") {
             LangToggleLabel(activeCn = true) // 九键=中文态：中 激活
         }
         // 右下键随态切换（百度）：有拼音=确认；无拼音=输入框动作（搜索/发送/前往…），无动作则回车箭头。

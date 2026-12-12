@@ -65,7 +65,7 @@ fun VoicePanel(voice: VoiceController?, controller: NineKeyController, host: Nin
     val listening = voice.state == VoiceState.Listening
     PanelShell {
         OverlayHeader(
-            "语音输入", onClose, vibrate = { controller.tap() },
+            "语音输入", onClose, vibrate = { KeyFeedback.tap() },
             center = { VoiceAutoEnterToggle() },
         )
         Spacer(Modifier.height(m.candGap.dp))
@@ -102,8 +102,8 @@ fun VoicePanel(voice: VoiceController?, controller: NineKeyController, host: Nin
                     // 上滑（>20dp）清空输入框且不触发删除（语义同九键/QWERTY 退格）。
                     RepeatKeySurface(
                         Modifier.size(56.dp, 48.dp), KbColors.Gray,
-                        onPress = { controller.tap(); host.backspaceChar() },
-                        onSwipeUp = { controller.tap(); host.clearInput() },
+                        onPress = { host.backspaceChar() },
+                        onSwipeUp = { host.clearInput() },
                         desc = "退格",
                     ) { BackspaceIcon(Modifier.size(24.dp)) }
                     VoiceSideButton(controller, R.drawable.bd_enter, "回车") { host.performImeAction() }
@@ -151,7 +151,7 @@ private fun VoiceSideButton(
 ) {
     Box(
         modifier.size(56.dp, 48.dp).clip(RoundedCornerShape(10.dp)).background(KbColors.Gray)
-            .clickable { controller.tap(); onClick() }
+            .clickable { KeyFeedback.tap(); onClick() }
             .semantics { contentDescription = desc },
         contentAlignment = Alignment.Center,
     ) {
@@ -231,7 +231,7 @@ private fun VoiceRecordButton(voice: VoiceController, controller: NineKeyControl
     }
     Box(
         modifier.size(64.dp).clip(CircleShape).background(bg)
-            .clickable(enabled = voice.state != VoiceState.Finishing) { controller.tap(); voice.toggle() }
+            .clickable(enabled = voice.state != VoiceState.Finishing) { KeyFeedback.tap(); voice.toggle() }
             .semantics { contentDescription = if (listening) "停止录音" else "开始录音" },
         contentAlignment = Alignment.Center,
     ) {

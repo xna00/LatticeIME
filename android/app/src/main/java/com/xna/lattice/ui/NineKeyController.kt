@@ -217,7 +217,6 @@ class NineKeyController(
 
     private fun commitAt(c: Ctx, idx: Int): CandSource.Assoc? {
         val cand = c.es.value.cands.getOrNull(idx) ?: return null
-        host.vibrate()
         return engineDispatch(c, EngineAction.PickWord(cand.syls, cand.text))
     }
 
@@ -236,7 +235,6 @@ class NineKeyController(
 
     /** 退格上划：清空当前输入框全部文本（九键退格键手势；直接走 host，不碰组合/撤销栈）。 */
     fun clearInputField() {
-        host.vibrate()
         host.clearInput()
     }
 
@@ -250,19 +248,16 @@ class NineKeyController(
             // 重排生效时首候选真实索引是 rerankedOrder[0]（显示首位），不能只 commit(0) 原序首位。
             if (c.es.value.cands.isNotEmpty()) {
                 val order = rerankedOrder(c.es.value, c.editor.value, c.rerank.value)
-                return commitAt(c, order?.get(0) ?: 0) // commitAt 内 vibrate——不预先 vibrate，避免双击候选时双振动
+                return commitAt(c, order?.get(0) ?: 0) // 反馈由空格键组件统一触发
             }
-            host.vibrate()
             clearAll(c)
             return null
         }
-        host.vibrate()
         return commit(" ")
     }
 
     /** 语音面板用：无九键组合上下文，直接上屏空格。 */
     fun commitSpace() {
-        host.vibrate()
         commit(" ")
     }
 
@@ -272,7 +267,6 @@ class NineKeyController(
     ): CandSource.Assoc? = confirmPinyin(Ctx(es, undo, rerank, editor))
 
     private fun confirmPinyin(c: Ctx): CandSource.Assoc? {
-        host.vibrate()
         if (bufferText(c.es.value).isNotEmpty()) {
             val order = rerankedOrder(c.es.value, c.editor.value, c.rerank.value)
             val py = pinyinRaw(c.es.value, scheme, order)
@@ -291,7 +285,6 @@ class NineKeyController(
     ): Boolean = backspace(Ctx(es, undo, rerank, editor))
 
     private fun backspace(c: Ctx): Boolean {
-        host.vibrate()
         // 撤销组合内最后动作（key/pick/pickWord/pinInit）：弹外部撤销栈恢复；空栈 → 删上屏已提交字符。
         val prev = c.undo.removeLastOrNull()
         if (prev != null) {
@@ -311,7 +304,6 @@ class NineKeyController(
     ): CandSource.Assoc? = onKey(Ctx(es, undo, rerank, editor), d)
 
     private fun onKey(c: Ctx, d: String): CandSource.Assoc? {
-        host.vibrate()
         if ((d == "0" || d == "1") && c.es.value.elts.isEmpty()) return commit(d)
         return engineDispatch(c, EngineAction.Key(d))
     }
@@ -322,7 +314,6 @@ class NineKeyController(
     ): CandSource.Assoc? = pick(Ctx(es, undo, rerank, editor), syl)
 
     private fun pick(c: Ctx, syl: String): CandSource.Assoc? {
-        host.vibrate()
         return engineDispatch(c, EngineAction.Pick(syl))
     }
 
@@ -332,7 +323,6 @@ class NineKeyController(
     ): CandSource.Assoc? = pin(Ctx(es, undo, rerank, editor), initial)
 
     private fun pin(c: Ctx, initial: String): CandSource.Assoc? {
-        host.vibrate()
         return engineDispatch(c, EngineAction.PinInit(initial))
     }
 
@@ -342,7 +332,6 @@ class NineKeyController(
     ): CandSource.Assoc? = symbol(Ctx(es, undo, rerank, editor), ch)
 
     private fun symbol(c: Ctx, ch: String): CandSource.Assoc? {
-        host.vibrate()
         if (bufferText(c.es.value).isNotEmpty()) space(c)
         return commit(ch)
     }
@@ -354,7 +343,6 @@ class NineKeyController(
     ): CandSource.Assoc? = digit(Ctx(es, undo, rerank, editor), d)
 
     private fun digit(c: Ctx, d: String): CandSource.Assoc? {
-        host.vibrate()
         if (bufferText(c.es.value).isNotEmpty()) space(c)
         return commit(d)
     }
@@ -366,7 +354,6 @@ class NineKeyController(
     ): CandSource.Assoc? = commitAssoc(Ctx(es, undo, rerank, editor), word)
 
     private fun commitAssoc(c: Ctx, word: String): CandSource.Assoc? {
-        host.vibrate()
         val src = commit(word)
         val counts = bumpCounts(c.es.value.userCounts, word)
         c.es.value = c.es.value.withCounts(counts)
@@ -374,14 +361,10 @@ class NineKeyController(
         return src
     }
 
-    /** 原样上屏文本（英文/数字面板字符、邮箱域名、剪贴板粘贴共用）：振动 + 上屏，不触发联想/学词组。 */
+    /** 原样上屏文本（英文/数字面板字符、邮箱域名、剪贴板粘贴共用）：上屏，不触发联想/学词组。 */
     fun commitAscii(text: String) {
-        host.vibrate()
         host.commitText(text)
     }
-
-    /** 纯 UI 动作（面板切换/候选展开等）的按键反馈：统一在这里震动。 */
-    fun tap() { host.vibrate() }
 
     /** 离开光标控制面板：只复位选择态（九键组合随面板卸载/会话切换自然清空）。 */
     fun resetCursorPanel() { cursor.reset() }

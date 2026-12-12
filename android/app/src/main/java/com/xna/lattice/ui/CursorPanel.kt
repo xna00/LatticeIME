@@ -49,7 +49,7 @@ fun CursorPanel(cursor: CursorController, controller: NineKeyController, onClose
         onDispose { controller.resetCursorPanel() }
     }
     PanelShell {
-        OverlayHeader("光标控制", onClose, vibrate = { controller.tap() })
+        OverlayHeader("光标控制", onClose, vibrate = { KeyFeedback.tap() })
         Spacer(Modifier.height(m.candGap.dp))
         Column(
             Modifier.fillMaxWidth().weight(1f).padding(horizontal = gapX),
@@ -124,7 +124,7 @@ fun WheelPad(cursor: CursorController, modifier: Modifier) {
                 Modifier.size(circle * 0.46f).clip(CircleShape)
                     .background(if (sel) KbColors.Blue else Color.White)
                     .border(1.dp, if (sel) KbColors.Blue else Color(0xFFD8D8D8), CircleShape)
-                    .clickable { cursor.toggleSelect() },
+                    .clickable { KeyFeedback.tap(); cursor.toggleSelect() },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -141,7 +141,7 @@ fun WheelPad(cursor: CursorController, modifier: Modifier) {
 @Composable
 private fun CursorArrow(dir: CursorDir, onClick: () -> Unit, modifier: Modifier) {
     Box(
-        modifier.size(40.dp).clip(CircleShape).clickable(onClick = onClick)
+        modifier.size(40.dp).clip(CircleShape).clickable { KeyFeedback.tap(); onClick() }
             .semantics { contentDescription = "移动光标" },
         contentAlignment = Alignment.Center,
     ) {

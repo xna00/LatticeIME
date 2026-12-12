@@ -30,12 +30,12 @@ import com.xna.lattice.rememberQuickActionGranted
 
 /** 设置面板：工具条第 1 菜单按钮进入；开关读写 ImeStatusBus + ImeSettings（即时生效并持久化，同 MainActivity）。 */
 @Composable
-fun SettingsPanel(host: NineKeyHost, onClose: () -> Unit) {
+fun SettingsPanel(onClose: () -> Unit) {
     val context = LocalContext.current
     val m = kbMetrics()
     val gapX = m.gapX.dp
     PanelShell {
-        OverlayHeader("设置", onClose, vibrate = { host.vibrate() })
+        OverlayHeader("设置", onClose, vibrate = { KeyFeedback.tap() })
         Spacer(Modifier.height(m.candGap.dp))
         // 设置开关行（白底圆角卡，整行可点；占满全宽，标题入 header）。
         Column(
@@ -53,7 +53,6 @@ fun SettingsPanel(host: NineKeyHost, onClose: () -> Unit) {
             val grantedState = rememberQuickActionGranted()
             val granted by grantedState
             SettingsRow("快捷回复", quickEnabled && granted) {
-                host.vibrate()
                 if (ImeStatusBus.quickActionsEnabled.value && grantedState.value) {
                     ImeSettings.setQuickActionsEnabled(context, false)
                 } else {
@@ -74,7 +73,7 @@ fun SettingsPanel(host: NineKeyHost, onClose: () -> Unit) {
 private fun SettingsRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp)).background(Color.White)
-            .clickable { onChange(!checked) }
+            .clickable { KeyFeedback.tap(); onChange(!checked) }
             .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,

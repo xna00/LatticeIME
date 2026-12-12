@@ -44,7 +44,14 @@ import kotlin.math.abs
 /** 键面圆角形状（各面板键共用；KEY_RADIUS_DP 见 Const.kt）。 */
 internal val shape = RoundedCornerShape(KEY_RADIUS_DP.dp)
 
-/** 圆角键面：按压反馈（变暗）+ 点击；desc 非空写入无障碍描述。 */
+/** 统一按键反馈：点按/重复/滑动时由键组件触发（震动 + 按键音）。
+ *  全局变量：键盘 UI 完全活在 IME 服务进程内，LatticeImeService.onCreate 赋值一次；
+ *  #5 开关（震动/按键音 on/off）未来在此实现内读取，改动只需一处。默认静默（测试/预览）。 */
+object KeyFeedback {
+    @Volatile var tap: () -> Unit = {}
+}
+
+/** 圆角键面：按压反馈（变暗）+ 点击 + 统一震动/按键音；desc 非空写入无障碍描述。 */
 @Composable
 fun KeySurface(
     modifier: Modifier,
@@ -58,7 +65,7 @@ fun KeySurface(
     Box(
         modifier.semantics { if (desc != null) contentDescription = desc }
             .clip(shape).background(if (pressed) darken(bg) else bg)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+            .clickable(interactionSource = interaction, indication = null, onClick = { KeyFeedback.tap(); onClick() }),
         contentAlignment = Alignment.Center,
     ) { content() }
 }
@@ -133,6 +140,7 @@ fun RepeatKeySurface(
             delay(500)
             longPressed = true
             while (isActive) {
+                KeyFeedback.tap()
                 onPress()
                 delay(60)
             }
@@ -145,8 +153,8 @@ fun RepeatKeySurface(
             .clip(shape).background(if (pressed) darken(bg) else bg)
             .keySwipe(
                 onPressChange = { p -> pressed = p; if (p) longPressed = false },
-                onTap = { if (!longPressed) onPress() }, // 未划动且未长按 → 单击删除一次
-                onSwipeUp = onSwipeUp, // 上划清空（不触发点击/长按）
+                onTap = { if (!longPressed) { KeyFeedback.tap(); onPress() } }, // 未划动且未长按 → 单击删除一次
+                onSwipeUp = onSwipeUp?.let { s -> { KeyFeedback.tap(); s() } }, // 上划清空（不触发点击/长按）
             ),
         contentAlignment = Alignment.Center,
     ) { content() }
@@ -194,7 +202,7 @@ fun PttSpaceKey(
             .clip(shape).background(if (pressed) darken(bg) else bg)
             .keySwipe(
                 onPressChange = { pressed = it },
-                onTap = { if (!held) onSpace() }, // 未长按 → 短按空格
+                onTap = { if (!held) { KeyFeedback.tap(); onSpace() } }, // 未长按 → 短按空格
                 // 滑动回调仅在对应动作非空时挂载（无语音时 keySwipe 不识别滑动，空格行为不变）。
                 onSwipeUp = onPttCancel?.let { { endAction = it } },
                 onSwipeDown = onPttSend?.let { { endAction = it } },

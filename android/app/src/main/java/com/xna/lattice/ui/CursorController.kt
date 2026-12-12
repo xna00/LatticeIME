@@ -43,32 +43,31 @@ class CursorController(private val host: CursorHost) {
 
     /** 「开始选择」toggle：进入/退出选择模式（后续方向键扩展选区）；同步 IME 层选区锚点。 */
     fun toggleSelect() {
-        host.vibrate()
         cursorSelecting = !cursorSelecting
         host.cursorSelectingChanged(cursorSelecting)
     }
 
     /** 方向盘移动光标：选择模式下扩展选区（extend 由 host 侧实现）。 */
-    fun move(dir: CursorDir) { host.vibrate(); host.cursorMove(dir, cursorSelecting) }
+    fun move(dir: CursorDir) { host.cursorMove(dir, cursorSelecting) }
 
     /** 跳到光标所在行行首。 */
-    fun home() { host.vibrate(); host.cursorHome() }
+    fun home() { host.cursorHome() }
 
     /** 跳到光标所在行行尾。 */
-    fun end() { host.vibrate(); host.cursorEnd() }
+    fun end() { host.cursorEnd() }
 
     /** 全选当前输入框文本。 */
-    fun selectAll() { host.vibrate(); host.cursorSelectAll() }
+    fun selectAll() { host.cursorSelectAll() }
 
     /** 粘贴系统剪贴板（替换当前选区）。 */
-    fun paste() { host.vibrate(); host.cursorPaste() }
+    fun paste() { host.cursorPaste() }
 
     /** 面板退格：删光标前一字符（编辑态，不经拼音组合撤销栈）。 */
-    fun backspace() { host.vibrate(); host.backspaceChar() }
+    fun backspace() { host.backspaceChar() }
 
     /** 面板回车：编辑器动作（无动作换行），同键盘回车键。 */
-    fun enter() { host.vibrate(); host.performImeAction() }
+    fun enter() { host.performImeAction() }
 
     /** 复制（host 写系统剪贴板）；历史入 ClipboardStore（系统剪贴板监听自动收录，此处不重复记）。 */
-    fun copy() { host.vibrate(); host.cursorCopy() }
+    fun copy() { host.cursorCopy() }
 }

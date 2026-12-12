@@ -25,7 +25,7 @@ import com.xna.lattice.R
 @Composable
 internal fun CandWord(text: String, color: Color = KbColors.CandText, onClick: () -> Unit) {
     Box(
-        Modifier.fillMaxHeight().clickable(onClick = onClick)
+        Modifier.fillMaxHeight().clickable(onClick = { KeyFeedback.tap(); onClick() })
             .padding(horizontal = if (text.length == 1) 12.dp else 5.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -57,7 +57,7 @@ fun SuggestionRow(
         }
         // 单个 ×：清空整行候选（联想/邮箱/剪贴板），回到工具条。
         Box(
-            Modifier.fillMaxHeight().clickable { onClose() }.padding(horizontal = 8.dp),
+            Modifier.fillMaxHeight().clickable { KeyFeedback.tap(); onClose() }.padding(horizontal = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text("×", fontSize = fixedSp(18f), color = Color(0xFF9E9EA6))
@@ -126,7 +126,6 @@ fun TopBar(
         }
     }
     val dismiss: () -> Unit = {
-        controller.tap()
         bar.set(null)
         clipStore?.latestClip = null
         if (source is CandSource.QuickAction) onDismissQuickAction()
@@ -149,7 +148,7 @@ private fun ToolSlot(
 ) {
     Box(
         modifier.fillMaxHeight()
-            .clickable { onClick() }
+            .clickable { KeyFeedback.tap(); onClick() }
             .semantics { if (desc != null) contentDescription = desc },
         contentAlignment = Alignment.Center,
     ) { content() }

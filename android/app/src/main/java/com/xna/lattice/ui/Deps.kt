@@ -221,7 +221,7 @@ fun LatticeImeRoot(
                     )
                     KbPanel.Symbols -> SymbolKeyboard(host, onClose = closeOverlay)
                     KbPanel.Emoji -> EmojiKeyboard(host, onClose = closeOverlay)
-                    KbPanel.Settings -> SettingsPanel(host, onClose = closeOverlay)
+                    KbPanel.Settings -> SettingsPanel(onClose = closeOverlay)
                     KbPanel.Cursor -> CursorPanel(controller.cursor, controller, onClose = closeOverlay, onOpenClip = { openPanel(KbPanel.Clip) })
                     KbPanel.Clip -> ClipboardPanel(host, onClose = closeOverlay)
                     KbPanel.Voice -> VoicePanel(voice, controller, host, onClose = closeOverlay)
@@ -244,7 +244,7 @@ fun LatticeImeRoot(
                         if (showImeSwitch) {
                             Box(
                                 Modifier.fillMaxHeight().aspectRatio(1f)
-                                    .clickable { onImeSwitch() }
+                                    .clickable { KeyFeedback.tap(); onImeSwitch() }
                                     .semantics { contentDescription = "切换输入法" },
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -254,7 +254,7 @@ fun LatticeImeRoot(
                         // 右下角「常用语」按钮：点开常用语面板（开着点=关回来源，toggle）。
                         Box(
                             Modifier.fillMaxHeight().aspectRatio(1f).align(Alignment.CenterEnd)
-                                .clickable { if (panel == KbPanel.Phrase) closeOverlay() else openPanel(KbPanel.Phrase) }
+                                .clickable { KeyFeedback.tap(); if (panel == KbPanel.Phrase) closeOverlay() else openPanel(KbPanel.Phrase) }
                                 .semantics { contentDescription = "常用语" },
                             contentAlignment = Alignment.Center,
                         ) {

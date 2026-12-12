@@ -35,11 +35,11 @@ fun PhrasePanel(host: CursorHost, onClose: () -> Unit, onEdit: () -> Unit) {
     val context = LocalContext.current
     val phrases = remember { ImeSettings.commonPhrases(context) }
     PanelShell {
-        OverlayHeader("常用语", onClose, vibrate = { host.vibrate() }, center = {
+        OverlayHeader("常用语", onClose, vibrate = { KeyFeedback.tap() }, center = {
             // header 右侧、返回键左边：跳 MainActivity 编辑（添加/删除/批量改）。
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
                 HeaderAction(
-                    onClick = { host.vibrate(); onEdit() },
+                    onClick = { KeyFeedback.tap(); onEdit() },
                     modifier = Modifier.width(56.dp),
                     desc = "编辑常用语",
                 ) { Text("编辑", fontSize = fixedSp(14f), color = KbColors.CandBlue) }
@@ -48,7 +48,7 @@ fun PhrasePanel(host: CursorHost, onClose: () -> Unit, onEdit: () -> Unit) {
         Spacer(Modifier.height(m.candGap.dp))
         if (phrases.isEmpty()) {
             Box(
-                Modifier.fillMaxWidth().weight(1f).clickable { host.vibrate(); onEdit() },
+                Modifier.fillMaxWidth().weight(1f).clickable { KeyFeedback.tap(); onEdit() },
                 contentAlignment = Alignment.Center,
             ) {
                 Text("暂无常用语，点此去添加", fontSize = fixedSp(14.625f), color = Color(0xFF9E9EA6))
@@ -62,7 +62,7 @@ fun PhrasePanel(host: CursorHost, onClose: () -> Unit, onEdit: () -> Unit) {
                     Box(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp)).background(Color.White)
                             .clickable {
-                                host.vibrate()
+                                KeyFeedback.tap()
                                 host.cursorPasteText(phrase)
                                 onClose() // 插入后关闭面板，回来源继续打字
                             }

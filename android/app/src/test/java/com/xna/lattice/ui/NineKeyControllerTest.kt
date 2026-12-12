@@ -179,10 +179,10 @@ class NineKeyControllerTest {
     }
 
     @Test
-    fun `候选变化触发振动（每次按键）`() {
+    fun `控制器纯逻辑：按键不直接触发反馈（反馈归组件 KeyFeedback）`() {
         val (h, host) = controller()
         h.onKey("6")
-        assertTrue("按键应振动", host.vibrations > 0)
+        assertEquals("反馈应由组件层（KeyFeedback）统一触发，控制器不再直接振动", 0, host.vibrations)
     }
 
     // ---- 光标控制面板（工具栏 `‹I›`） ----

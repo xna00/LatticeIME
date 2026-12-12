@@ -77,8 +77,8 @@ fun QwertyKeyboard(
             TopBar(
                 bar = bar,
                 controller = controller,
-                openPanel = { p -> controller.tap(); setPanel(p) },
-                onHideKb = { controller.tap(); onHideKb() },
+                openPanel = { p -> setPanel(p) },
+                onHideKb = { onHideKb() },
             )
         }
         Spacer(Modifier.height(m.candGap.dp))
@@ -89,11 +89,11 @@ fun QwertyKeyboard(
             // 行3：⇧ zxcvbnm ⌫。Shift/⌫ 加宽（weight SHIFT_WEIGHT ≈ 行2 缩进比），使 7 个字母与行2 等宽、
             // z/x/c… 中线对齐 s/d/f…（标准 QWERTY 阶梯错位，z 在 s 正下方）。
             Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = gapX), horizontalArrangement = Arrangement.spacedBy(gapX)) {
-                ShiftKey(shift, { host.vibrate(); cycleShift() }, Modifier.weight(SHIFT_WEIGHT).fillMaxHeight())
+                ShiftKey(shift, { cycleShift() }, Modifier.weight(SHIFT_WEIGHT).fillMaxHeight())
                 QWERTY_ROWS[2].forEachIndexed { i, ch ->
                     QwertyKey(ch, QWERTY_SUP_ROW2.getOrNull(i), letter(ch), { typeChar(letter(ch)) }, typeChar, Modifier.weight(1f).fillMaxHeight())
                 }
-                RepeatKeySurface(Modifier.weight(SHIFT_WEIGHT).fillMaxHeight(), KbColors.Gray, onPress = { host.vibrate(); bar.set(null); host.backspaceChar() }, onSwipeUp = { host.vibrate(); bar.set(null); host.clearInput() }, desc = "退格") {
+                RepeatKeySurface(Modifier.weight(SHIFT_WEIGHT).fillMaxHeight(), KbColors.Gray, onPress = { bar.set(null); host.backspaceChar() }, onSwipeUp = { bar.set(null); host.clearInput() }, desc = "退格") {
                     BackspaceIcon()
                 }
             }
@@ -101,8 +101,8 @@ fun QwertyKeyboard(
         Spacer(Modifier.height(m.gapY.dp))
         // 底行：符 123 , 空格(麦) . 中/英 ⏎（蓝），按 reference/qwerty.svg
         Row(Modifier.fillMaxWidth().height(m.keyH.dp).padding(horizontal = gapX), horizontalArrangement = Arrangement.spacedBy(gapX)) {
-            KeySurface(Modifier.weight(146f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); setPanel(KbPanel.Symbols) }) { Text("符", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
-            KeySurface(Modifier.weight(146f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); setPanel(KbPanel.Num) }) { Text("123", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
+            KeySurface(Modifier.weight(146f).fillMaxHeight(), KbColors.Gray, onClick = { setPanel(KbPanel.Symbols) }) { Text("符", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
+            KeySurface(Modifier.weight(146f).fillMaxHeight(), KbColors.Gray, onClick = { setPanel(KbPanel.Num) }) { Text("123", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
             KeySurface(Modifier.weight(93f).fillMaxHeight(), KbColors.Key, onClick = { typeChar(",") }) { Text(",", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
             // 空格：短按上屏空格；长按 350ms = 语音 PTT（无语音时退化为空格），松手上滑取消/下滑发送。
             PttSpaceKey(
@@ -115,8 +115,8 @@ fun QwertyKeyboard(
                 desc = "空格",
             ) { MicIcon() }
             KeySurface(Modifier.weight(93f).fillMaxHeight(), KbColors.Key, onClick = { typeChar(".") }) { Text(".", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
-            KeySurface(Modifier.weight(108f).fillMaxHeight(), KbColors.Gray, onClick = { host.vibrate(); setPanel(KbPanel.Nine) }, desc = "中英") { LangToggleLabel(activeCn = false) } // Qwerty=英文态：英 激活
-            KeySurface(Modifier.weight(147f).fillMaxHeight(), KbColors.Blue, onClick = { host.vibrate(); bar.set(null); host.performImeAction() }, desc = "回车") {
+            KeySurface(Modifier.weight(108f).fillMaxHeight(), KbColors.Gray, onClick = { setPanel(KbPanel.Nine) }, desc = "中英") { LangToggleLabel(activeCn = false) } // Qwerty=英文态：英 激活
+            KeySurface(Modifier.weight(147f).fillMaxHeight(), KbColors.Blue, onClick = { bar.set(null); host.performImeAction() }, desc = "回车") {
                 if (actionLabel != null) {
                     Text(actionLabel, fontSize = fixedSp(15f), color = Color.White, fontWeight = FontWeight.SemiBold)
                 } else {
@@ -171,9 +171,9 @@ private fun QwertyKey(ch: String, sup: String?, display: String, onClick: () -> 
         modifier.clip(shape).background(if (pressed) darken(KbColors.Key) else KbColors.Key)
             .keySwipe(
                 onPressChange = { pressed = it },
-                onTap = { curOnClick() }, // 未划动 → 点按字母
-                onSwipeUp = { curOnSwipe(sup) }, // 上划 → 上标符号
-                onSwipeDown = { curOnSwipe(ch.uppercase()) }, // 下划 → 大写字母
+                onTap = { KeyFeedback.tap(); curOnClick() }, // 未划动 → 点按字母
+                onSwipeUp = { KeyFeedback.tap(); curOnSwipe(sup) }, // 上划 → 上标符号
+                onSwipeDown = { KeyFeedback.tap(); curOnSwipe(ch.uppercase()) }, // 下划 → 大写字母
             ),
         contentAlignment = Alignment.Center,
     ) {

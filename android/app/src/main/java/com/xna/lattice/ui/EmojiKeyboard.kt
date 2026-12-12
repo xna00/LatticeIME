@@ -54,18 +54,18 @@ fun EmojiKeyboard(host: NineKeyHost, onClose: () -> Unit) {
     val gapX = m.gapX.dp
     // 点击上屏 + 记录最近（去重置顶、持久化）。显示由 recentShown 快照决定，界面不乱跳。
     fun tap(item: SymItem) {
-        host.vibrate()
+        KeyFeedback.tap()
         host.commitText(item.text)
         val next = (listOf(item.text) + recent.filter { it != item.text }).take(24)
         if (next != recent) { recent = next; saveEmojiRecent(context, next) }
     }
     // 分类 tab 切换（header）：震动 + 切分类；切回「最近」刷新快照。
     fun selectCat(i: Int) {
-        host.vibrate(); category = i
+        KeyFeedback.tap(); category = i
         if (i == 0) recentShown = emojiRecentDefault(recent, baseCats)
     }
     PanelShell {
-        OverlayHeader("表情", onClose, vibrate = { host.vibrate() }, center = {
+        OverlayHeader("表情", onClose, vibrate = { KeyFeedback.tap() }, center = {
             // 分类 tab 横条：宽 tab（52dp）+ 横向滚动（能滚所以不必挤窄），选中蓝字；整 header 高可点。
             // 已知差异：clickable 位于滚动容器内时，Compose 会把按压反馈延迟 ~100ms（避免滑动时闪），
             // 快按常整段被吞、无变暗（实测按下 60ms 帧 2/6 命中；同 HeaderAction 的「返回」在滚动容器外 6/6）。

@@ -41,6 +41,7 @@ import com.xna.lattice.ui.LatticeImeRoot
 import com.xna.lattice.ui.NineKeyController
 import com.xna.lattice.ui.PrefsUserStore
 import com.xna.lattice.ui.UserStore
+import com.xna.lattice.ui.KeyFeedback
 import com.xna.lattice.update.UpdateManager
 import com.xna.lattice.ui.editorAction
 import com.xna.lattice.voice.VoiceController
@@ -84,6 +85,8 @@ class LatticeImeService : InputMethodService(), CursorHost,
 
     override fun onCreate() {
         super.onCreate()
+        // 统一按键反馈：键组件经 KeyFeedback 触发（本方法 = 震动+按键音）；全局只此进程 IME 使用。
+        KeyFeedback.tap = { vibrate() }
         // 用户设置（开关等）载入总线：幂等；app 侧 onCreate 也会调，谁先启动谁载入。
         ImeSettings.load(this)
         // performRestore 需在 owner 初始化期（lifecycle 仍 INITIALIZED）调用，再升 CREATED。

@@ -57,7 +57,7 @@ fun SymbolKeyboard(host: NineKeyHost, onClose: () -> Unit) {
     val gapX = m.gapX.dp
     // 点击上屏 + 记录最近（去重置顶、持久化）。显示由 recentShown 快照决定，界面不乱跳。
     fun tap(item: SymItem) {
-        host.vibrate()
+        KeyFeedback.tap()
         host.commitText(item.text, item.cursorBack)
         val next = (listOf(item.text) + recent.filter { it != item.text }).take(24)
         if (next != recent) { recent = next; saveRecentSymbols(context, next) }
@@ -80,7 +80,7 @@ fun SymbolKeyboard(host: NineKeyHost, onClose: () -> Unit) {
                         val sel = i == category
                         Box(
                             Modifier.fillParentMaxHeight(0.25f).fillMaxWidth().clickable {
-                                host.vibrate(); category = i
+                                KeyFeedback.tap(); category = i
                                 if (i == 0) recentShown = recentDefault(recent, cbByText) // 切回最近：刷新快照
                             },
                             contentAlignment = Alignment.Center,
@@ -91,7 +91,7 @@ fun SymbolKeyboard(host: NineKeyHost, onClose: () -> Unit) {
                         }
                     }
                 }
-                KeySurface(Modifier.fillMaxWidth().height((m.keyH * 0.95f).dp), KbColors.Gray, onClick = { host.vibrate(); onClose() }) {
+                KeySurface(Modifier.fillMaxWidth().height((m.keyH * 0.95f).dp), KbColors.Gray, onClick = { onClose() }) {
                     Text("返回", fontSize = fixedSp(15f), color = KbColors.CandText)
                 }
             }

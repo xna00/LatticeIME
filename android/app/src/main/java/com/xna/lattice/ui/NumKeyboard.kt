@@ -55,8 +55,8 @@ fun NumKeyboard(
             TopBar(
                 bar = bar,
                 controller = controller,
-                openPanel = { p -> controller.tap(); setPanel(p) },
-                onHideKb = { controller.tap(); onHideKb() },
+                openPanel = { p -> setPanel(p) },
+                onHideKb = { onHideKb() },
             )
         }
         Spacer(Modifier.height(m.candGap.dp))
@@ -79,14 +79,14 @@ fun NumKeyboard(
                             }
                         }
                     }
-                    KeySurface(Modifier.fillMaxWidth().height(rowH.dp), KbColors.Gray, onClick = { host.vibrate(); setPanel(KbPanel.Symbols) }) { Text("符", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
+                    KeySurface(Modifier.fillMaxWidth().height(rowH.dp), KbColors.Gray, onClick = { setPanel(KbPanel.Symbols) }) { Text("符", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
                 }
                 // 列2：1 4 7 返回
                 Column(Modifier.weight(226f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gapX)) {
                     for (d in listOf("1", "4", "7")) {
                         KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Key, onClick = { key(d) }) { Text(d, fontSize = fixedSp(18.75f), color = KbColors.CandText) }
                     }
-                    KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onClick = { host.vibrate(); onBack() }) { Text("返回", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
+                    KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onClick = { onBack() }) { Text("返回", fontSize = fixedSp(16.5f), color = KbColors.CandText) }
                 }
                 // 列3：2 5 8 0
                 Column(Modifier.weight(226f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gapX)) {
@@ -104,10 +104,10 @@ fun NumKeyboard(
                 }
                 // 列5：⌫ . @ 确认
                 Column(Modifier.weight(150f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gapX)) {
-                    RepeatKeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onPress = { host.vibrate(); bar.set(null); host.backspaceChar() }, onSwipeUp = { host.vibrate(); bar.set(null); host.clearInput() }, desc = "退格") { BackspaceIcon() }
+                    RepeatKeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onPress = { bar.set(null); host.backspaceChar() }, onSwipeUp = { bar.set(null); host.clearInput() }, desc = "退格") { BackspaceIcon() }
                     KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onClick = { key(".") }) { Text(".", fontSize = fixedSp(16.125f), color = KbColors.CandText) }
                     KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Gray, onClick = { key("@") }) { Text("@", fontSize = fixedSp(16.125f), color = KbColors.CandText) }
-                    KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Blue, onClick = { host.vibrate(); bar.set(null); host.performImeAction() }, desc = actionLabel ?: "确认") {
+                    KeySurface(Modifier.weight(1f).fillMaxWidth(), KbColors.Blue, onClick = { bar.set(null); host.performImeAction() }, desc = actionLabel ?: "确认") {
                         Text(actionLabel ?: "确认", fontSize = fixedSp(16.5f), color = Color.White, fontWeight = FontWeight.SemiBold)
                     }
                 }
