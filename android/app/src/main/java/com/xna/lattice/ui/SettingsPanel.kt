@@ -3,6 +3,8 @@ package com.xna.lattice.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,8 +40,10 @@ fun SettingsPanel(onClose: () -> Unit) {
         OverlayHeader("设置", onClose, vibrate = { KeyFeedback.tap() })
         Spacer(Modifier.height(m.candGap.dp))
         // 设置开关行（白底圆角卡，整行可点；占满全宽，标题入 header）。
+        // 行数超面板高时可上下滚动（#5 加 2 行后 6 行放不下，防截断）。
         Column(
-            Modifier.fillMaxWidth().weight(1f).padding(start = 4.dp, end = 4.dp, bottom = 4.dp),
+            Modifier.fillMaxWidth().weight(1f).padding(start = 4.dp, end = 4.dp, bottom = 4.dp)
+                .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(m.gapY.dp),
         ) {
             val keyVibrate by ImeStatusBus.keyVibrate
