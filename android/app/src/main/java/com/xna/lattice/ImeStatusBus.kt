@@ -15,6 +15,12 @@ object ImeStatusBus {
     /** 输入会话计数（onStartInputView 递增）：九键面板据此重建会话状态（组合/撤销栈/重排/候选/展开态）。 */
     val session = mutableStateOf(0)
 
+    /** 按键震动开关（设置面板 ↔ LatticeImeService.vibrate 触觉；持久化见 ImeSettings；默认开）。 */
+    val keyVibrate = mutableStateOf(true)
+
+    /** 按键音开关（设置面板 ↔ LatticeImeService.vibrate 音效；持久化见 ImeSettings；默认开）。 */
+    val keySound = mutableStateOf(true)
+
     /** 「切换输入法」按钮开关（app 主界面设置 ↔ IME 窗口 nav 空白区；持久化见 ImeSettings）。 */
     val showImeSwitch = mutableStateOf(false)
 

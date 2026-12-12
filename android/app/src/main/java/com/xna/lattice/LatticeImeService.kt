@@ -378,9 +378,13 @@ class LatticeImeService : InputMethodService(), CursorHost,
     }
 
     override fun vibrate() {
-        // 标准按键反馈：KEYBOARD_TAP 触觉 + FX_KEY_CLICK 点击音（尊重系统「触摸反馈/按键音」设置）。
-        window.window?.decorView?.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-        (getSystemService(Context.AUDIO_SERVICE) as? AudioManager)?.playSoundEffect(AudioManager.FX_KEY_CLICK)
+        // 标准按键反馈：KEYBOARD_TAP 触觉 + FX_KEY_CLICK 点击音；受输入法内开关二级控制
+        //（performHapticFeedback/playSoundEffect 本身仍尊重系统「触摸反馈/按键音」总开关）。
+        //   开关读总线最新值（每次按键）：切换即时生效，无需重建。
+        if (ImeStatusBus.keyVibrate.value)
+            window.window?.decorView?.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        if (ImeStatusBus.keySound.value)
+            (getSystemService(Context.AUDIO_SERVICE) as? AudioManager)?.playSoundEffect(AudioManager.FX_KEY_CLICK)
     }
 
     /** 快速切换输入法：弹系统输入法选择器（仅根组件经 onImeSwitch 回调触发，不进面板/宿主接口）。 */

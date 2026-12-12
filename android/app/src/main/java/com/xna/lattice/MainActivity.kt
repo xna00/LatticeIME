@@ -132,6 +132,10 @@ fun AppScreen() {
                 EnableImeButton(context)
 
                 SectionTitle("设置")
+                val keyVibrate by ImeStatusBus.keyVibrate
+                SettingSwitchRow("按键震动", keyVibrate) { ImeSettings.setKeyVibrate(context, it) }
+                val keySound by ImeStatusBus.keySound
+                SettingSwitchRow("按键音", keySound) { ImeSettings.setKeySound(context, it) }
                 val showImeSwitch by ImeStatusBus.showImeSwitch
                 SettingSwitchRow("显示键盘切换按钮", showImeSwitch) { ImeSettings.setShowImeSwitch(context, it) }
                 val keyHints by ImeStatusBus.keyHints

@@ -42,6 +42,10 @@ fun SettingsPanel(onClose: () -> Unit) {
             Modifier.fillMaxWidth().weight(1f).padding(start = 4.dp, end = 4.dp, bottom = 4.dp),
             verticalArrangement = Arrangement.spacedBy(m.gapY.dp),
         ) {
+            val keyVibrate by ImeStatusBus.keyVibrate
+            SettingsRow("按键震动", keyVibrate) { ImeSettings.setKeyVibrate(context, it) }
+            val keySound by ImeStatusBus.keySound
+            SettingsRow("按键音", keySound) { ImeSettings.setKeySound(context, it) }
             val keyHints by ImeStatusBus.keyHints
             SettingsRow("声韵提示", keyHints, { ImeSettings.setKeyHints(context, it) })
             val aiRerank by ImeStatusBus.aiRerank

@@ -12,6 +12,8 @@ object ImeSettings {
     const val MAX_NAV_H_DP = 100f
     private const val KEY_SHOW_IME_SWITCH = "showImeSwitch"
     private const val KEY_NAV_HEIGHT_DP = "navHeightDp"
+    private const val KEY_KEY_VIBRATE = "keyVibrate"
+    private const val KEY_KEY_SOUND = "keySound"
     private const val KEY_KEY_HINTS = "keyHints"
     private const val KEY_AI_RERANK = "aiRerank"
     private const val KEY_VOICE_AUTO_ENTER = "voiceAutoEnter"
@@ -31,6 +33,10 @@ object ImeSettings {
             prefs(context).getBoolean(KEY_SHOW_IME_SWITCH, false)
         ImeStatusBus.navHeightDp.value =
             prefs(context).getFloat(KEY_NAV_HEIGHT_DP, 0f).coerceIn(0f, MAX_NAV_H_DP)
+        ImeStatusBus.keyVibrate.value =
+            prefs(context).getBoolean(KEY_KEY_VIBRATE, true)
+        ImeStatusBus.keySound.value =
+            prefs(context).getBoolean(KEY_KEY_SOUND, true)
         ImeStatusBus.keyHints.value =
             prefs(context).getBoolean(KEY_KEY_HINTS, false)
         ImeStatusBus.aiRerank.value =
@@ -54,6 +60,18 @@ object ImeSettings {
         val clamped = v.coerceIn(0f, MAX_NAV_H_DP)
         ImeStatusBus.navHeightDp.value = clamped
         prefs(context).edit().putFloat(KEY_NAV_HEIGHT_DP, clamped).apply()
+    }
+
+    /** 改按键震动开关：同步总线（下次按键即生效）+ 落盘。 */
+    fun setKeyVibrate(context: Context, v: Boolean) {
+        ImeStatusBus.keyVibrate.value = v
+        prefs(context).edit().putBoolean(KEY_KEY_VIBRATE, v).apply()
+    }
+
+    /** 改按键音开关：同步总线（下次按键即生效）+ 落盘。 */
+    fun setKeySound(context: Context, v: Boolean) {
+        ImeStatusBus.keySound.value = v
+        prefs(context).edit().putBoolean(KEY_KEY_SOUND, v).apply()
     }
 
     /** 改声韵提示开关：同步总线（键盘即时重组）+ 落盘。 */
