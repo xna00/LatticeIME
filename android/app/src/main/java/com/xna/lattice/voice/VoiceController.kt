@@ -1,5 +1,5 @@
 // VoiceController.kt — 语音输入控制器：状态机 Idle/Listening/Finishing。
-//   点「语音」→ 用到再申请权限 → 起 mic（或实验文件源）→ 豆包 ASR → 结果 commitText 上屏。
+//   点「语音」→ 用到再申请权限 → 起 mic（或实验文件源）→ ASR（豆包/元宝，见设置）→ 结果 commitText 上屏。
 //   中间结果实时显示（VoicePanel 观察 interim/state/error），最终结果整段上屏。
 package com.xna.lattice.voice
 
@@ -37,7 +37,7 @@ class VoiceController(
     var displayText by mutableStateOf(""); private set
 
     private var cfg: VoiceConfig? = null
-    private var client: DoubaoClient? = null
+    private var client: AsrClient? = null
     private var mic: MicCapture? = null
     private var pumpJob: Job? = null
     /** 语音期间暂停其它媒体（音频焦点）。 */
@@ -82,31 +82,46 @@ class VoiceController(
     }
 
     private fun doStart(file: File?) {
-        Log.d("voice", "voice start file=${file != null}")
-        val c = cfg ?: VoiceConfig.load(context).also { cfg = it }
-        if (c == null) { error = "缺少 voice/session.json 配置"; return }
+        val provider = ImeStatusBus.voiceProvider.value
+        Log.d("voice", "voice start file=${file != null} provider=$provider")
+        val cl = createClient(provider)
+        if (cl == null) { error = "缺少 voice/session.json 配置"; return }
         error = null // 新会话：清上次错误（面板状态条不残留）
         finalText.setLength(0)
         interim = ""
         displayText = ""
         state = VoiceState.Listening
         mediaPauser.pause() // 听音开始：暂停正在播放的音乐/视频（结束回 Idle 恢复）
-        val cl = DoubaoClient(c)
         client = cl
         cl.listener = { ev -> scope.launch { onEvent(ev) } }
         cl.connect()
         pumpJob = scope.launch(Dispatchers.IO) {
-            // 采集与握手并行：麦克风立刻开录，握手完成前的音频由 DoubaoClient 缓冲、SessionStarted 后补发
-            //   （实测握手偶发 5.6s；旧实现等握手才开麦，那段时间说的话全丢）。
+            // 采集与握手并行（两供应商一致）：麦克风立刻开录，握手完成前的音频由客户端缓冲、
+            //   started 后补发。豆包实测握手偶发 5.6s、元宝 <1s，但若等握手再开麦，开头 1-2 字会被吞
+            //   （用户先说话、麦未开）；缓冲补发保证开头不丢。
             val src = launch { if (file != null) pumpFile(file) else pumpMic() }
-            if (!cl.awaitStarted()) {
-                Log.d("voice", "voice awaitStarted false err=${error ?: "timeout/conn"}")
-                if (state != VoiceState.Idle) {
-                    if (error == null) error = "语音连接失败"
-                    finishNow()
-                }
-            }
+            if (!awaitStartedOrFail(cl)) return@launch
             src.join()
+        }
+    }
+
+    /** 等会话启动；失败/超时给出提示并收尾（返回 false，调用方应停止后续）。 */
+    private suspend fun awaitStartedOrFail(cl: AsrClient): Boolean {
+        if (cl.awaitStarted()) return true
+        Log.d("voice", "voice awaitStarted false err=${error ?: "timeout/conn"}")
+        if (state != VoiceState.Idle) {
+            if (error == null) error = "语音连接失败"
+            finishNow()
+        }
+        return false
+    }
+
+    /** 按供应商建客户端：元宝无需配置；豆包需 voice/session.json（缺失返回 null）。 */
+    private fun createClient(provider: VoiceProvider): AsrClient? = when (provider) {
+        VoiceProvider.YUANBAO -> YuanbaoClient()
+        VoiceProvider.DOUBAO -> {
+            val c = cfg ?: VoiceConfig.load(context).also { cfg = it }
+            if (c == null) null else DoubaoClient(c)
         }
     }
 
@@ -142,9 +157,9 @@ class VoiceController(
         if (state == VoiceState.Listening) stop()
     }
 
-    private fun onEvent(ev: DoubaoEvent) {
+    private fun onEvent(ev: AsrEvent) {
         when (ev) {
-            is DoubaoEvent.Result -> {
+            is AsrEvent.Result -> {
                 if (ev.interim) {
                     interim = ev.text
                 } else {
@@ -155,9 +170,9 @@ class VoiceController(
                 }
                 displayText = finalText.toString() + interim
             }
-            is DoubaoEvent.Ended -> { Log.d("voice", "SessionFinished"); commitFinal() }
-            is DoubaoEvent.Failed -> { Log.e("voice", "failed: ${ev.msg}"); error = ev.msg; finishNow() }
-            is DoubaoEvent.Started -> Unit
+            is AsrEvent.Ended -> { Log.d("voice", "SessionFinished"); commitFinal() }
+            is AsrEvent.Failed -> { Log.e("voice", "failed: ${ev.msg}"); error = ev.msg; finishNow() }
+            is AsrEvent.Started -> Unit
         }
     }
 

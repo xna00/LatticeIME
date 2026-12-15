@@ -3,6 +3,7 @@
 package com.xna.lattice
 
 import android.content.Context
+import com.xna.lattice.voice.VoiceProvider
 
 object ImeSettings {
     const val PREFS_NAME = "lattice"
@@ -17,6 +18,7 @@ object ImeSettings {
     private const val KEY_KEY_HINTS = "keyHints"
     private const val KEY_AI_RERANK = "aiRerank"
     private const val KEY_VOICE_AUTO_ENTER = "voiceAutoEnter"
+    private const val KEY_VOICE_PROVIDER = "voiceProvider"
     private const val KEY_QUICK_ACTIONS = "quickActions"
     private const val KEY_QUICK_REPLIES = "quickReplies"
     private const val KEY_COMMON_PHRASES = "commonPhrases"
@@ -43,6 +45,8 @@ object ImeSettings {
             prefs(context).getBoolean(KEY_AI_RERANK, false)
         ImeStatusBus.voiceAutoEnter.value =
             prefs(context).getBoolean(KEY_VOICE_AUTO_ENTER, false)
+        ImeStatusBus.voiceProvider.value =
+            VoiceProvider.from(prefs(context).getString(KEY_VOICE_PROVIDER, null))
         ImeStatusBus.quickActionsEnabled.value =
             prefs(context).getBoolean(KEY_QUICK_ACTIONS, true)
         loaded = true
@@ -90,6 +94,12 @@ object ImeSettings {
     fun setVoiceAutoEnter(context: Context, v: Boolean) {
         ImeStatusBus.voiceAutoEnter.value = v
         prefs(context).edit().putBoolean(KEY_VOICE_AUTO_ENTER, v).apply()
+    }
+
+    /** 改语音识别供应商：同步总线（下次录音生效）+ 落盘。 */
+    fun setVoiceProvider(context: Context, p: VoiceProvider) {
+        ImeStatusBus.voiceProvider.value = p
+        prefs(context).edit().putString(KEY_VOICE_PROVIDER, p.id).apply()
     }
 
     /** 改快捷回复功能开关：同步总线（服务/面板即时生效）+ 落盘。 */

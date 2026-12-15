@@ -29,6 +29,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,6 +48,7 @@ import com.xna.lattice.ImeSettings
 import com.xna.lattice.ImeStatusBus
 import com.xna.lattice.R
 import com.xna.lattice.voice.VoiceController
+import com.xna.lattice.voice.VoiceProvider
 import com.xna.lattice.voice.VoiceState
 
 /** 语音输入面板：识别预览卡（识别内容可视化）+ 波形条（录音反馈）+ 大麦克风圆钮（开始/停止）。
@@ -63,72 +67,97 @@ fun VoicePanel(voice: VoiceController?, controller: NineKeyController, host: Nin
         return
     }
     val listening = voice.state == VoiceState.Listening
+    val ctx = LocalContext.current
+    var showPicker by remember { mutableStateOf(false) }
     PanelShell {
         OverlayHeader(
             "语音输入", onClose, vibrate = { KeyFeedback.tap() },
-            center = { VoiceAutoEnterToggle() },
+            center = { VoiceHeaderControls(onPickerClick = { showPicker = true }) },
         )
         Spacer(Modifier.height(m.candGap.dp))
-        Column(
-            Modifier.fillMaxWidth().weight(1f).padding(horizontal = m.gapX9.dp),
-        ) {
-            // 1. 识别结果预览卡（weight 撑满大部分高度）：白底圆角，识别内容可视化。
-            VoicePreviewCard(voice, Modifier.fillMaxWidth().weight(1f))
-            Spacer(Modifier.height(8.dp))
-            // 2. 波形条：listening 显示脉冲动画（「正在听」反馈）；否则占位保持布局稳定。
-            if (listening) {
-                VoiceWave(Modifier.fillMaxWidth().height(24.dp))
-            } else {
-                Spacer(Modifier.height(24.dp))
-            }
-            Spacer(Modifier.height(8.dp))
-            // 3. 录音按钮区：底部五键（空格 / 取消 / 麦克风居中 / 退格 / 回车）+ 提示文字。
-            //    SpaceEvenly 均布：左右各两键（56×48），麦克风 64dp 精确居中（第 3 元素中心=总宽中点）。
-            //    取消：录音中/收尾中=停止作废不上屏（voice.cancel）；空闲=清空输入框（clearInput）。
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    VoiceSideButton(controller, null, "空格", label = "空格") { controller.commitSpace() }
-                    VoiceSideButton(controller, null, "取消", label = "取消") {
-                        val active = voice.state != VoiceState.Idle
-                        voice.cancel()
-                        if (!active) host.clearInput()
-                    }
-                    VoiceRecordButton(voice, controller)
-                    // 退格：复用主键盘 RepeatKeySurface —— 单击删 1；按住 500ms 后每 60ms 连发；
-                    // 上滑（>20dp）清空输入框且不触发删除（语义同九键/QWERTY 退格）。
-                    RepeatKeySurface(
-                        Modifier.size(56.dp, 48.dp), KbColors.Gray,
-                        onPress = { host.backspaceChar() },
-                        onSwipeUp = { host.clearInput() },
-                        desc = "退格",
-                    ) { BackspaceIcon(Modifier.size(24.dp)) }
-                    VoiceSideButton(controller, R.drawable.bd_enter, "回车") { host.performImeAction() }
+        // 内容区：供应商下拉用覆盖层（in-IME 内联，不用 Dialog 窗口——那会抢焦点导致 IME 收起）。
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            Column(
+                Modifier.fillMaxSize().padding(horizontal = m.gapX9.dp),
+            ) {
+                // 1. 识别结果预览卡（weight 撑满大部分高度）：白底圆角，识别内容可视化。
+                VoicePreviewCard(voice, Modifier.fillMaxWidth().weight(1f))
+                Spacer(Modifier.height(8.dp))
+                // 2. 波形条：listening 显示脉冲动画（「正在听」反馈）；否则占位保持布局稳定。
+                if (listening) {
+                    VoiceWave(Modifier.fillMaxWidth().height(24.dp))
+                } else {
+                    Spacer(Modifier.height(24.dp))
                 }
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "按一下开始说话，再按一下结束上屏",
-                    fontSize = fixedSp(12f), color = KbColors.Sub,
+                Spacer(Modifier.height(8.dp))
+                // 3. 录音按钮区：底部五键（空格 / 取消 / 麦克风居中 / 退格 / 回车）+ 提示文字。
+                //    SpaceEvenly 均布：左右各两键（56×48），麦克风 64dp 精确居中（第 3 元素中心=总宽中点）。
+                //    取消：录音中/收尾中=停止作废不上屏（voice.cancel）；空闲=清空输入框（clearInput）。
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        VoiceSideButton(controller, null, "空格", label = "空格") { controller.commitSpace() }
+                        VoiceSideButton(controller, null, "取消", label = "取消") {
+                            val active = voice.state != VoiceState.Idle
+                            voice.cancel()
+                            if (!active) host.clearInput()
+                        }
+                        VoiceRecordButton(voice, controller)
+                        // 退格：复用主键盘 RepeatKeySurface —— 单击删 1；按住 500ms 后每 60ms 连发；
+                        // 上滑（>20dp）清空输入框且不触发删除（语义同九键/QWERTY 退格）。
+                        RepeatKeySurface(
+                            Modifier.size(56.dp, 48.dp), KbColors.Gray,
+                            onPress = { host.backspaceChar() },
+                            onSwipeUp = { host.clearInput() },
+                            desc = "退格",
+                        ) { BackspaceIcon(Modifier.size(24.dp)) }
+                        VoiceSideButton(controller, R.drawable.bd_enter, "回车") { host.performImeAction() }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "按一下开始说话，再按一下结束上屏",
+                        fontSize = fixedSp(12f), color = KbColors.Sub,
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+            if (showPicker) {
+                ProviderPicker(
+                    Modifier.fillMaxSize(),
+                    onSelect = { p -> ImeSettings.setVoiceProvider(ctx, p); showPicker = false },
+                    onDismiss = { showPicker = false },
                 )
             }
-            Spacer(Modifier.height(8.dp))
         }
     }
 }
 
-/** 「自动回车」开关（header center）：上屏后自动执行输入框动作/换行；总线即时生效 + 持久化。 */
+/** header 控件：语音识别供应商选择器（点开下拉）+「自动回车」开关。总线即时生效 + 持久化。 */
 @Composable
-private fun VoiceAutoEnterToggle() {
+private fun VoiceHeaderControls(onPickerClick: () -> Unit) {
     val ctx = LocalContext.current
     val autoEnter by ImeStatusBus.voiceAutoEnter
+    val provider by ImeStatusBus.voiceProvider
     Row(
         Modifier.fillMaxSize().padding(end = 4.dp),
         horizontalArrangement = Arrangement.End,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // 识别引擎选择器：显示当前供应商，点开内联下拉（onPickerClick 由 VoicePanel 控制显示）。
+        Row(
+            Modifier.clip(RoundedCornerShape(8.dp)).background(KbColors.Gray)
+                .clickable { KeyFeedback.tap(); onPickerClick() }
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(provider.label, fontSize = fixedSp(12f), color = KbColors.Text)
+            Spacer(Modifier.width(3.dp))
+            Text("▾", fontSize = fixedSp(10f), color = KbColors.Sub)
+        }
+        Spacer(Modifier.width(8.dp))
         Text("自动回车", fontSize = fixedSp(13f), color = KbColors.Sub)
         Spacer(Modifier.width(4.dp))
         Switch(
@@ -136,6 +165,52 @@ private fun VoiceAutoEnterToggle() {
             onCheckedChange = { ImeSettings.setVoiceAutoEnter(ctx, it) },
             modifier = Modifier.scale(0.72f),
         )
+    }
+}
+
+/** 供应商内联下拉（覆盖在内容区顶部）：半透明 scrim 点外关闭；选项点选后关闭。
+ *  不用 Dialog（独立窗口会抢焦点 → IME 收起），全部在 IME 窗口内组合。 */
+@Composable
+private fun ProviderPicker(
+    modifier: Modifier = Modifier,
+    onSelect: (VoiceProvider) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val provider by ImeStatusBus.voiceProvider
+    Box(modifier) {
+        // scrim：点外部关闭（半透明压暗）。
+        Box(
+            Modifier.fillMaxSize().background(Color(0x66000000))
+                .clickable { KeyFeedback.tap(); onDismiss() },
+        )
+        Column(
+            Modifier.align(Alignment.TopCenter).clip(RoundedCornerShape(12.dp))
+                .background(Color.White).padding(8.dp),
+        ) {
+            Text(
+                "语音识别供应商", fontSize = fixedSp(13f), color = KbColors.Sub,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            )
+            // 遍历枚举：新增供应商自动出现，无需改 UI。
+            VoiceProvider.entries.forEach { p ->
+                ProviderOption(p.label, selected = provider == p) { onSelect(p) }
+            }
+        }
+    }
+}
+
+/** 供应商下拉选项行：显示 label，当前选中高亮 + 对勾。 */
+@Composable
+private fun ProviderOption(label: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+            .clickable { KeyFeedback.tap(); onClick() }
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, fontSize = fixedSp(14f), color = if (selected) KbColors.Blue else KbColors.Text)
+        if (selected) Text("✓", fontSize = fixedSp(14f), color = KbColors.Blue)
     }
 }
 

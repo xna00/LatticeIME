@@ -4,6 +4,7 @@ package com.xna.lattice
 
 import androidx.compose.runtime.mutableStateOf
 import com.xna.lattice.ui.EditorActions
+import com.xna.lattice.voice.VoiceProvider
 
 object ImeStatusBus {
     /** 当前状态栏文本（九键引擎状态；空 = 无输入/非九键/键盘收起）。 */
@@ -35,6 +36,9 @@ object ImeStatusBus {
 
     /** 语音上屏后自动回车（语音面板 header 开关 ↔ VoiceController.commitFinal；持久化见 ImeSettings）。 */
     val voiceAutoEnter = mutableStateOf(false)
+
+    /** 语音识别供应商（语音面板选择器 ↔ VoiceController.createClient；持久化见 ImeSettings；默认豆包）。 */
+    val voiceProvider = mutableStateOf(VoiceProvider.DOUBAO)
 
     /** 快捷回复功能开关（app 设置 ↔ QuickActionService 生效；持久化见 ImeSettings；默认开）。 */
     val quickActionsEnabled = mutableStateOf(true)

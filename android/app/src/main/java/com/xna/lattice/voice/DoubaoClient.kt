@@ -18,20 +18,10 @@ import java.util.UUID
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 
-/** 会话事件（listener 在 WS 线程回调；调用方自行切线程）。 */
-sealed class DoubaoEvent {
-    /** 识别中间/最终结果；interim=true 为流式中间结果，false 为一段最终结果。 */
-    data class Result(val text: String, val interim: Boolean) : DoubaoEvent()
-    /** SessionStarted：可以开始推音频帧。 */
-    object Started : DoubaoEvent()
-    /** SessionFinished：收尾完成（此后可拿最终结果上屏）。 */
-    object Ended : DoubaoEvent()
-    /** 会话/任务失败。 */
-    data class Failed(val code: Int, val msg: String) : DoubaoEvent()
-}
-
 /** 豆包语音流式会话客户端：connect() 后按协议自动握手，sendAudio() 推帧，end() 收尾。 */
-class DoubaoClient(private val cfg: VoiceConfig) {
+class DoubaoClient(private val cfg: VoiceConfig) : AsrClient {
+
+    override var listener: ((AsrEvent) -> Unit)? = null
 
     private var ws: WebSocket? = null
     private val seq = AtomicLong(0)
@@ -47,19 +37,16 @@ class DoubaoClient(private val cfg: VoiceConfig) {
     private var connectAt = 0L
     private val started = CompletableDeferred<Unit>()
 
-    /** 事件回调（WS 线程）。 */
-    var listener: ((DoubaoEvent) -> Unit)? = null
-
     /** 等 SessionStarted（握手完成、可开始推帧）；超时/失败返回 false。
      *  服务端 TaskFailed/SessionFailed 会把 started 带异常完成（statusText 如 "StartTaskExpected"），
      *  await() 会重抛该异常——必须捕获，否则逃出 pump 协程未处理 → 整进程崩溃（实测）。 */
-    suspend fun awaitStarted(): Boolean =
+    override suspend fun awaitStarted(): Boolean =
         withTimeoutOrNull(15000) {
             try { started.await(); true } catch (_: Exception) { false }
         } ?: false
 
     /** 建立 WebSocket 并发送 StartTask；服务端回 TaskStarted 后客户端在此自动发 StartSession。 */
-    fun connect() {
+    override fun connect() {
         connectAt = System.currentTimeMillis()
         val req = Request.Builder().url(cfg.wsUrl).build()
         ws = sharedHttp.newWebSocket(req, object : WebSocketListener() {
@@ -92,7 +79,7 @@ class DoubaoClient(private val cfg: VoiceConfig) {
                     }
                     "SessionStarted" -> {
                         sessionStarted = true
-                        started.complete(Unit); listener?.invoke(DoubaoEvent.Started)
+                        started.complete(Unit); listener?.invoke(AsrEvent.Started)
                         flushPending()
                         if (endRequested) {
                             Log.d("voice", "voice end deferred -> EndASR")
@@ -100,10 +87,10 @@ class DoubaoClient(private val cfg: VoiceConfig) {
                         }
                     }
                     "ASREnded" -> send(event = "FinishSession")
-                    "SessionFinished" -> { finished = true; listener?.invoke(DoubaoEvent.Ended) }
+                    "SessionFinished" -> { finished = true; listener?.invoke(AsrEvent.Ended) }
                     "SessionFailed", "TaskFailed" -> {
                         started.completeExceptionally(IllegalStateException(r.statusText))
-                        listener?.invoke(DoubaoEvent.Failed(r.statusCode, r.statusText))
+                        listener?.invoke(AsrEvent.Failed(r.statusCode, r.statusText))
                     }
                 }
                 // 识别结果挂在任意响应帧的 payload.results 上（interim + final）。
@@ -112,14 +99,16 @@ class DoubaoClient(private val cfg: VoiceConfig) {
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 Log.e("voice", "ws failure: ${t.message} code=${response?.code}")
+                // 会话正常收尾（SessionFinished）后的连接错误不冒 Failed（与 YuanbaoClient 一致）。
+                if (finished) { Log.d("voice", "ws failure after done, ignore"); return }
                 started.completeExceptionally(t)
-                listener?.invoke(DoubaoEvent.Failed(-1, t.message ?: "连接失败"))
+                listener?.invoke(AsrEvent.Failed(-1, t.message ?: "连接失败"))
             }
         })
     }
 
     /** 推一段 PCM 帧（≤640B）；seq_id 递增。握手没完成时先进缓冲（≤15s），SessionStarted 后整段补发。 */
-    fun sendAudio(chunk: ByteArray) {
+    override fun sendAudio(chunk: ByteArray) {
         if (finished) return
         if (!sessionStarted) {
             val overflow = synchronized(pendingLock) {
@@ -144,15 +133,16 @@ class DoubaoClient(private val cfg: VoiceConfig) {
 
     /** 结束录音：发 EndASR，服务端回 ASREnded 后客户端自动 FinishSession。
      *  握手没完成时不能立刻发（会抢在 StartTask 前 → StartTaskExpected），先记下、SessionStarted 后补发。 */
-    fun end() {
+    override fun end() {
         if (finished) return
         if (!sessionStarted) { endRequested = true; Log.d("voice", "voice end-before-started (deferred)"); return }
         send(event = "EndASR")
     }
 
     /** 关闭连接（正常收尾后调用；失败路径也调用）。 */
-    fun close() {
+    override fun close() {
         Log.d("voice", "ws close() called")
+        finished = true // 主动关闭：置位，忽略后续 onClosed/onFailure（防冒 Failed）
         ws?.close(1000, "bye")
         ws = null
     }
@@ -240,7 +230,7 @@ class DoubaoClient(private val cfg: VoiceConfig) {
                 val text = it.optString("text")
                 if (text.isEmpty()) continue
                 Log.d("voice", "result interim=${it.optBoolean("is_interim", true)} text=$text")
-                listener?.invoke(DoubaoEvent.Result(text, it.optBoolean("is_interim", true)))
+                listener?.invoke(AsrEvent.Result(text, it.optBoolean("is_interim", true)))
             }
         } catch (_: Exception) { /* 非结果帧，忽略 */ }
     }
