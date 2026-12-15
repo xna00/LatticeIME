@@ -1,7 +1,7 @@
 {
   "name": "lattice-voice-ibus",
   "version": "0.1.0",
-  "description": "晶格语音输入法（IBus 引擎，豆包云端 ASR）",
+  "description": "晶格语音输入法（IBus 引擎，豆包/元宝云端 ASR）",
   "type": "module",
   "private": true,
   "engines": {

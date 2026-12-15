@@ -8,7 +8,10 @@
 //   - 其余按键全部放行（返回 false）。
 import * as dbus from 'dbus-next'
 import type { Config } from '../config.ts'
+import { loadConfig } from '../config.ts'
+import type { AsrSession } from '../asr/types.ts'
 import { DoubaoSession } from '../asr/session.ts'
+import { YuanbaoSession } from '../asr/yuanbao-session.ts'
 import { MicCapture } from '../asr/audio.ts'
 import { ibusTextVariant } from './ibus-text.ts'
 
@@ -60,7 +63,7 @@ export class LatticeEngineIface extends Interface {
   private cfg: Config
   private template: Record<string, unknown>
   private state: 'idle' | 'recording' | 'committing' = 'idle'
-  private session: DoubaoSession | null = null
+  private session: AsrSession | null = null
   private mic: MicCapture | null = null
   private hideTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -73,6 +76,7 @@ export class LatticeEngineIface extends Interface {
   // ---------- D-Bus 方法（daemon 调用） ----------
 
   async ProcessKeyEvent(keyval: number, _keycode: number, state: number): Promise<boolean> {
+    this._reloadConfig()
     const release = (state & RELEASE_MASK) !== 0
     const hotkey = F_KEYSYMS[this.cfg.hotkey] ?? KEY_F9
     if (keyval === hotkey) {
@@ -168,6 +172,26 @@ export class LatticeEngineIface extends Interface {
 
   // ---------- 内部：录音状态机 ----------
 
+  /**
+   * 配置热更新：每次按键直接重读（实测 loadConfig ≈4.5µs，可忽略），改 provider/hotkey 立即生效。
+   * 录音中不重读：否则中途改 hotkey 会导致松开旧键时认不出、无法收尾。
+   */
+  private _reloadConfig(): void {
+    if (this.state !== 'idle') return
+    const prev = this.cfg
+    const next = loadConfig()
+    this.cfg = next
+    if (
+      next.provider !== prev.provider ||
+      next.hotkey !== prev.hotkey ||
+      next.auto_enter !== prev.auto_enter
+    ) {
+      console.log(
+        `[engine] config reloaded provider=${next.provider} hotkey=${next.hotkey} auto_enter=${next.auto_enter}`,
+      )
+    }
+  }
+
   private _start(): void {
     // 清掉上一次「已取消/未识别」残留的隐藏计时器，避免它在新录音期间触发。
     if (this.hideTimer) {
@@ -175,13 +199,16 @@ export class LatticeEngineIface extends Interface {
       this.hideTimer = null
     }
     this.state = 'recording'
-    const s = new DoubaoSession(this.cfg.doubao, this.template, {
-      onResult: (text, _interim) => {
-        if (this.state === 'recording' || this.state === 'committing') {
-          this._aux(`🎤 ${text}`, true)
-        }
-      },
-    })
+    // 供应商：doubao（默认，带个人 ID 词库）/ yuanbao（无鉴权、无需配置）。
+    const onResult = (text: string): void => {
+      if (this.state === 'recording' || this.state === 'committing') {
+        this._aux(`🎤 ${text}`, true)
+      }
+    }
+    const s: AsrSession =
+      this.cfg.provider === 'yuanbao'
+        ? new YuanbaoSession({ onResult })
+        : new DoubaoSession(this.cfg.doubao, this.template, { onResult })
     this.session = s
     s.start()
     const mic = new MicCapture({

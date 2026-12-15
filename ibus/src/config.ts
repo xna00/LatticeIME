@@ -1,12 +1,14 @@
 // lattice-voice 配置：~/.config/lattice-voice/config.json（0600，含个人 ID，绝不入库）。
 // 结构：
 //   {
+//     "provider": "doubao",     // 语音供应商：doubao（默认）/ yuanbao
 //     "hotkey": "F9",           // 触发键（F9/F8/...）
 //     "mode": "ptt",            // ptt（按住说话）/ toggle（点按开关）
 //     "auto_enter": false,      // 上屏后自动回车
 //     "doubao": { conversation_id, uid, did, web_id }
 //   }
-// 没有配置 → 随机 ID（能识别，但拿不到个人词库）。
+// 没有配置 → 随机 ID（能识别，但拿不到个人词库）。元宝无需任何配置/鉴权。
+// 引擎每次按键都会重读本文件（实测约 4µs，可忽略）→ 改 provider/hotkey/auto_enter 立即生效。
 import { randomInt } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync, chmodSync, existsSync, renameSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -25,7 +27,11 @@ export interface DoubaoCreds {
   web_id: string
 }
 
+/** 语音供应商：doubao（豆包，默认）/ yuanbao（元宝，无需配置）。 */
+export type VoiceProvider = 'doubao' | 'yuanbao'
+
 export interface Config {
+  provider: VoiceProvider
   hotkey: string
   mode: 'ptt' | 'toggle'
   auto_enter: boolean
@@ -71,12 +77,14 @@ function readJson(p: string): Record<string, unknown> | null {
 
 export function loadConfig(): Config {
   const cfg: Config = {
+    provider: 'doubao',
     hotkey: 'F9',
     mode: 'ptt',
     auto_enter: false,
     doubao: { conversation_id: '', uid: '', did: '', web_id: '' },
   }
   const user = readJson(CONFIG_PATH) ?? {}
+  if (user.provider === 'doubao' || user.provider === 'yuanbao') cfg.provider = user.provider
   if (isString(user.hotkey)) cfg.hotkey = user.hotkey
   if (user.mode === 'ptt' || user.mode === 'toggle') cfg.mode = user.mode
   if (typeof user.auto_enter === 'boolean') cfg.auto_enter = user.auto_enter

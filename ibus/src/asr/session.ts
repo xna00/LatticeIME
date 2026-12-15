@@ -7,6 +7,7 @@
 //   - 服务端对同一段会连发多个 final（修正/加标点/累计全文），以最后一个为准。
 
 import { encode, decode, parseResults } from './proto.ts'
+import type { AsrSession, SessionCallbacks, SessionState } from './types.ts'
 import type { DoubaoCreds } from '../config.ts'
 import { credTag } from '../config.ts'
 import { wsSend } from '../util.ts'
@@ -18,8 +19,6 @@ const MAX_PENDING = 750 // ≈15s
 const START_TIMEOUT_MS = 15000
 const END_TIMEOUT_MS = 30000
 
-export type SessionState = 'idle' | 'connecting' | 'started' | 'finished' | 'error'
-
 /** StartSession 载荷里会被本引擎改写/填充的字段（其余原样转发）。 */
 interface SessionTemplate {
   _web_id: string
@@ -28,14 +27,9 @@ interface SessionTemplate {
   asr: { extra: { local_message_id: string } }
 }
 
-export interface SessionCallbacks {
-  onState?: (state: SessionState, detail: string) => void
-  onResult?: (text: string, interim: boolean) => void
-}
-
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 
-export class DoubaoSession {
+export class DoubaoSession implements AsrSession {
   final = ''
   error: string | null = null
   state: SessionState = 'idle'
@@ -76,6 +70,9 @@ export class DoubaoSession {
       this.endResolve = res
       this.endReject = rej
     })
+    // 「握手完成前就失败」时 _run 已在 started 处抛出、永远不会 await endPromise，
+    // 该拒绝会变成 unhandledRejection（Node 默认终止进程 → 引擎离线）。这里挂空 catch 兜住。
+    void this.endPromise.catch(() => {})
   }
 
   // ---------- 对外 ----------
@@ -95,8 +92,14 @@ export class DoubaoSession {
   }
 
   cancel(): void {
+    if (this.state === 'finished' || this.state === 'error') return
     this.stopRequested = true
     this.error = 'cancelled'
+    this.state = 'error'
+    // 立即结算：started 拒绝让 _run 马上退出（不等握手超时），end 正常 resolve（wait() 返回空串，
+    // 不把「用户取消」当异常往上抛）。
+    this.startedReject(new Error('cancelled'))
+    this.endResolve()
     this.ws?.close()
   }
 
