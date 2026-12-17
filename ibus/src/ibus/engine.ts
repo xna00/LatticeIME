@@ -3,7 +3,7 @@
 // 我们发信号（CommitText/UpdateAuxiliaryText/...）。同时实现 org.freedesktop.IBus.Service。
 //
 // 交互（与 Android 晶格语音面板一致）：
-//   - PTT：按住 F9 开始录音（豆包流式 ASR），松开结束并上屏；
+//   - PTT：按住热键（默认右 Alt）开始录音（豆包流式 ASR），松开结束并上屏；
 //   - 取消：录音中按 Esc 中止、不上屏；
 //   - 其余按键全部放行（返回 false）。
 import * as dbus from 'dbus-next'
@@ -18,24 +18,34 @@ import { ibusTextVariant } from './ibus-text.ts'
 const { Interface, ACCESS_READ, ACCESS_WRITE } = dbus.interface
 
 // keysym（X11 标准值，与 IBUS_KEY_* 一致）
-const KEY_F9 = 65478
 const KEY_RETURN = 65293
 const KEY_ESCAPE = 65307
 const RELEASE_MASK = 1 << 30
 
-const F_KEYSYMS: Readonly<Record<string, number>> = {
-  F1: 65470,
-  F2: 65471,
-  F3: 65472,
-  F4: 65473,
-  F5: 65474,
-  F6: 65475,
-  F7: 65476,
-  F8: 65477,
-  F9: 65478,
-  F10: 65479,
-  F11: 65480,
-  F12: 65481,
+// 热键名 → keyval 候选（X11 keysym）。右 Alt 在不同布局下可能报 Alt_R(0xffea) 或
+// AltGr / ISO_Level3_Shift(0xfe03)，两个都认。
+const HOTKEY_KEYSYMS: Readonly<Record<string, readonly number[]>> = {
+  F1: [65470],
+  F2: [65471],
+  F3: [65472],
+  F4: [65473],
+  F5: [65474],
+  F6: [65475],
+  F7: [65476],
+  F8: [65477],
+  F9: [65478],
+  F10: [65479],
+  F11: [65480],
+  F12: [65481],
+  Alt_R: [65514, 65027], // Alt_R / AltGr(ISO_Level3_Shift)
+  ISO_Level3_Shift: [65027],
+  Control_R: [65508],
+  Menu: [65383],
+}
+
+/** 配置里的 hotkey → keyval 集合；未知值回退默认（右 Alt）。 */
+function resolveHotkeys(name: string): readonly number[] {
+  return HOTKEY_KEYSYMS[name] ?? HOTKEY_KEYSYMS.Alt_R
 }
 
 export interface EngineOptions {
@@ -78,14 +88,14 @@ export class LatticeEngineIface extends Interface {
   async ProcessKeyEvent(keyval: number, _keycode: number, state: number): Promise<boolean> {
     this._reloadConfig()
     const release = (state & RELEASE_MASK) !== 0
-    const hotkey = F_KEYSYMS[this.cfg.hotkey] ?? KEY_F9
-    if (keyval === hotkey) {
+    const hotkeys = resolveHotkeys(this.cfg.hotkey)
+    if (hotkeys.includes(keyval)) {
       if (release) {
         if (this.state === 'recording') void this._finish()
       } else {
         if (this.state === 'idle') this._start()
       }
-      return true // F9 始终消费（不传给应用）
+      return true // 热键始终消费（不传给应用）
     }
     if (this.state === 'recording' && keyval === KEY_ESCAPE) {
       this._cancel()

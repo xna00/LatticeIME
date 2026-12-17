@@ -2,7 +2,7 @@
 // 结构：
 //   {
 //     "provider": "doubao",     // 语音供应商：doubao（默认）/ yuanbao
-//     "hotkey": "F9",           // 触发键（F9/F8/...）
+//     "hotkey": "Alt_R",        // 触发键（右 Alt；也支持 F1–F12 / ISO_Level3_Shift / Control_R / Menu）
 //     "mode": "ptt",            // ptt（按住说话）/ toggle（点按开关）
 //     "auto_enter": false,      // 上屏后自动回车
 //     "doubao": { conversation_id, uid, did, web_id }
@@ -78,7 +78,7 @@ function readJson(p: string): Record<string, unknown> | null {
 export function loadConfig(): Config {
   const cfg: Config = {
     provider: 'doubao',
-    hotkey: 'F9',
+    hotkey: 'Alt_R',
     mode: 'ptt',
     auto_enter: false,
     doubao: { conversation_id: '', uid: '', did: '', web_id: '' },
