@@ -30,7 +30,7 @@ fun isQuickActionServiceEnabled(context: Context): Boolean {
     return enabled.split(':').any { it.equals(target, ignoreCase = true) }
 }
 
-/** 跳系统无障碍授权页（通用列表：微信兼容的三个服务都在里面）。 */
+/** 跳系统无障碍授权页（通用列表：快捷回复服务在里面）。 */
 fun openAccessibilitySettings(context: Context) {
     val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

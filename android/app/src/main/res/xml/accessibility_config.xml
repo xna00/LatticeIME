@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 快捷回复无障碍服务配置：只在 IME 请求时按需读取活动 APP 窗口（省电，事件回调不遍历）。
-     flagRetrieveInteractiveWindows 供 getWindows() 过滤 APP 窗（IME 弹起时 rootInActiveWindow 可能返回 IME 窗）。 -->
+<!-- 快捷回复无障碍服务配置：不再读取微信视图树（8.0.81 起微信对第三方清空树），
+     由 IME 侧 EditorInfo 判定聊天输入框，点短语后只做一次 dispatchGesture 点击发送按钮。
+     flagRetrieveInteractiveWindows 仅用于 getWindows() 取 IME 窗口顶部位置算按钮坐标。 -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
+    android:accessibilityEventTypes="typeWindowStateChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:accessibilityFlags="flagRetrieveInteractiveWindows"
+    android:canPerformGestures="true"
     android:canRetrieveWindowContent="true"
     android:description="@string/quick_action_accessibility_desc"
     android:notificationTimeout="100" />

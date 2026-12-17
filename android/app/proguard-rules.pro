@@ -14,8 +14,5 @@
 -keepclassmembers @kotlinx.serialization.Serializable class ** { *** Companion; }
 -keepclasseswithmembers class ** { kotlinx.serialization.KSerializer serializer(...); }
 
-# 4) 快捷回复无障碍服务：微信按类名字符串白名单匹配（contains），这三个类名不能被混淆。
-#    Manifest 引用的组件 R8 默认 keep，这里显式兜底（防微信白名单匹配失效 + 反射按名）。
+# 4) 快捷回复无障碍服务：Manifest 组件默认 keep，这里显式兜底防混淆/裁剪。
 -keep class com.xna.lattice.QuickActionService
--keep class com.google.android.accessibility.selecttospeak.SelectToSpeakService
--keep class com.dianming.phoneapp.MyAccessibilityService

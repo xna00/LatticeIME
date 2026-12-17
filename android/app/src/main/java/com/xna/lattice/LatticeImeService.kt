@@ -227,7 +227,7 @@ class LatticeImeService : InputMethodService(), CursorHost,
         // 新输入会话：九键面板按 session 重建会话状态（组合/撤销栈/重排/候选/展开态一起归零）。
         ImeStatusBus.session.value++
         // 快捷回复预查询：键盘视图合成前同步查一次并缓存（面板首帧 consume 读走 → 首帧即显示，无工具条闪变）。
-        QuickActionService.refreshPending()
+        QuickActionService.refreshPending(info)
     }
 
     /** 输入框动作（搜索/发送/前往…）发布到总线：回车键文案与行为随输入框切换。 */

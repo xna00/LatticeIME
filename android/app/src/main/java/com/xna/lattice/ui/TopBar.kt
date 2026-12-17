@@ -100,7 +100,7 @@ fun TopBar(
     modifier: Modifier = Modifier.fillMaxSize(),
     /** 联想上屏由九键面板提供（持有会话状态）；QWERTY/123 无组合上下文，传空实现。 */
     onAssoc: (String) -> CandSource.Assoc? = { null },
-    /** 快捷回复候选（聊天输入页；九键面板按会话现查无障碍服务一次）；空 = 不显示。 */
+    /** 快捷回复候选（聊天输入页；IME 会话开始预查询一次）；空 = 不显示。 */
     quickActions: CandSource.QuickAction? = null,
     /** 关闭快捷回复（点 ×；九键面板置会话内关闭，本次输入会话不再显示）。 */
     onDismissQuickAction: () -> Unit = {},
