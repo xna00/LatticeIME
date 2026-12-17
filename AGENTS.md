@@ -27,7 +27,7 @@ podman exec lattice-builder bash -c \
 ```
 
 - 不用时 `podman rm -f lattice-builder`（named volume 保留缓存，重建容器不丢）；仓库路径变了需重建容器（bind mount 固定于创建时）。
-- 一次性/无常驻容器兜底：`podman run --rm --entrypoint bash -v $PWD:/project:z -v lattice-gradle-cache:/root/.gradle lattice-build -c 'cd /project/android && gradle :app:assembleDebug :app:testDebugUnitTest --console=plain'`。
+- **构建一律 `podman exec lattice-builder`，不要每次 `podman run --rm`**（会丢 daemon、重装 Build-Tools，慢）。
 
 - 真机 E2E：`android/test/e2e.sh`（设备 `<DEVICE_IP>:5555`）。
 
