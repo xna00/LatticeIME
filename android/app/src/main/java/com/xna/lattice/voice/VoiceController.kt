@@ -209,6 +209,9 @@ class VoiceController(
     /** 失败/取消路径：清理，不回上屏（预览卡也清空，回到引导态）。 */
     private fun finishNow() {
         Log.d("voice", "voice finishNow (close)")
+        // 优雅收尾：先发 asr.end/EndASR 再关连接（否则服务端把取消的会话当残留，
+        //   十几秒后补 code1009 asr_voice_timeout；正常失败路径 end() 因 finished 已置位自然为空操作）。
+        client?.end()
         client?.close(); client = null
         pumpJob?.cancel(); pumpJob = null
         mic?.stop(); mic = null

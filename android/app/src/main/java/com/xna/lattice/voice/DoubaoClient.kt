@@ -64,6 +64,8 @@ class DoubaoClient(private val cfg: VoiceConfig) : AsrClient {
             }
 
             override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
+                // 会话已结束（SessionFinished 或主动 close）后忽略残余帧，防冒 Failed。
+                if (finished) return
                 val r = try { decode(bytes.toByteArray()) } catch (e: Exception) {
                     Log.e("voice", "ws decode err: ${e.message}")
                     return

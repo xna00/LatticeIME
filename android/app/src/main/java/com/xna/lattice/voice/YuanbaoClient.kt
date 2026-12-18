@@ -116,6 +116,9 @@ class YuanbaoClient : AsrClient {
     }
 
     private fun onText(text: String) {
+        // 会话已结束（done 或主动 close）后服务端可能还补发错误帧（如取消会话的 asr_voice_timeout）：
+        // 直接忽略，不再冒 Failed（否则 log 会一直出现"failed: asr_voice_timeout"）。
+        if (finished) { Log.d("voice", "yb recv after finish, ignore"); return }
         val o = try { JSONObject(text) } catch (e: Exception) {
             Log.w("voice", "yb parse err: ${e.message}"); return
         }
