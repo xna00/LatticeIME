@@ -70,6 +70,21 @@ class DecoderTest {
     }
 
     @Test
+    fun `35 左列选 chang → 长 保留且读音为 chang（数据修复后行 syls=chang）`() {
+        val elts = typed("35", listOf(Pick("35", "chang")))
+        val cands = candidates(elts, decoder, emptyMap())
+        assertTrue(cands.any { it.text == "长" })
+        val chang = cands.first { it.text == "长" }
+        assertEquals(listOf("chang"), chang.syls)
+        // 点选长 → 可确认上屏（ConfirmSyl chang 校验通过）
+        val picked = pickWordElts(scheme, elts, chang.syls, chang.text)
+        assertEquals(listOf(Pick("35", "chang", "长")), picks(picked))
+        // 85（zhang）组仍按 zhang 命中长（同词多音，各行自带读音）
+        val zhang = candidates(typed("85", listOf(Pick("85", "zhang"))), decoder, emptyMap())
+        assertEquals(listOf("zhang"), zhang.first { it.text == "长" }.syls)
+    }
+
+    @Test
     fun `3535 精确命中：常常 房产 防范 …`() {
         val cands = candidates(typed("3535"), decoder, emptyMap())
         assertEquals("常常", cands[0].text)

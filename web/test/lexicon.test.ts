@@ -1,6 +1,6 @@
 // test/lexicon.test.ts — 词库纯函数单测（mergeLexicon：用户词库并入静态词典）。
 import { describe, expect, it } from "vitest";
-import { createLexicon, mergeLexicon, wordSylsOf, wordsOf } from "../src/lexicon.js";
+import { createLexicon, mergeLexicon, wordsOf } from "../src/lexicon.js";
 
 describe("mergeLexicon", () => {
   it("空 extra 返回 base 同一引用", () => {
@@ -15,10 +15,11 @@ describe("mergeLexicon", () => {
     expect(wordsOf(m, "64").map((w) => w.text)).toEqual(["你", "拟"]);
     expect(wordsOf(m, "6455").map((w) => w.text)).toEqual(["你看"]);
     expect(wordsOf(m, "64555564").map((w) => w.text)).toEqual(["你看看你"]);
-    expect(wordSylsOf(m, "拟")).toBe("ni");
-    expect(wordSylsOf(m, "你看看你")).toBe("ni kan kan ni");
+    // 每行自带读音（行级）：拟 = ni，你看看你 = ni kan kan ni
+    expect(wordsOf(m, "64").find((w) => w.text === "拟")?.syls).toBe("ni");
+    expect(wordsOf(m, "64555564")[0]?.syls).toBe("ni kan kan ni");
     // base 原数据不被改动
     expect(wordsOf(base, "64").map((w) => w.text)).toEqual(["你"]);
-    expect(wordSylsOf(base, "你")).toBe("ni");
+    expect(wordsOf(base, "64")[0]?.syls).toBe("ni");
   });
 });

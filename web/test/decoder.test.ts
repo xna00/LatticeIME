@@ -60,6 +60,20 @@ describe("decoder 状态 → 候选", () => {
     ]);
   });
 
+  it("35 左列选 chang → 长 保留且读音为 chang（数据修复后行 syls=chang）", () => {
+    const elts = typed("35", [{ code: "35", syl: "chang" }]);
+    const cands = candidates(elts, decoder, userCounts);
+    const chang = cands.find((c) => c.text === "长");
+    expect(chang).toBeDefined();
+    expect(chang?.syls).toEqual(["chang"]);
+    // 点选长 → 可确认上屏（confirmSyl chang 校验通过）
+    const picked = pickWordElts(getScheme(), elts, chang?.syls ?? [], "长");
+    expect(picked[picked.length - 1]).toMatchObject({ kind: "confirmChar", hanzi: "长", syl: "chang" });
+    // 85（zhang）组仍按 zhang 命中长
+    const zhang = candidates(typed("85", [{ code: "85", syl: "zhang" }]), decoder, userCounts);
+    expect(zhang.find((c) => c.text === "长")?.syls).toEqual(["zhang"]);
+  });
+
   it("3535 精确命中：常常 房产 防范 …", () => {
     const cands = candidates(typed("3535"), decoder, userCounts);
     expect(cands[0]?.text).toBe("常常");
