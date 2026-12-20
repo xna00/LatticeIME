@@ -3,6 +3,8 @@ package com.xna.lattice.ui
 
 import android.content.Context
 import android.util.Log
+import java.io.FileInputStream
+import java.nio.channels.FileChannel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -40,7 +42,7 @@ import com.xna.lattice.core.RerankerStatus
 import com.xna.lattice.core.Scheme
 import com.xna.lattice.core.createAssoc
 import com.xna.lattice.core.createDecoder
-import com.xna.lattice.core.createLexicon
+import com.xna.lattice.core.createMmapLexicon
 import com.xna.lattice.core.loadReranker
 import com.xna.lattice.core.parseModelJson
 import com.xna.lattice.core.parseScheme
@@ -63,16 +65,33 @@ data class ImeDeps(
     val decoder: Decoder,
 )
 
-/** 从 assets 加载依赖（lexicon.tsv/syllables.json/assoc.tsv——共享 data/ 真源）。IO 线程调用。 */
+/** 从 assets 加载依赖（lexicon.bin/syllables.json/assoc.tsv——共享 data/ 真源）。IO 线程调用。 */
 fun loadDeps(context: Context): ImeDeps {
     val scheme = parseScheme(readAsset(context, "syllables.json"))
-    val lexicon = createLexicon(readAsset(context, "lexicon.tsv"))
+    val lexicon = loadLexicon(context)
     val assoc = createAssoc(readAsset(context, "assoc.tsv"))
     return ImeDeps(scheme, lexicon, assoc, createDecoder(lexicon, scheme))
 }
 
 private fun readAsset(context: Context, name: String): String =
     context.assets.open(name).bufferedReader(Charsets.UTF_8).use { it.readText() }
+
+/** 静态词库：mmap data/lexicon.bin（APK 内未压缩 asset，file-backed 不进 Dalvik heap）。
+ *  APK 只打包 .bin（build.gradle 排除 .tsv），失败即抛（调用方降级为失败重试）。 */
+private fun loadLexicon(context: Context): Lexicon {
+    val afd = context.assets.openFd("lexicon.bin")
+    val buf = try {
+        val fis = FileInputStream(afd.fileDescriptor)
+        try {
+            fis.channel.map(FileChannel.MapMode.READ_ONLY, afd.startOffset, afd.length)
+        } finally {
+            fis.close()
+        }
+    } finally {
+        afd.close()
+    }
+    return createMmapLexicon(buf)
+}
 
 /** 加载 AI 重排器（lm_step.ort + cfg + vocab——共享 data/rerank 真源）。IO 线程调用；失败抛异常。 */
 private fun loadRerankerAsset(context: Context) {
@@ -85,7 +104,7 @@ private fun loadRerankerAsset(context: Context) {
     RerankerHolder.status = RerankerStatus.Ready
 }
 
-/** 依赖进程级缓存：loadDeps 只执行一次（IME 服务预热 + 键盘复用），避免每次弹键盘重读 13MB lexicon。 */
+/** 依赖进程级缓存：loadDeps 只执行一次（IME 服务预热 + 键盘复用）；词库为 mmap（不重复解析）。 */
 object DepsCache {
     @Volatile private var cached: ImeDeps? = null
 

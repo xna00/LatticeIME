@@ -8,6 +8,22 @@ import org.junit.Test
 class LexiconTest {
 
     @Test
+    fun `lexicon bin（mmap）与 lexicon tsv（MemStore）查询一致`() {
+        val bin = TestData.lexicon()
+        val tsv = TestData.lexiconTsv()
+        assertEquals(codeCount(tsv), codeCount(bin))
+        assertEquals(wordCount(tsv), wordCount(bin))
+        for (code in listOf("35", "85", "64", "6447", "4242", "20", "20843780")) {
+            assertEquals("code=$code", wordsOf(tsv, code), wordsOf(bin, code))
+        }
+        // 行级读音一致：多音词同词不同码各有独立读音（长@35=chang / 长@85=zhang）。
+        assertEquals("chang", wordsOf(tsv, "35").first { it.text == "长" }.syls)
+        assertEquals("chang", wordsOf(bin, "35").first { it.text == "长" }.syls)
+        assertEquals("zhang", wordsOf(tsv, "85").first { it.text == "长" }.syls)
+        assertEquals("zhang", wordsOf(bin, "85").first { it.text == "长" }.syls)
+    }
+
+    @Test
     fun `mergeLexicon 空 extra 返回 base 同一引用`() {
         val base = createLexicon("64\tni\t你\t10")
         assertSame(base, mergeLexicon(base, createLexicon("")))

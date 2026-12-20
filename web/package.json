@@ -9,7 +9,8 @@
     "build": "tsc && vite build",
     "test": "vitest run",
     "serve": "vite preview",
-    "gen:assoc": "esbuild tools/gen_assoc.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/gen_assoc.mjs && node dist/gen_assoc.mjs"
+    "gen:assoc": "esbuild tools/gen_assoc.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/gen_assoc.mjs && node dist/gen_assoc.mjs",
+    "gen:lexbin": "node tools/gen_lexicon_bin.ts"
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.3.5",

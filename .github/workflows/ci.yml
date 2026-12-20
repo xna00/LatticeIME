@@ -56,6 +56,10 @@ jobs:
         with:
           path: android/app/build/outputs/apk/release
           key: apk-${{ hashFiles('android/**', 'data/**') }}
+      # 词库 mmap 二进制不入库（gitignored）；CI 用 node 直接跑 TS 生成（ubuntu runner 预装 node）。
+      #   放 cache 之后：hashFiles 在 cache 步骤求值，此时 bin 未生成 → cache key 不随 bin 变化。
+      - name: 生成 lexicon.bin（mmap 词库）
+        run: node "$GITHUB_WORKSPACE/web/tools/gen_lexicon_bin.ts"
       - uses: actions/setup-java@v5
         with:
           distribution: temurin

@@ -82,8 +82,16 @@ android {
     // 源目录原地打包（不复制、不支持 assets 外 symlink）；app/../../data = LatticeIME/data。
     sourceSets {
         main {
-            assets.srcDirs += "../../data"
+            // 词库走 mmap：APK 只打包 lexicon.bin（不打包 13MB lexicon.tsv）。
+            // AGP 的 assets include/exclude 在 mergeAssets 中被忽略（已知限制），故用 syncLexAssets
+            // Sync 任务生成「过滤掉 lexicon.tsv」的 asset 目录，再从这里打包。
+            assets.srcDirs("${project.buildDir}/generated/lexAssets")
         }
+    }
+
+    androidResources {
+        // lexicon.bin 不压缩 → assets.openFd 才能拿到 FileDescriptor 做 mmap（压缩 asset 无 FD）
+        noCompress += "bin"
     }
 
     compileOptions {
@@ -99,6 +107,25 @@ tasks.withType(Test).configureEach {
     // JVM 单测读取共享数据真源（lexicon.tsv/syllables.json/assoc.tsv/rerank）——LatticeIME/data
     systemProperty 'lattice.assets', "${projectDir}/../../data"
 }
+
+// 从共享 data/ 生成「APK 打包用 asset 目录」：排除 lexicon.tsv（词库走 mmap 的 lexicon.bin），
+// 其余照旧。AGP 的 assets include/exclude 在 mergeAssets 被忽略，故用 Sync 生成过滤后目录。
+// Sync 增量：只复制变更文件；build 前执行（mergeAssets 依赖 preBuild）。
+//   lexicon.bin 不入库（gitignored），由 node web/tools/gen_lexicon_bin.ts 生成（CI 有 node）。
+tasks.register("syncLexAssets", Sync) {
+    doFirst {
+        def bin = new File(projectDir, "../../data/lexicon.bin")
+        if (!bin.exists()) {
+            throw new GradleException(
+                "缺少 data/lexicon.bin：先运行 node web/tools/gen_lexicon_bin.ts（或 web/ 下 npm run gen:lexbin）")
+        }
+    }
+    from("../../data") {
+        exclude("lexicon.tsv")
+    }
+    into(layout.buildDirectory.dir("generated/lexAssets"))
+}
+tasks.named("preBuild").configure { dependsOn("syncLexAssets") }
 
 dependencies {
     implementation 'androidx.appcompat:appcompat:1.8.0'
