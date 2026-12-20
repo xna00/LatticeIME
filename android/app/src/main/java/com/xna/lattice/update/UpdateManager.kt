@@ -21,6 +21,7 @@ import com.xna.lattice.R
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.app.NotificationCompat
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -76,6 +77,12 @@ object UpdateManager {
         job?.cancel()
         job = null
         started = false
+    }
+
+    /** 进程启动时清空 updates/ 更新缓存（App.onCreate 调；安装成功 → 新进程启动，正好清掉上次残留）。
+     *  全清不过滤：误删「已下载待安装」的 APK 无妨——start() 启动即检查，发现新版本自动重下。 */
+    fun cleanCache(context: Context) {
+        File(context.cacheDir, "updates").listFiles()?.forEach { it.delete() }
     }
 
     /** 立即检查一次（debug 广播强制走通用）。 */
