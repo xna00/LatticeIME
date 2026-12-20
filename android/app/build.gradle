@@ -14,8 +14,8 @@ plugins {
 //       VERSION_CODE = $(date +%s)               # 例：1796649557
 //       VERSION_NAME = $(date +%Y%m%d.%H%M)      # 例：20261207.2119
 //     （两者取同一时刻；epoch 秒天然单调递增，跨设备/跨机器不会回退。）
-def VERSION_CODE = 1796953638
-def VERSION_NAME = "20261211.0947"
+def VERSION_CODE = 1797742051
+def VERSION_NAME = "20261220.1247"
 
 android {
     compileSdk = libs.versions.compileSdk.get().toInteger()
