@@ -278,6 +278,10 @@ class NineKeyController(
         return null
     }
 
+    /** 回车：触发输入框编辑器动作（搜索/发送/前往…），无动作时换行。PTT 下滑「上屏+回车」等组件层用
+     *  （九键组件不直持 host，统一经 controller 转发——与 confirmPinyin 一致）。 */
+    fun performImeAction() = host.performImeAction()
+
     /** @return true=删了上屏字符（Panel 应清候选）；false=撤销组合内动作（候选不动）。 */
     fun backspace(
         es: MutableState<Engine>, undo: MutableList<List<El>>,

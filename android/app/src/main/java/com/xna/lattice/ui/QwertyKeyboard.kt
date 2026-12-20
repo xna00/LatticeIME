@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.xna.lattice.ImeStatusBus
+import com.xna.lattice.QuickActionService
 import com.xna.lattice.R
 import com.xna.lattice.voice.VoiceController
 
@@ -109,9 +110,12 @@ fun QwertyKeyboard(
                 Modifier.weight(265f).fillMaxHeight(), KbColors.Key,
                 onSpace = { typeChar(" ") },
                 onPttStart = voice?.let { { it.start() } },
-                onPttStop = voice?.let { { it.stop(enter = false) } },
+                onPttStop = voice?.let { { it.stop() } },
                 onPttCancel = voice?.let { { it.cancel() } },
-                onPttSend = voice?.let { { it.stop(enter = true) } },
+                onPttSend = voice?.let { { // 下滑：微信聊天→点发送；其他→上屏+回车
+                    if (QuickActionService.isWechatChatNow()) it.stop { QuickActionService.instance?.tapSend() }
+                    else it.stop { host.performImeAction() }
+                } },
                 desc = "空格",
             ) { MicIcon() }
             KeySurface(Modifier.weight(93f).fillMaxHeight(), KbColors.Key, onClick = { typeChar(".") }) { Text(".", fontSize = fixedSp(16.5f), color = KbColors.CandText) }

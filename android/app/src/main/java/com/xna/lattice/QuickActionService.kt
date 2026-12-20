@@ -29,8 +29,23 @@ class QuickActionService : AccessibilityService() {
         @Volatile
         private var pending: List<QuickActionItem>? = null
 
+        /** 本次是微信聊天输入框（refreshPending 缓存）：语音 PTT 下滑据此点发送按钮。 */
+        @Volatile
+        private var lastWechatChat = false
+
         /** IME onStartInputView 调用：拿 EditorInfo 同步判定并缓存（非微信聊天框/服务未启用 → null）。 */
-        fun refreshPending(info: EditorInfo?) { pending = instance?.quickActions(info) }
+        fun refreshPending(info: EditorInfo?) {
+            pending = instance?.quickActions(info)
+            lastWechatChat = instance != null && isWechatChatEditor(info)
+        }
+
+        /** 当前（缓存）是微信聊天输入框且无障碍服务已启用 → 语音下滑可点发送。 */
+        fun isWechatChatNow(): Boolean = instance != null && lastWechatChat
+
+        private fun isWechatChatEditor(info: EditorInfo?): Boolean {
+            if (info == null || info.packageName != WECHAT_PKG) return false
+            return info.extras?.getBoolean("IS_CHAT_EDITOR", false) == true
+        }
 
         /** 面板首帧读走（读后清空，幂等；未被读走则下次会话 onStartInputView 覆盖）。 */
         fun consumePending(): List<QuickActionItem>? = pending.also { pending = null }
@@ -76,13 +91,8 @@ class QuickActionService : AccessibilityService() {
         return replies.map { QuickActionItem(it) { tapSend() } }.ifEmpty { null }
     }
 
-    private fun isWechatChatEditor(info: EditorInfo?): Boolean {
-        if (info == null || info.packageName != WECHAT_PKG) return false
-        return info.extras?.getBoolean("IS_CHAT_EDITOR", false) == true
-    }
-
-    /** 上屏后短暂延迟再点发送（有新的点击时取消上一次待执行点击）。 */
-    private fun tapSend() {
+    /** 上屏后短暂延迟再点发送（有新的点击时取消上一次待执行点击）。语音 PTT 下滑（微信聊天）也复用。 */
+    fun tapSend() {
         mainHandler.removeCallbacks(sendTap)
         mainHandler.postDelayed(sendTap, SEND_TAP_DELAY_MS)
     }

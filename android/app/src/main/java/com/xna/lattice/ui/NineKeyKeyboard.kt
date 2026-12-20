@@ -199,9 +199,12 @@ fun NineKeyKeyboard(
                     Bottom(controller, bar, h.open, Modifier.fillMaxWidth().height(m.rowH9.dp).padding(horizontal = gapX),
                         hasPinyin, h.onSpace, h.onConfirm,
                         onPttStart = voice?.let { { h.clearCombo(); it.start() } }, // 长按语音：先清组合（语音文本不进拼音串）
-                        onPttStop = voice?.let { { it.stop(enter = false) } }, // 松手：上屏不回车
+                        onPttStop = voice?.let { { it.stop() } }, // 松手：仅上屏（不回车）
                         onPttCancel = voice?.let { { it.cancel() } }, // 上滑：取消不上屏
-                        onPttSend = voice?.let { { it.stop(enter = true) } }) // 下滑：上屏+回车
+                        onPttSend = voice?.let { { // 下滑：微信聊天→点发送；其他→上屏+回车（经 controller）
+                            if (QuickActionService.isWechatChatNow()) it.stop { QuickActionService.instance?.tapSend() }
+                            else it.stop { controller.performImeAction() }
+                        } })
                 }
             }
         }

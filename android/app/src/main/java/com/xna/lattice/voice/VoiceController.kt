@@ -42,15 +42,16 @@ class VoiceController(
     private var pumpJob: Job? = null
     /** 语音期间暂停其它媒体（音频焦点）。 */
     private val mediaPauser = MediaPauser(context)
-    /** 本次会话结束后是否回车（松手/下滑/面板的显式意图）；null=未指定，跟随面板「自动回车」开关。 */
-    private var sendAfter: Boolean? = null
+    /** 本次会话「上屏后动作」（回车/点发送/无）：stop(onCommitted) 传入，commitFinal 提交文本后调用一次。 */
+    private var pendingCommitted: (() -> Unit)? = null
     private val finalText = StringBuilder()
 
     /** 点「语音」：Idle 开始 / Listening 结束 / Finishing 忽略。 */
     fun toggle() {
         when (state) {
             VoiceState.Idle -> start()
-            VoiceState.Listening -> stop()
+            // 语音面板停止：跟随「自动回车」开关（回车=performImeAction；关闭=仅上屏）。
+            VoiceState.Listening -> stop { if (ImeStatusBus.voiceAutoEnter.value) host.performImeAction() }
             VoiceState.Finishing -> Unit
         }
     }
@@ -176,12 +177,13 @@ class VoiceController(
         }
     }
 
-    /** 结束并上屏（停止采集、发 EndASR，等服务端收尾后 commitFinal）。enter：null=跟随面板「自动回车」开关
-     *  （语音面板）；false=不上回车（PTT 松手）；true=上屏+回车（PTT 下滑）。 */
-    fun stop(enter: Boolean? = null) {
+    /** 结束并上屏（停止采集、发 EndASR，等服务端收尾后 commitFinal）。
+     *  onCommitted：文本 commitText 之后调用（null=仅上屏）。PTT 松手传 null；下滑按场景传
+     *  点发送（微信）或上屏回车；语音面板由 toggle 内部传「跟随自动回车开关」。 */
+    fun stop(onCommitted: (() -> Unit)? = null) {
         if (state != VoiceState.Listening) return
-        Log.d("voice", "voice stop -> EndASR enter=$enter")
-        sendAfter = enter
+        Log.d("voice", "voice stop -> EndASR onCommitted=${onCommitted != null}")
+        pendingCommitted = onCommitted
         state = VoiceState.Finishing
         mic?.stop(); mic = null
         client?.end()
@@ -198,12 +200,13 @@ class VoiceController(
         interim = ""
         if (t.isNotEmpty()) {
             host.commitText(t)
-            // 回车决策：sendAfter 显式指定（PTT 松手=false / 下滑=true）；null=语音面板跟随「自动回车」开关。
-            if (sendAfter ?: ImeStatusBus.voiceAutoEnter.value) host.performImeAction()
+            // 上屏后动作：由调用点决定（PTT 松手=null 仅上屏 / 下滑=点发送或回车 / 面板=跟随自动回车）。
+            pendingCommitted?.invoke()
+            pendingCommitted = null
         } else {
             error = "未识别到内容"
         }
-        sendAfter = null
+        pendingCommitted = null
     }
 
     /** 失败/取消路径：清理，不回上屏（预览卡也清空，回到引导态）。 */
@@ -219,7 +222,7 @@ class VoiceController(
         mediaPauser.resume()
         interim = ""
         displayText = ""
-        sendAfter = null
+        pendingCommitted = null
     }
 
     private fun hasMicPermission() =
