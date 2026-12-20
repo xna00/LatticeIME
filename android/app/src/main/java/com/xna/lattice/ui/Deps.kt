@@ -9,8 +9,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -260,9 +258,13 @@ fun LatticeImeRoot(
                         Modifier.fillMaxWidth().height(navBarBottomDp()).padding(horizontal = kbGapX()),
                         contentAlignment = Alignment.CenterStart,
                     ) {
+                        // 点击区 = 最大尺寸：不超过 NAV_BTN_DP，也不超过当前 nav 高度（nav 高度可调：
+                        //   navBarBottomDp() 随 ImeStatusBus.navHeightDp 变化）。nav 调低时自动收缩不溢出，
+                        //   调高时保持 26dp 不铺满——底角小方块防误触，图标 18dp 居中。
+                        val navBtnSize = minOf(NAV_BTN_DP.dp, navBarBottomDp())
                         if (showImeSwitch) {
                             Box(
-                                Modifier.fillMaxHeight().aspectRatio(1f)
+                                Modifier.size(navBtnSize)
                                     .clickable { KeyFeedback.tap(); onImeSwitch() }
                                     .semantics { contentDescription = "切换输入法" },
                                 contentAlignment = Alignment.Center,
@@ -272,7 +274,7 @@ fun LatticeImeRoot(
                         }
                         // 右下角「常用语」按钮：点开常用语面板（开着点=关回来源，toggle）。
                         Box(
-                            Modifier.fillMaxHeight().aspectRatio(1f).align(Alignment.CenterEnd)
+                            Modifier.size(navBtnSize).align(Alignment.CenterEnd)
                                 .clickable { KeyFeedback.tap(); if (panel == KbPanel.Phrase) closeOverlay() else openPanel(KbPanel.Phrase) }
                                 .semantics { contentDescription = "常用语" },
                             contentAlignment = Alignment.Center,

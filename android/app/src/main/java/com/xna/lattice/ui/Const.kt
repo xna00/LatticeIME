@@ -63,6 +63,11 @@ const val PTT_HOLD_MS = 350L
  *  = 气泡高(~22dp 内容) + 小上留白。insets 不含此区（App 不因它被压缩）。 */
 const val BUBBLE_ZONE_DP = 22f
 
+/** 底部 nav 角按钮（切换输入法/常用语）点击区最大尺寸（dp）：26dp 太小（用户反馈），调至 1.5 倍。
+ *  实际点击区 = min(本值, 当前 nav 高度)（nav 高度可调：调低自动收缩不溢出，调高到此值封顶）。
+ *  原铺满 nav 高 31.4dp 正方形易误触；默认 nav 高下本值（39）> 31.4 → 铺满，调高 nav 后可达 39dp。 */
+const val NAV_BTN_DP = 39f
+
 /** 一次算回的动态尺寸（dp 浮点；随屏宽/高，镜像百度分数链）。 */
 data class KbMetrics(
     /** 键盘总高（输入面板） = 0.7333×W。 */
