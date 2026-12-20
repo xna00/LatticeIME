@@ -228,6 +228,8 @@ class LatticeImeService : InputMethodService(), CursorHost,
         ImeStatusBus.session.value++
         // 快捷回复预查询：键盘视图合成前同步查一次并缓存（面板首帧 consume 读走 → 首帧即显示，无工具条闪变）。
         QuickActionService.refreshPending(info)
+        // AI 上下文记录：输入框聚焦即冻结——保留打开前的页面上下文，不记弹层/键盘噪声。
+        QuickActionService.onImeShown()
     }
 
     /** 输入框动作（搜索/发送/前往…）发布到总线：回车键文案与行为随输入框切换。 */
@@ -240,6 +242,8 @@ class LatticeImeService : InputMethodService(), CursorHost,
         ImeStatusBus.text.value = "" // 键盘收起：清 app 状态栏
         ImeStatusBus.imeAction.value = EditorActions.NONE
         voice.cancel() // 键盘收起/输入框切换：中止语音会话（不上屏）
+        // AI 上下文记录：键盘收起 → 解除冻结并清空缓冲，开始记录新浏览会话。
+        QuickActionService.onImeHidden()
         super.onFinishInputView(finishingInput)
     }
 

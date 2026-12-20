@@ -79,7 +79,7 @@ fun ToolButtons(
         Tool(R.drawable.bd_toolbar_emoji, "表情") { openPanel(KbPanel.Emoji) },
         Tool(R.drawable.bd_toolbar_cursor, "光标控制") { openPanel(KbPanel.Cursor) },
         Tool(R.drawable.bd_toolbar_voice, "语音") { openPanel(KbPanel.Voice) },
-        Tool(R.drawable.bd_toolbar_read, "朗读"),
+        Tool(R.drawable.bd_toolbar_read, "AI") { openPanel(KbPanel.Ai) },
         Tool(R.drawable.bd_toolbar_collapse, "收起键盘", onHideKb),
     )
     Row(Modifier.fillMaxSize().padding(horizontal = 10.dp)) {

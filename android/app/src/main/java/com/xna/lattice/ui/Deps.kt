@@ -242,6 +242,7 @@ fun LatticeImeRoot(
                     KbPanel.Cursor -> CursorPanel(controller.cursor, controller, onClose = closeOverlay, onOpenClip = { openPanel(KbPanel.Clip) })
                     KbPanel.Clip -> ClipboardPanel(host, onClose = closeOverlay)
                     KbPanel.Voice -> VoicePanel(voice, controller, host, onClose = closeOverlay)
+                    KbPanel.Ai -> AiPanel(onClose = closeOverlay)
                     KbPanel.Phrase -> PhrasePanel(
                         host,
                         onClose = closeOverlay,

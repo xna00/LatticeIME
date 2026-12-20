@@ -12,8 +12,10 @@ import android.graphics.Path
 import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.view.inputmethod.EditorInfo
 import com.xna.lattice.ui.QuickActionItem
@@ -33,11 +35,58 @@ class QuickActionService : AccessibilityService() {
         @Volatile
         private var lastWechatChat = false
 
+        /** 最近一次 onStartInputView 的 EditorInfo（AI 面板/上下文探索用；不限定微信，任何输入框都有）。 */
+        @Volatile
+        private var lastEditorInfo: EditorInfo? = null
+
         /** IME onStartInputView 调用：拿 EditorInfo 同步判定并缓存（非微信聊天框/服务未启用 → null）。 */
         fun refreshPending(info: EditorInfo?) {
             pending = instance?.quickActions(info)
             lastWechatChat = instance != null && isWechatChatEditor(info)
+            lastEditorInfo = info
         }
+
+        /** AI 面板读最近 EditorInfo（未开无障碍/无输入会话 → null）。 */
+        fun lastEditorInfo(): EditorInfo? = lastEditorInfo
+
+        // ---- AI 上下文持续记录（无障碍遍历；节流 + 有界缓冲；IME 可见时冻结） ----
+        //   思路：弹层（B 站/小红书/知乎评论框）打开时系统把底层页面从无障碍树移除（平台限制）；
+        //   故在「浏览页面（无输入焦点）」阶段持续记录窗口文本，打开输入框后冻结——AI 面板用冻结前
+        //   的缓冲做上下文。电池：节流合并事件（不逐帧遍历）+ 限深/限节点/限字符 + IME 可见时停。
+
+        /** IME 可见（onStartInputView）：冻结记录——保留弹层前的页面内容，不记弹层/键盘噪声。 */
+        @Volatile
+        private var recordingFrozen = false
+
+        /** 已记录快照（去重，最近的在后）；仅主线程读写（无障碍/IME 回调均主线程）。 */
+        private val recorded = mutableListOf<String>()
+
+        /** 上次 dump 时间（节流：合并高频内容变化事件）。 */
+        @Volatile
+        private var lastDumpMs = 0L
+
+        private const val RECORD_THROTTLE_MS = 1500L
+        private const val RECORD_DEPTH = 12
+        private const val RECORD_NODES = 200
+        private const val RECORD_DUMP_CHARS = 3000
+        private const val RECORD_TOTAL_CHARS = 8000
+        private const val RECORD_MAX_SNAPSHOTS = 4
+
+        /** IME onStartInputView：冻结记录（保留打开输入框前的页面上下文）。 */
+        fun onImeShown() { recordingFrozen = true }
+
+        /** IME 收起（onFinishInputView）：解除冻结并清空缓冲，开始记录新浏览会话。 */
+        fun onImeHidden() {
+            recordingFrozen = false
+            recorded.clear()
+            lastDumpMs = 0L
+        }
+
+        /** AI 面板读已记录上下文（快照按时间序连接；IME 可见时 = 打开输入框前的页面内容）。 */
+        fun recordedContext(): String = recorded.joinToString("\n\n----\n\n")
+
+        /** 已记录快照数（AI 面板状态提示）。 */
+        fun recordedCount(): Int = recorded.size
 
         /** 当前（缓存）是微信聊天输入框且无障碍服务已启用 → 语音下滑可点发送。 */
         fun isWechatChatNow(): Boolean = instance != null && lastWechatChat
@@ -69,15 +118,63 @@ class QuickActionService : AccessibilityService() {
         instance = this
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        // AI 上下文记录：节流遍历当前活动窗口文本（IME 可见时冻结；节流/限深/限节点省电）。
+        maybeRecordContext()
+    }
 
     override fun onInterrupt() {}
 
     override fun onUnbind(intent: Intent?): Boolean {
         instance = null
         pending = null
+        recorded.clear()
         mainHandler.removeCallbacks(sendTap)
         return super.onUnbind(intent)
+    }
+
+    /** 节流 + 冻结后遍历活动窗口文本存入缓冲（只主线程；AccessibilityNodeInfo 主线程约束）。 */
+    private fun maybeRecordContext() {
+        if (recordingFrozen) return
+        val now = SystemClock.uptimeMillis()
+        if (now - lastDumpMs < RECORD_THROTTLE_MS) return
+        lastDumpMs = now
+        val text = dumpActiveWindowText() ?: return
+        if (recorded.lastOrNull() == text) return // 内容未变不重复存
+        recorded += text
+        var total = recorded.sumOf { it.length }
+        while ((total > RECORD_TOTAL_CHARS || recorded.size > RECORD_MAX_SNAPSHOTS) && recorded.size > 1) {
+            total -= recorded.removeAt(0).length
+        }
+    }
+
+    /** 遍历活动窗口节点，聚合 text/contentDescription（跳过 bounds/resourceId——LLM 用不到，省开销）。 */
+    private fun dumpActiveWindowText(): String? {
+        val root = try { rootInActiveWindow } catch (_: Exception) { null } ?: return null
+        val sb = StringBuilder()
+        val c = intArrayOf(0, 0) // [0]=节点数, [1]=已用字符
+        collectText(root, sb, c, 0)
+        val out = sb.toString().trim()
+        return out.ifEmpty { null }
+    }
+
+    private fun collectText(n: AccessibilityNodeInfo?, sb: StringBuilder, c: IntArray, depth: Int) {
+        if (n == null || c[0] >= RECORD_NODES || c[1] >= RECORD_DUMP_CHARS || depth > RECORD_DEPTH) return
+        c[0]++
+        val text = n.text?.toString()?.trim()
+        val desc = n.contentDescription?.toString()?.trim()
+        if (!text.isNullOrEmpty()) {
+            if (sb.isNotEmpty()) sb.append('\n')
+            sb.append(text); c[1] = sb.length
+        }
+        if (!desc.isNullOrEmpty()) {
+            if (sb.isNotEmpty()) sb.append('\n')
+            sb.append(desc); c[1] = sb.length
+        }
+        for (i in 0 until n.childCount) {
+            if (c[0] >= RECORD_NODES || c[1] >= RECORD_DUMP_CHARS) return
+            collectText(n.getChild(i), sb, c, depth + 1)
+        }
     }
 
     /** 当前是微信聊天输入框 → 快捷回复列表；否则 null。
