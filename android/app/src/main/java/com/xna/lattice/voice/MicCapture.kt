@@ -1,5 +1,6 @@
 // MicCapture.kt — 麦克风采集（语音输入）：16k/16bit/mono，20ms 帧（640B）回调。
-//   用 VOICE_RECOGNITION 音源（ASR 专用，噪声抑制/增益与 MIC 不同，识别更稳）。
+//   用 MIC 音源（普通麦克风）：VA（VOICE_RECOGNITION）路径偶发劣化导致采不到好音/只认开头，
+//   换 MIC 后与录音类 App 同路径，更稳；噪声抑制交给 ASR 服务端。
 //   日志（tag=voice，debug/release 均输出）：启动结果、首帧延迟（判断 burst/抢跑）、
 //   帧计数汇总、read 异常、stop 释放耗时（判断是否干净释放——偶发卡住的关键）。
 package com.xna.lattice.voice
@@ -23,7 +24,7 @@ class MicCapture(private val onFrame: (ByteArray) -> Unit) {
         )
         val r = try {
             AudioRecord(
-                MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                MediaRecorder.AudioSource.MIC,
                 SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
                 maxOf(minBuf, FRAME_BYTES * 4),
             )
